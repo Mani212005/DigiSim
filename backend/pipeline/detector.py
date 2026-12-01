@@ -1,6 +1,6 @@
 """
 Module: detector.py
-Purpose: YOLOv8 symbol detection stage — takes a circuit image and returns bounding boxes
+Purpose: YOLOv8 symbol detection stage - takes a circuit image and returns bounding boxes
          with class labels for all detected circuit symbols (transistors, supplies, ports,
          gates, junctions). Runs fully local inference with the transfer-learned weights
          produced by ml/train.py. The class vocabulary comes from ml/classes.yaml via the
@@ -14,6 +14,7 @@ Detector -> tracer contract (pipeline/net_tracer.py):
     falls back to its classical geometry pin assignment.
 """
 
+import hashlib
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -87,13 +88,17 @@ class GateDetector:
         Raises:
             FileNotFoundError: If the weights file does not exist.
         """
-        if not weights_path.exists():
+        if not weights_path.is_file():
             raise FileNotFoundError(f"Model weights not found: {weights_path}")
         from ultralytics import YOLO  # deferred: torch is only needed when a model is actually loaded
 
         self.weights_path = weights_path
         self.confidence_threshold = confidence_threshold
         self._model = YOLO(str(weights_path))
+        names = self._model.names
+        self.class_names = tuple(names[class_id] for class_id in sorted(names))
+        with weights_path.open("rb") as checkpoint:
+            self.version = f"sha256:{hashlib.file_digest(checkpoint, 'sha256').hexdigest()}"
 
     def detect(self, image_path: Path) -> list[Detection]:
         """

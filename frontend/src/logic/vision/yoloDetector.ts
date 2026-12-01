@@ -16,7 +16,7 @@ import {
 
 export { YOLO_CLASS_ALIASES, YOLO_CLASS_MAP, YOLO_CLASS_NAMES, YOLO_LEGACY_CLASS_NAMES };
 
-const DEFAULT_MODEL_URL = `${process.env.PUBLIC_URL ?? ''}/models/yolo_circuit.onnx`;
+const DEFAULT_MODEL_URL = `${process.env.PUBLIC_URL ?? ''}/models/digisim-circuit.onnx`;
 const MODEL_LOAD_ERROR = 'Browser circuit model unavailable. Use Upload image for server detection or install a circuit detector ONNX.';
 const MODEL_FORMAT_ERROR = 'The browser model is incompatible. Install a DigiSim circuit detector ONNX.';
 

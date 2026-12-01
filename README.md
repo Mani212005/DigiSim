@@ -138,26 +138,16 @@ The image-to-circuit pipeline is four strictly sequential stages: YOLOv8 detecti
 (`graph_builder.py`) and DigiSim JSON export (`circuit_exporter.py`). Details:
 [`agent_docs/ml-pipeline.md`](agent_docs/ml-pipeline.md).
 
-What is true today:
-
-- **The detector has not caught up with the transistor-first app.** The only
-  trained detector was built for the earlier gate-era vocabulary (12 classes:
-  AND, OR, NOT, NAND, NOR, XOR, XNOR, Switch, Input, Output, LED, Junction).
-  It does not recognise NMOS/PMOS transistors or supply symbols, and it detects
-  nothing useful on transistor-level schematics.
-- **Retraining on transistor-level classes is in progress.** The class schema
-  (`ml/classes.yaml`) and a synthetic transistor and gate generator
-  (`backend/data_gen/generate_v2.py`, see [`docs/synth_v2/README.md`](docs/synth_v2/README.md)) are in place; it still needs
-  real hand-drawn data (see [Data and licences](#-data-and-licences)),
-  and a GPU training run (net tracing for transistor-level schematics is in place). Until that lands,
-  treat detection results on transistor schematics as unsupported.
+- **T7 trained a 14-class detector for transistor and gate schematics.** It
+  covers NMOS, PMOS, supplies, ports, junctions and seven gate classes. The
+  checkpoints are available for evaluation. Run A and the retrain both missed
+  the quality gates on held-out data. See the [T7 results](agent_docs/ml-pipeline.md#t7-retrain-cycle-2026-11-18-gates-still-not-met).
 - **Training is transfer learning only** (pretrained COCO weights, never random
   init), with the gate: F1 >= 0.95 and accuracy >= 0.95 per class before a phase
   advances. Training and evaluation entry points are `ml/train.py` and
   `ml/evaluate.py`.
-- **Trained detector weights are not in git.** They are loaded from `MODEL_WEIGHTS_PATH`
-  (see `backend/.env.example`); without them the detection endpoints cannot
-  produce results.
+- **DigiSim checkpoints are distributed privately.** See the
+  [two-step local setup, Render mount and browser ONNX export](docs/deploy-vercel-render.md#schematic-detector-weights).
 
 ---
 
