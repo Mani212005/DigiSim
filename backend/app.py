@@ -57,6 +57,7 @@ _CONFIDENCE = float(os.getenv("DETECTION_CONFIDENCE_THRESHOLD", "0.35"))
 
 _detector: GateDetector | None = None
 _failed_checkpoint: tuple[int, int] | None = None
+_loading = False
 _detector_lock = Lock()
 
 
@@ -69,7 +70,7 @@ def _get_detector() -> GateDetector | None:
     Returns:
         The cached detector, or None when the checkpoint is absent or cannot be loaded.
     """
-    global _detector, _failed_checkpoint
+    global _detector, _failed_checkpoint, _loading
     with _detector_lock:
         if _detector is None:
             try:
@@ -79,21 +80,46 @@ def _get_detector() -> GateDetector | None:
             stamp = (stat.st_mtime_ns, stat.st_size)
             if stamp == _failed_checkpoint:
                 return None
+            _loading = True
             try:
                 _detector = GateDetector(_WEIGHTS_PATH, _CONFIDENCE)
             except (OSError, EOFError, UnpicklingError, ValueError, RuntimeError, ImportError, AttributeError, KeyError, TypeError):
                 _failed_checkpoint = stamp
                 app.logger.exception("Could not load the circuit detector at %s", _WEIGHTS_PATH)
+            finally:
+                _loading = False
         return _detector
+
+
+def _model_state() -> str:
+    """
+    Describe the detector's load state from cheap in-memory state and one stat call.
+
+    Never takes the load lock, imports the ML stack or reads the checkpoint, so it is safe for liveness probes.
+
+    Returns:
+        One of "ready" (loaded), "loading" (a request is loading it now), "error" (the current checkpoint
+        failed to load), "not_loaded" (checkpoint present, first detection will load it) or "missing"
+        (no checkpoint at the configured path).
+    """
+    if _detector is not None:
+        return "ready"
+    if _loading:
+        return "loading"
+    try:
+        stat = _WEIGHTS_PATH.stat()
+    except OSError:
+        return "missing"
+    return "error" if (stat.st_mtime_ns, stat.st_size) == _failed_checkpoint else "not_loaded"
 
 
 @app.route("/health", methods=["GET"])
 def health() -> tuple[Response, int]:
     """
-    Report service liveness and the identity of the detector once a request has loaded it.
+    Report service liveness, the detector's load state and its identity once a request has loaded it.
 
     Returns:
-        HTTP 200 with the detector's readiness, checkpoint version and class list. Never loads the model.
+        HTTP 200 with the detector's state, readiness, checkpoint version and class list. Never loads the model.
     """
     detector = _detector
     return (
@@ -102,6 +128,7 @@ def health() -> tuple[Response, int]:
                 "status": "ok",
                 "model": {
                     "name": _CIRCUIT_MODEL_NAME,
+                    "state": _model_state(),
                     "ready": detector is not None,
                     "version": detector.version if detector else None,
                     "classes": list(detector.class_names) if detector else [],

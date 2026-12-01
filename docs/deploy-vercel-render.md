@@ -36,7 +36,7 @@ traffic is served from Netlify.
    `PORT` is injected by Render automatically - do not set it.
 4. Click **Apply / Create**. First build takes a while (torch + ultralytics
    wheels). Check `GET /health` for `status: "ok"`. It is a cheap liveness
-   probe and never loads the model; `model.ready` turns `true` after the
+   probe and never loads the model; `model.state` turns `ready` after the
    first `/detect_circuit` request loads the detector (see the smoke check).
 5. If you named the service anything other than `digisim-backend`, replace
    the `https://digisim-backend.onrender.com` destinations in `vercel.json`
@@ -75,12 +75,15 @@ Set `T7_CHECKPOINT` to the path to the downloaded checkpoint.
 `GET /health` returns HTTP 200 and `status: "ok"` for the API. It never
 loads the model or reads the checkpoint. The first authenticated
 `POST /detect_circuit` loads the detector once per worker. After that, the
-`model` object reports the detector name (`digisim-circuit`), `ready`, the
-version (`sha256:` followed by the checkpoint digest), and `classes` in the
-checkpoint's class-ID order. Until the detector is loaded (or when it is
-absent or unloadable), `ready` is `false`, `version` is `null`, and `classes`
-is empty. A checkpoint that fails to load is logged once and not retried until
-the file changes. Authenticated
+`model` object reports the detector name (`digisim-circuit`), a `state`, a
+`ready` flag, the version (`sha256:` followed by the checkpoint digest), and
+`classes` in the checkpoint's class-ID order. `state` is one of `missing` (no
+checkpoint at `MODEL_WEIGHTS_PATH`), `not_loaded` (checkpoint present, the first
+detection will load it), `loading` (a request is loading it now), `ready`, or
+`error` (the current checkpoint failed to load). `ready` is `true` only in the
+`ready` state; in every other state `version` is `null` and `classes` is empty.
+A checkpoint that fails to load is logged once and not retried until the file
+changes. Authenticated
 `POST /detect_circuit` returns HTTP 503 with `status: "pipeline_not_ready"`
 and checkpoint setup instructions while the detector is unavailable.
 
@@ -125,7 +128,7 @@ that `/health` then reports.
   curl -fsS -b "$cookies" -F "image=@Sampleimages/first_image.jpg" "$BASE_URL/detect_circuit" |
     jq -e '.status == "ok" and .schema_version == 2 and (.detections | length > 0)'
   curl -fsS "$BASE_URL/health" |
-    jq -e '.status == "ok" and .model.name == "digisim-circuit" and .model.ready and
+    jq -e '.status == "ok" and .model.name == "digisim-circuit" and .model.state == "ready" and .model.ready and
       .model.version == "sha256:79b3690b78b57112e694fab09bcfdaf817c5e6edb392d518f97ee72da10154b9" and
       (.model.classes | length == 14)'
 )
