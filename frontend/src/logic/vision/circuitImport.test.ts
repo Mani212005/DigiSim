@@ -5,6 +5,7 @@
 
 import { STANDARD_CELL_DEFS } from '../library/standardCells';
 import type { CircuitComponent, CircuitNodeType, TracedCircuitExport } from '../../types';
+import { ANALOG_DEFAULT_DATA } from '../analogDefaults';
 import { buildDetectedCircuit } from './circuitImport';
 
 /**
@@ -67,7 +68,7 @@ describe('buildDetectedCircuit', () => {
     expect(nodes[0].data).toMatchObject({ label: 'ENABLE', detectionConfidence: 0.91 });
     expect(nodes[0].position).toEqual({ x: 24, y: 56 });
     expect(nodes[1].data.autoBulk).toBe(false);
-    expect(nodes[2].data.autoBulk).toBeUndefined();
+    expect(nodes[2].data.autoBulk).toBe(true);
 
     expect(edges.map(({ source, sourceHandle, target, targetHandle }) =>
       [source, sourceHandle, target, targetHandle],
@@ -82,6 +83,21 @@ describe('buildDetectedCircuit', () => {
       ['canvas-6', 's:gnd', 'canvas-5', 't:neg'],
     ]);
     expect(new Set(edges.map(({ id }) => id)).size).toBe(edges.length);
+  });
+
+  it('seeds the palette defaults on imported analog nodes and keeps detected labels', () => {
+    const payload = traced([
+      symbol('clk', 'clockSource', 'CLK'),
+      symbol('r', 'resistor'),
+      symbol('q', 'bjtNpn', 'Q7'),
+      symbol('nm', 'nmos'),
+    ], []);
+    const { nodes } = buildDetectedCircuit(payload, freshIds(), []);
+    expect(nodes[0].data).toMatchObject({ ...ANALOG_DEFAULT_DATA.clockSource, label: 'CLK' });
+    expect(nodes[0].data.param).toBe(10);
+    expect(nodes[1].data).toMatchObject({ param: 220, value: 0 });
+    expect(nodes[2].data).toMatchObject({ param: 100, label: 'Q7' });
+    expect(nodes[3].data).toMatchObject({ techNode: '180nm', width: 1.2, length: 0.18, nf: 1, autoBulk: true });
   });
 
   it('uses the exported pin map for a seeded cell and keeps the default port handles', () => {

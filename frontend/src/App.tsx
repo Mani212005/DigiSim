@@ -35,6 +35,7 @@ import './App.css';
 import SelectionToolbar from './components/SelectionToolbar';
 import InspectorPanel from './components/InspectorPanel';
 import { useIsTouch } from './hooks/useIsTouch';
+import { ANALOG_DEFAULT_DATA } from './logic/analogDefaults';
 
 import InputNode from './nodes/InputNode';
 import OutputNode from './nodes/OutputNode';
@@ -191,22 +192,6 @@ const ANALOG_PALETTE: { type: string; label: string; name: string; hint: string 
   { type: 'bjtPnp', label: 'PNP BJT', name: 'BJT PNP', hint: 'Bipolar Transistor' },
   { type: 'subckt', label: 'Sub-Circuit Block', name: 'Subckt', hint: 'OpenAccess Subckt' },
 ];
-
-/** Initial data.param/percent/closed values per analog node type. */
-const ANALOG_DEFAULT_DATA: Record<string, Partial<NodeData>> = {
-  vsource: { param: 5 },
-  clockSource: { param: 10 },
-  resistor: { param: 220 },
-  capacitor: { param: 10 },
-  inductor: { param: 100 },
-  potentiometer: { param: 10000, percent: 50 },
-  analogSwitch: { closed: false },
-  nmos: { techNode: '180nm', width: 1.2, length: 0.18, nf: 1, autoBulk: true },
-  pmos: { techNode: '180nm', width: 2.4, length: 0.18, nf: 1, autoBulk: true },
-  bjtNpn: { label: 'Q1', param: 100 },
-  bjtPnp: { label: 'Q2', param: 80 },
-  subckt: { cellName: 'INVERTER', params: { W_p: 2.4, W_n: 1.2, L: 0.18 } },
-};
 
 /**
  * Transistor-first: ready-made gate primitives are no longer offered as

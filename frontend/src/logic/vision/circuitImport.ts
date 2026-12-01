@@ -15,6 +15,7 @@ import type {
   ImportSymbol,
   ImportTerminal,
 } from '../../types';
+import { ANALOG_DEFAULT_DATA } from '../analogDefaults';
 
 export const REVIEW_CONFIDENCE = 0.95;
 
@@ -131,6 +132,7 @@ export function buildDetectedCircuit(
       type: cell ? 'customComponent' : type,
       position: { x: detected.x, y: detected.y },
       data: {
+        ...(!cell && ANALOG_DEFAULT_DATA[type]),
         label: corrected ? symbol.label : detected.label,
         value: cell ? {} : 0,
         detectionConfidence: detected.confidence,
