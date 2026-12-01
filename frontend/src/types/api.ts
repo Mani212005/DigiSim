@@ -121,21 +121,31 @@ export interface DetectGatesResponse {
   predictions?: GateDetection[];
 }
 
-/**
- * Success payload of POST /detect_circuit. Schema 2 (backend/pipeline/circuit_exporter.py) adds nets,
- * edges and per-component pins; `connections` stays the legacy gate-level list the importer reads today.
- */
-export interface CircuitExportJSON {
+/** Common response fields for traced and box-only detection. */
+interface CircuitExportBase {
   status: 'ok';
   components: CircuitComponent[];
-  connections: CircuitConnection[];
   detections: GateDetection[];
-  schema_version?: number;
-  image?: { width: number; height: number };
-  nets?: CircuitNet[];
-  edges?: CircuitEdge[];
-  warnings?: string[];
 }
+
+/** Gate-era response and box-only fallback. */
+export interface LegacyCircuitExport extends CircuitExportBase {
+  schema_version?: 1;
+  connections: CircuitConnection[];
+}
+
+/** T8 export with undirected nets and a derived ReactFlow edge list. */
+export interface TracedCircuitExport extends CircuitExportBase {
+  schema_version: 2;
+  image: { width: number; height: number };
+  nets: CircuitNet[];
+  edges: CircuitEdge[];
+  connections: CircuitConnection[];
+  warnings: string[];
+}
+
+/** Success payload of POST /detect_circuit, including legacy servers. */
+export type CircuitExportJSON = LegacyCircuitExport | TracedCircuitExport;
 
 /** 503 payload of POST /detect_circuit while weights are missing. */
 export interface PipelineNotReadyResponse {

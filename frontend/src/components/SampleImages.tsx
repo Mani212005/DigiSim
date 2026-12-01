@@ -6,6 +6,7 @@
 
 import React from 'react';
 import type { SampleImagesProps } from '../types';
+import './SampleImages.css';
 
 /**
  * Renders clickable thumbnails of sample circuit images and fires onImageSelect

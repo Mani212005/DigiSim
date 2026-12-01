@@ -120,7 +120,7 @@ function GateShell({ type, data, inputs = 2 }: GateShellProps): React.ReactEleme
   const inputBActive = data.inputB === 1 || data.b === 1;
 
   return (
-    <div className={`node-card glass cad-node${active ? ' active cad-glow' : ''}`}>
+    <div className={`node-card glass cad-node${active ? ' active cad-glow' : ''}`} role="group" aria-label={label}>
       <div className="node-header cad-header">
         {label} <span className="cad-badge">{chipSeries}</span>
       </div>

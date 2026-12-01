@@ -25,6 +25,18 @@ describe('Circuit Health Diagnostic Logic', () => {
     expect(issues.some((i) => i.type === 'untied_bulk')).toBe(true);
   });
 
+  it('accepts explicit bulk wires on either canvas handle direction', () => {
+    const nodes: DigiNode[] = ['m1', 'm2'].map((id) => ({
+      id, position: { x: 0, y: 0 }, type: 'nmos', data: { label: id, value: 0, autoBulk: false },
+    }));
+    const edges: DigiEdge[] = [
+      { id: 'e1', source: 'gnd', sourceHandle: 's:gnd', target: 'm1', targetHandle: 't:b' },
+      { id: 'e2', source: 'm2', sourceHandle: 's:b', target: 'gnd', targetHandle: 't:gnd' },
+    ];
+
+    expect(detectCircuitIssues(nodes, edges)).toEqual([]);
+  });
+
   it('detects floating inputs on logic gates', () => {
     const nodes: DigiNode[] = [
       { id: 'g1', position: { x: 0, y: 0 }, type: 'andGate', data: { label: 'AND1', value: 0 } },

@@ -19,14 +19,14 @@ describe('InteractiveTourModal', () => {
   });
 
   test('does not render when open is false', () => {
-    const { container } = render(
+    render(
       <InteractiveTourModal
         open={false}
         onClose={mockOnClose}
         onOpenGallery={mockOnOpenGallery}
       />
     );
-    expect(container.firstChild).toBeNull();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   test('renders step 1 by default (Canvas & Component Palette)', () => {

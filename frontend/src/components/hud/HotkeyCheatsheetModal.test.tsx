@@ -25,8 +25,8 @@ describe('HotkeyCheatsheetModal and HotkeyFloatingTrigger', () => {
   });
 
   it('does not render when open is false', () => {
-    const { container } = render(<HotkeyCheatsheetModal {...mockProps} open={false} />);
-    expect(container.firstChild).toBeNull();
+    render(<HotkeyCheatsheetModal {...mockProps} open={false} />);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('renders all key shortcuts when open', () => {

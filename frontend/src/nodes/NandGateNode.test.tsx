@@ -20,11 +20,11 @@ test('renders the gate label', () => {
 });
 
 test('stays idle (no glow class) when value is 0', () => {
-  const { container } = wrap(<NandGateNode data={data(0)} />);
-  expect(container.querySelector('.node-card')).not.toHaveClass('active');
+  wrap(<NandGateNode data={data(0)} />);
+  expect(screen.getByRole('group')).not.toHaveClass('active');
 });
 
 test('glows (active) when value is 1', () => {
-  const { container } = wrap(<NandGateNode data={data(1)} />);
-  expect(container.querySelector('.node-card')).toHaveClass('active');
+  wrap(<NandGateNode data={data(1)} />);
+  expect(screen.getByRole('group')).toHaveClass('active');
 });

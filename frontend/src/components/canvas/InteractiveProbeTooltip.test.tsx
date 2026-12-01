@@ -5,7 +5,7 @@
  */
 
 import React from 'react';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import {
   InteractiveProbeTooltip,
   deriveLogicState,
@@ -62,23 +62,18 @@ describe('InteractiveProbeTooltip Component Rendering', () => {
   });
 
   it('activates tooltip on wire hover and displays electrical gauge, current, and sparkline', () => {
-    const { container } = render(
+    render(
       <div>
         <svg>
           <g className="react-flow__edge" data-id="e1-2">
-            <path className="react-flow__edge-path" id="edge-e1-2" d="M 0 0 L 200 0" />
+            <path data-testid="hovered-wire" className="react-flow__edge-path" id="edge-e1-2" d="M 0 0 L 200 0" />
           </g>
         </svg>
         <InteractiveProbeTooltip nodes={mockNodes} edges={mockEdges} vdd={5.0} />
       </div>
     );
 
-    const edgePath = container.querySelector('.react-flow__edge-path')!;
-    expect(edgePath).toBeTruthy();
-
-    act(() => {
-      fireEvent.mouseMove(edgePath, { clientX: 100, clientY: 100 });
-    });
+    fireEvent.mouseMove(screen.getByTestId('hovered-wire'), { clientX: 100, clientY: 100 });
 
     const tooltip = screen.getByTestId('interactive-probe-tooltip');
     expect(tooltip).toBeInTheDocument();
@@ -91,21 +86,16 @@ describe('InteractiveProbeTooltip Component Rendering', () => {
   });
 
   it('activates tooltip on handle/terminal hover with MOSFET operating region', () => {
-    const { container } = render(
+    render(
       <div>
         <div className="react-flow__node" data-id="n3">
-          <div className="react-flow__handle" data-nodeid="n3" data-handleid="d" />
+          <div data-testid="hovered-terminal" className="react-flow__handle" data-nodeid="n3" data-handleid="d" />
         </div>
         <InteractiveProbeTooltip nodes={mockNodes} edges={mockEdges} vdd={3.3} />
       </div>
     );
 
-    const handle = container.querySelector('.react-flow__handle')!;
-    expect(handle).toBeTruthy();
-
-    act(() => {
-      fireEvent.mouseMove(handle, { clientX: 150, clientY: 200 });
-    });
+    fireEvent.mouseMove(screen.getByTestId('hovered-terminal'), { clientX: 150, clientY: 200 });
 
     expect(screen.getByTestId('interactive-probe-tooltip')).toBeInTheDocument();
     expect(screen.getByText(/Terminal: M1/i)).toBeInTheDocument();
