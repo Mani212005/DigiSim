@@ -18,6 +18,7 @@ import ReactFlow, {
   SelectionMode,
   addEdge,
   useNodesState,
+  useNodesInitialized,
   useEdgesState,
 } from 'reactflow';
 import type {
@@ -34,6 +35,7 @@ import './App.css';
 import SelectionToolbar from './components/SelectionToolbar';
 import InspectorPanel from './components/InspectorPanel';
 import { useIsTouch } from './hooks/useIsTouch';
+import { ANALOG_DEFAULT_DATA } from './logic/analogDefaults';
 
 import InputNode from './nodes/InputNode';
 import OutputNode from './nodes/OutputNode';
@@ -96,20 +98,23 @@ import { exportNetlist } from './logic/netlistIO';
 import { downloadGerberFile } from './logic/gerberExport';
 import { downloadSpiceNetlist, downloadSpectreNetlist } from './logic/simulation/netlistSpice';
 import { ensureStandardCellsSeeded } from './logic/library/standardCells';
+import { buildDetectedCircuit, IMPORT_SYMBOLS, REVIEW_CONFIDENCE } from './logic/vision/circuitImport';
+import { YOLO_CLASS_MAP } from './logic/vision/yoloClassMap.generated';
 import { useProjects } from './hooks/useProjects';
 import type { TechNode } from './types/pdk';
 import type {
   ActiveProject,
   ApiErrorResponse,
   CanvasDropPayload,
+  CircuitComponent,
   CircuitExportJSON,
+  DetectionRow,
   CustomComponentDefinition,
   DetectGatesResponse,
   DetectV2PhotoResponse,
   DetectV2Response,
   DigiEdge,
   DigiNode,
-  GateDetection,
   LibraryComponent,
   LibraryComponentDetail,
   NetlistImportPayload,
@@ -188,22 +193,6 @@ const ANALOG_PALETTE: { type: string; label: string; name: string; hint: string 
   { type: 'subckt', label: 'Sub-Circuit Block', name: 'Subckt', hint: 'OpenAccess Subckt' },
 ];
 
-/** Initial data.param/percent/closed values per analog node type. */
-const ANALOG_DEFAULT_DATA: Record<string, Partial<NodeData>> = {
-  vsource: { param: 5 },
-  clockSource: { param: 10 },
-  resistor: { param: 220 },
-  capacitor: { param: 10 },
-  inductor: { param: 100 },
-  potentiometer: { param: 10000, percent: 50 },
-  analogSwitch: { closed: false },
-  nmos: { techNode: '180nm', width: 1.2, length: 0.18, nf: 1, autoBulk: true },
-  pmos: { techNode: '180nm', width: 2.4, length: 0.18, nf: 1, autoBulk: true },
-  bjtNpn: { label: 'Q1', param: 100 },
-  bjtPnp: { label: 'Q2', param: 80 },
-  subckt: { cellName: 'INVERTER', params: { W_p: 2.4, W_n: 1.2, L: 0.18 } },
-};
-
 /**
  * Transistor-first: ready-made gate primitives are no longer offered as
  * palette primitives. This legacy list is kept empty on purpose — old
@@ -220,6 +209,8 @@ function App(): React.ReactElement {
   const [detectError, setDetectError] = useState<string | null>(null);
 
   const [rfInstance, setRfInstance] = useState<ReactFlowInstance | null>(null);
+  const nodesInitialized = useNodesInitialized();
+  const pendingImportFit = useRef<Set<string> | null>(null);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [reviewPayload, setReviewPayload] = useState<CircuitExportJSON | null>(null);
   const [photoReview, setPhotoReview] = useState<DetectV2PhotoResponse | null>(null);
@@ -800,47 +791,53 @@ function App(): React.ReactElement {
       if (payload.kind === 'library') {
         addHardwareNode(payload.component, position);
       } else {
-        addNode(payload.type, payload.label, position, { subcircuitRef: (payload as any).subcircuitRef });
+        addNode(payload.type, payload.label, position, { subcircuitRef: payload.subcircuitRef });
       }
     },
     [rfInstance, addNode, addHardwareNode]
   );
 
   /**
-   * Place a full detected circuit (components + wires) onto the canvas.
-   * @param payload - /detect_circuit response
+   * Append detected symbols and traced wires to the canvas.
+   * @param payload - Detection export
+   * @param review - User keep and type choices, if reviewed
    */
   const importCircuit = useCallback(
-    (payload: CircuitExportJSON) => {
-      const idMap = new Map<string, string>();
-      const newNodes: DigiNode[] = payload.components.map((component) => {
-        const nodeId = getId();
-        idMap.set(component.id, nodeId);
-        return {
-          id: nodeId,
-          position: { x: component.x, y: component.y },
-          data: { label: component.label, value: 0 },
-          type: component.type,
-        };
-      });
-
-      const newEdges: DigiEdge[] = payload.connections
-        .filter((c) => idMap.has(c.from) && idMap.has(c.to))
-        .map((c) => ({
-          id: `e${idMap.get(c.from)}-${idMap.get(c.to)}-${c.toPort || 'in'}`,
-          source: idMap.get(c.from) as string,
-          target: idMap.get(c.to) as string,
-          sourceHandle: null,
-          targetHandle: c.toPort,
-        }));
-
-      setNodes((nds) => nds.concat(newNodes));
-      setEdges((eds) => eds.concat(newEdges));
-      // Camera photos can be 4k wide — bring the placed circuit into view.
-      setTimeout(() => rfInstance?.fitView({ padding: 0.15 }), 60);
+    (payload: CircuitExportJSON, review?: DetectionRow[]) => {
+      const { nodes: importedNodes, edges: importedEdges } =
+        buildDetectedCircuit(payload, getId, ensureStandardCellsSeeded(), review);
+      pendingImportFit.current = new Set(importedNodes.map(({ id }) => id));
+      setNodes((current) => current.concat(importedNodes));
+      setEdges((current) => current.concat(importedEdges));
     },
-    [setNodes, setEdges, rfInstance]
+    [setNodes, setEdges]
   );
+
+  // ReactFlow measures asynchronously. Fit once the imported symbols have dimensions.
+  useEffect(() => {
+    const pending = pendingImportFit.current;
+    if (!pending?.size || !nodesInitialized || !rfInstance) return;
+    const measured = rfInstance.getNodes().filter(({ id, width, height }) =>
+      pending.has(id) && width && height,
+    );
+    if (measured.length !== pending.size) return;
+    pendingImportFit.current = null;
+    rfInstance.fitView({ nodes: measured, padding: 0.25, maxZoom: 1.35 });
+  }, [nodes, nodesInitialized, rfInstance]);
+
+  /**
+   * Review ambiguous detections before placement.
+   * @param payload - Detection export or box-only fallback
+   */
+  const reviewOrImportCircuit = useCallback((payload: CircuitExportJSON) => {
+    if (payload.components.length === 0) {
+      setDetectError('No circuit symbols were detected in the uploaded image.');
+    } else if (payload.components.some(({ confidence }) => confidence < REVIEW_CONFIDENCE)) {
+      setReviewPayload(payload);
+    } else {
+      importCircuit(payload);
+    }
+  }, [importCircuit]);
 
   /**
    * Place confirmed photo detections as hardware nodes, laid out in the
@@ -1033,73 +1030,23 @@ function App(): React.ReactElement {
       }
 
       const result = (await response.json()) as DetectGatesResponse;
-      const detections: GateDetection[] = result.detections || result.predictions || [];
-      console.log('Detected Gates:', detections);
-
-      const newDetectedNodes: DigiNode[] = detections.map((detection) => {
-        let nodeType = '';
-        let nodeLabel = '';
-
-        // Map detector classes ('AND', 'and gate', ...) to node types and labels
-        const detectedClass = (detection.class || '').toUpperCase().replace(' GATE', '');
-        switch (detectedClass) {
-          case 'AND':
-            nodeType = 'andGate';
-            nodeLabel = 'AND Gate';
-            break;
-          case 'OR':
-            nodeType = 'orGate';
-            nodeLabel = 'OR Gate';
-            break;
-          case 'NOT':
-            nodeType = 'notGate';
-            nodeLabel = 'NOT Gate';
-            break;
-          case 'NAND':
-            nodeType = 'nandGate';
-            nodeLabel = 'NAND Gate';
-            break;
-          case 'NOR':
-            nodeType = 'norGate';
-            nodeLabel = 'NOR Gate';
-            break;
-          case 'XOR':
-            nodeType = 'xorGate';
-            nodeLabel = 'XOR Gate';
-            break;
-          case 'XNOR':
-            nodeType = 'xnorGate';
-            nodeLabel = 'XNOR Gate';
-            break;
-          case 'INPUT':
-          case 'SWITCH':
-            nodeType = 'input';
-            nodeLabel = 'Input';
-            break;
-          case 'OUTPUT':
-          case 'LED':
-            nodeType = 'output';
-            nodeLabel = 'Output';
-            break;
-          default:
-            nodeType = 'unknown'; // Handle unknown types
-            nodeLabel = detection.class;
-        }
-
-        return {
-          id: getId(),
-          position: {
-            x: detection.x - detection.width / 2,
-            y: detection.y - detection.height / 2,
-          },
-          data: { label: nodeLabel, value: 0 },
-          type: nodeType,
-        };
+      const detections = result.detections || result.predictions || [];
+      const components = detections.flatMap<CircuitComponent>((detection, index) => {
+        const name = detection.class.toUpperCase().trim().replace(/ GATE$/, '');
+        const type = YOLO_CLASS_MAP[name];
+        if (!type || type === 'junction' || !Object.prototype.hasOwnProperty.call(IMPORT_SYMBOLS, type)) return [];
+        return [{
+          id: String(index + 1),
+          type,
+          label: IMPORT_SYMBOLS[type].label,
+          x: detection.x - detection.width / 2,
+          y: detection.y - detection.height / 2,
+          confidence: detection.confidence,
+        }];
       });
-
-      setNodes((nds) => nds.concat(newDetectedNodes));
+      reviewOrImportCircuit({ status: 'ok', components, connections: [], detections });
     },
-    [setNodes]
+    [reviewOrImportCircuit]
   );
 
   /**
@@ -1148,15 +1095,7 @@ function App(): React.ReactElement {
         });
 
         if (response.ok) {
-          const payload = (await response.json()) as CircuitExportJSON;
-          console.log('Detected circuit:', payload);
-          // Don't silently trust low-confidence detections — let the user
-          // correct or drop them first (model gate is F1/acc >= 0.95).
-          if (payload.components.some((c) => c.confidence < 0.95)) {
-            setReviewPayload(payload);
-          } else {
-            importCircuit(payload);
-          }
+          reviewOrImportCircuit((await response.json()) as CircuitExportJSON);
         } else if (response.status === 503) {
           // Local pipeline not trained yet — cloud fallback (boxes only).
           console.warn('Local pipeline not ready, falling back to /detect_gates');
@@ -1173,7 +1112,7 @@ function App(): React.ReactElement {
         setIsDetecting(false);
       }
     },
-    [importCircuit, detectGatesFallback, activeProject]
+    [reviewOrImportCircuit, detectGatesFallback, activeProject]
   );
 
   /**
@@ -1848,9 +1787,9 @@ function App(): React.ReactElement {
       {reviewPayload && (
         <DetectionReview
           payload={reviewPayload}
-          onConfirm={(corrected) => {
+          onConfirm={(rows) => {
             setReviewPayload(null);
-            importCircuit(corrected);
+            importCircuit(reviewPayload, rows);
           }}
           onCancel={() => setReviewPayload(null)}
         />
@@ -1868,10 +1807,10 @@ function App(): React.ReactElement {
         onClose={() => setSnapModalOpen(false)}
         onConvert={(newNodes, newEdges) => {
           bumpIdCounter(newNodes);
+          pendingImportFit.current = new Set(newNodes.map(({ id }) => id));
           setNodes(newNodes);
           setEdges(newEdges);
           setIsSimulating(true);
-          setTimeout(() => rfInstance?.fitView({ padding: 0.15 }), 60);
         }}
       />
       {packageNodes && (

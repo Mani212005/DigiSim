@@ -9,8 +9,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { Edge, Node } from 'reactflow';
 import { generateNetlistFromDetections } from '../logic/vision/netlistGenerator';
-import { getDetector, YoloDetection } from '../logic/vision/yoloDetector';
-import type { NodeData } from '../types';
+import { getDetector } from '../logic/vision/yoloDetector';
+import type { NodeData, YoloDetection } from '../types';
 import './PhotoToSchematicModal.css';
 
 export interface PhotoToSchematicModalProps {
@@ -36,6 +36,7 @@ export const PhotoToSchematicModal: React.FC<PhotoToSchematicModalProps> = ({
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [isDragActive, setIsDragActive] = useState<boolean>(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
+  const [detectionError, setDetectionError] = useState<string | null>(null);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -78,10 +79,14 @@ export const PhotoToSchematicModal: React.FC<PhotoToSchematicModalProps> = ({
     };
   }, [isOpen, activeTab, capturedImage, stopWebcam]);
 
-  // Run YOLO detection on newly loaded image
+  /**
+   * Run browser detection and display a failure if the model is unavailable.
+   * @param imageSrc - Image data URL
+   */
   const processImage = useCallback(
     async (imageSrc: string) => {
       setIsProcessing(true);
+      setDetectionError(null);
       setCapturedImage(imageSrc);
 
       try {
@@ -90,8 +95,8 @@ export const PhotoToSchematicModal: React.FC<PhotoToSchematicModalProps> = ({
         const detections = await detector.detect(imageSrc, 0.05);
         setAllDetections(detections);
       } catch (err) {
-        console.error('YOLO detection failed:', err);
         setAllDetections([]);
+        setDetectionError(err instanceof Error ? err.message : 'Browser circuit detection failed.');
       } finally {
         setIsProcessing(false);
       }
@@ -207,6 +212,7 @@ export const PhotoToSchematicModal: React.FC<PhotoToSchematicModalProps> = ({
   // Reset captured image and return to camera/upload picker
   const handleRetake = () => {
     setCapturedImage(null);
+    setDetectionError(null);
     setAllDetections([]);
     setFilteredDetections([]);
   };
@@ -313,6 +319,7 @@ export const PhotoToSchematicModal: React.FC<PhotoToSchematicModalProps> = ({
                 </div>
                 <button
                   onClick={handleRetake}
+                  disabled={isProcessing}
                   style={{
                     background: '#21262d',
                     color: '#c9d1d9',
@@ -333,6 +340,8 @@ export const PhotoToSchematicModal: React.FC<PhotoToSchematicModalProps> = ({
           <div className="detection-count">
             {isProcessing ? (
               <span>⚡ Processing ONNX YOLO inference...</span>
+            ) : detectionError ? (
+              <span role="alert">{detectionError}</span>
             ) : capturedImage ? (
               <span>
                 Found <strong>{filteredDetections.length}</strong> component(s)
@@ -344,7 +353,7 @@ export const PhotoToSchematicModal: React.FC<PhotoToSchematicModalProps> = ({
 
           <button
             className="convert-action-btn"
-            disabled={!capturedImage || isProcessing || filteredDetections.length === 0}
+            disabled={!capturedImage || isProcessing || !!detectionError || filteredDetections.every(({ nodeType }) => nodeType === 'junction')}
             onClick={handleConvert}
           >
             ⚡ Convert to Live DigiSim Schematic

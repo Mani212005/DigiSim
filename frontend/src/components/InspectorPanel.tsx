@@ -150,6 +150,12 @@ const InspectorPanel: React.FC<InspectorPanelProps> = ({
             <span className="info-label">Live Voltage</span>
             <span className="info-value highlight">{getLiveVoltage()}</span>
           </div>
+          {node.data.detectionConfidence !== undefined && (
+            <div className="info-row">
+              <span className="info-label">Detection confidence</span>
+              <span className="info-value font-mono">{Math.floor(node.data.detectionConfidence * 100 + 1e-6)}%</span>
+            </div>
+          )}
           <div className="info-row">
             <span className="info-label">Pin Binding</span>
             <span className="info-value font-mono">{pinBinding}</span>

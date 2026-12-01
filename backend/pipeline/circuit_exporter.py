@@ -26,10 +26,9 @@ Output (schema_version 2):
       detector terminal -> cell pin id map; XNOR has no seeded cell and stays a legacy gate (library_cell null).
     - nets are undirected sets of "<component id>:<terminal>" pins - the same shape ml/eval_netlist.py scores.
     - edges realise every net as ReactFlow edges with the app's handle ids (t:/s: prefixed for transistor-level
-      nodes, a/b for gate inputs, null for single-handle nodes), rooted at the net's driver when it has one;
-      this is what the transistor-first importer (T9) consumes.
-    - connections is the legacy (schema 1) directed gate-level list, kept so the current importer
-      (App.tsx importCircuit, CircuitExportJSON) still wires gate-level circuits; it only lists links between
+      nodes, a/b for gate inputs, null for single-handle nodes), rooted at the net's driver when it has one.
+      The canvas importer uses nets to remap library pins and preserve connectivity after review.
+    - connections is the legacy (schema 1) directed gate-level list. It only lists links between
       input/output/gate components.
 """
 

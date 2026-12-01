@@ -52,8 +52,13 @@ fresh deploy has no local YOLO weights:
   Options: attach a Render persistent disk and upload `best.pt` there (then
   set `MODEL_WEIGHTS_PATH` to the disk path), or bake the weights into a
   private image build.
-- The committed `backend/yoloe-11s-seg-pf.onnx` ships inside the image and
-  backs the physical-board proposer path.
+- The physical-board proposer loads `yoloe-11s-seg-pf.pt` by default. Set
+  `PROPOSER_WEIGHTS` to point to a different proposer checkpoint.
+- For local browser detection, place an Ultralytics circuit detector export
+  (such as the T7 Tier A `best.onnx`) at `frontend/public/models/yolo_circuit.onnx`
+  before building the frontend. The asset is gitignored. Browser detection places
+  symbols from boxes. Use Image Upload in the Vision toolbox to trace transistor
+  wires on the server. Production weight distribution is tracked in T10.
 
 ### Runtime notes
 

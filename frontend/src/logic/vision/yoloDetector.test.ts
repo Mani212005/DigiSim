@@ -1,6 +1,11 @@
+/**
+ * @file yoloDetector.test.ts
+ * @description Verifies browser detector model compatibility and box decoding.
+ */
+
 import * as ort from 'onnxruntime-web';
 import { applyNMS, decodeYoloOutput, YoloCircuitDetector, YOLO_CLASS_MAP } from './yoloDetector';
-import type { YoloDetection } from './yoloDetector';
+import type { YoloDetection } from '../../types';
 
 describe('yoloDetector', () => {
   it('maps class names to DigiSim node types correctly', () => {
@@ -59,15 +64,15 @@ describe('yoloDetector', () => {
     expect(nmsResults[1].confidence).toBe(0.92);
   });
 
-  it('runs detection and returns detections cleanly in fallback mode', async () => {
-    const detector = new YoloCircuitDetector('/models/nonexistent.onnx');
-    await detector.init();
-
-    const detections = await detector.detect('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 0.50);
-    expect(Array.isArray(detections)).toBe(true);
-    expect(detections.length).toBeGreaterThan(0);
-    expect(detections[0]).toHaveProperty('confidence');
-    expect(detections[0]).toHaveProperty('nodeType');
+  it('reports model load errors without inventing detections', async () => {
+    const create = jest.spyOn(ort.InferenceSession, 'create').mockRejectedValueOnce(new Error('404'));
+    try {
+      const detector = new YoloCircuitDetector('/models/nonexistent.onnx');
+      await expect(detector.init()).rejects.toThrow('Browser circuit model unavailable');
+      await expect(detector.detect('data:image/png;base64,')).rejects.toThrow('Browser circuit model unavailable');
+    } finally {
+      create.mockRestore();
+    }
   });
 
   describe('decodeYoloOutput class tables', () => {
@@ -100,6 +105,17 @@ describe('yoloDetector', () => {
       const [and] = decodeYoloOutput(singleBoxTensor(20, 7), 640, 640, 0.5);
       expect(and.className).toBe('AND');
       expect(and.nodeType).toBe('andGate');
+    });
+
+    it('decodes the Tier A model and reverses letterboxing to image coordinates', () => {
+      const [det] = decodeYoloOutput(singleBoxTensor(14, 10), 640, 320, 0.5, 1280, 1280);
+      expect(det.className).toBe('NAND');
+      expect(det.nodeType).toBe('nandGate');
+      expect([det.x, det.y, det.width, det.height]).toEqual([160, 0, 50, 40]);
+    });
+
+    it('rejects an unrelated model class count', () => {
+      expect(() => decodeYoloOutput(singleBoxTensor(80, 0), 640, 640, 0.5)).toThrow('incompatible');
     });
 
     it('computes box corners from the box center and size', () => {

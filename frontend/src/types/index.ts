@@ -9,7 +9,6 @@ import type { ChangeEvent, ReactNode } from 'react';
 import type { Edge, Node, NodeProps, Viewport } from 'reactflow';
 import type {
   AuthUser,
-  CircuitComponent,
   CircuitExportJSON,
   CircuitNodeType,
   DetectBox,
@@ -22,6 +21,7 @@ import type {
   LibraryPin,
   LibrarySearchResult,
   ProjectFolder,
+  YoloNodeType,
 } from './api';
 
 export * from './api';
@@ -38,6 +38,8 @@ export interface NodeData {
   subcircuitRef?: string;
 
   label: string;
+  /** Original schematic detector score in [0, 1]. */
+  detectionConfidence?: number;
   /** Logic level: 0 (LOW), 1 (HIGH), 'Z' (High-Z), or 'X' (Undefined). */
   value?: number | string | Record<string, number | string>;
   /** Hardware nodes only: pin layout copied from the library pin map. */
@@ -255,14 +257,64 @@ export interface CameraCaptureProps {
   onFallback: () => void;
 }
 
-/** One reviewable detection row (a component plus a keep/drop flag). */
-export type DetectionRow = CircuitComponent & { keep: boolean };
+/** Review selections for one detected symbol. */
+export interface DetectionRow {
+  id: string;
+  type: CircuitNodeType;
+  keep: boolean;
+}
 
 /** Props for the low-confidence detection review dialog. */
 export interface DetectionReviewProps {
   payload: CircuitExportJSON;
-  onConfirm: (payload: CircuitExportJSON) => void;
+  onConfirm: (rows: DetectionRow[]) => void;
   onCancel: () => void;
+}
+
+/** Detector terminals and optional seeded cell for one canvas symbol. */
+export interface ImportSymbol {
+  label: string;
+  cell?: string;
+  analog?: string[];
+  inputs?: string[];
+  outputs?: string[];
+}
+
+/** A traced terminal, with undefined for unavailable edge directions. */
+export interface ImportTerminal {
+  node: DigiNode;
+  pin: string;
+  sourceHandle?: string | null;
+  targetHandle?: string | null;
+}
+
+/** Canvas graph ready for placement by App. */
+export interface GeneratedCircuit {
+  nodes: DigiNode[];
+  edges: DigiEdge[];
+}
+
+/** Raw browser detector box (including its center and corners) in image pixels. */
+export interface YoloDetection {
+  className: string;
+  nodeType: YoloNodeType;
+  confidence: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
+
+/** Rectangle occupied by the resized image in a model input tensor. */
+export interface YoloImageTransform {
+  resizedWidth: number;
+  resizedHeight: number;
+  left: number;
+  top: number;
 }
 
 // ---------------------------------------------------------------------------

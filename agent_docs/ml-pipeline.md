@@ -40,9 +40,10 @@ Image → [Stage 1: YOLO Detection] → [Stage 2: OpenCV Net Tracing (wire extra
   | Geometry fallback (no keypoints) | hand-drawn | 0.9799 | 86.6% | 92.0% (overall) |
 
   Keypoint mode overall truth-table match is 99.0%. Runtime per image: mean 0.12 s, p95 0.29 s, max 0.80 s (keypoints); p95 0.34 s (geometry fallback).
-- Not yet: the T3 screenshot round-trip truth-table check is tracked as a T3/T8 follow-up (the T3 screenshot set does not exist yet). The
-  frontend importer (T9) still reads only the legacy `connections` (gate-level); wiring transistor-level imports means consuming
-  `nets`/`edges` (handles `t:`/`s:` + terminal) and `library_cell` in `App.tsx importCircuit`.
+- Not yet: the T3 screenshot round-trip truth-table check is tracked as a T3/T8 follow-up (the T3 screenshot set does not exist yet).
+- Frontend import (T9): `frontend/src/logic/vision/circuitImport.ts` (`buildDetectedCircuit`, called from `App.tsx importCircuit`) consumes
+  `nets`/`edges` (handles `t:`/`s:` + terminal) and `library_cell`, and falls back to legacy `connections` for schema 1 payloads;
+  detections below `REVIEW_CONFIDENCE` go through the `DetectionReview` dialog first.
 
 ## Class Vocabulary
 Single source of truth: `ml/classes.yaml` (name, tier, YOLO id, frontend node type, terminals, default size, legacy aliases).

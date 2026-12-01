@@ -625,6 +625,10 @@
   transition: background 0.15s ease, box-shadow 0.15s ease;
 }
 
+.upload-button + .upload-button {
+  margin-top: 0.5rem;
+}
+
 .upload-button:hover {
   background: rgba(34, 211, 238, 0.2);
   box-shadow: 0 0 16px rgba(34, 211, 238, 0.18);
@@ -1713,6 +1717,7 @@
 
 .review-row select {
   flex: 1;
+  min-width: 0;
   min-height: 36px;
   background: var(--bg-canvas);
   color: var(--text);
@@ -1720,6 +1725,21 @@
   border-radius: 8px;
   padding: 0.3rem 0.5rem;
   font-size: 0.82rem;
+}
+
+.review-symbol-label {
+  flex: 0 1 6rem;
+  min-width: 2rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8rem;
+  color: var(--text);
+}
+
+.review-symbol-label small {
+  display: block;
+  color: var(--muted);
 }
 
 .review-conf {

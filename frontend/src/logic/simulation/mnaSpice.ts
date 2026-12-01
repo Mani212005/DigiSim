@@ -6,7 +6,6 @@
  */
 
 import type {
-  AnalogOutputs,
   DigiEdge,
   DigiNode,
   OperatingRegion,
@@ -25,9 +24,7 @@ const BASE_GMIN = 1e-9;
 
 // Default 180nm CMOS technology constants
 const NMOS_VTH0 = 0.45;
-const PMOS_VTH0 = -0.42;
 const KP_N = 3.88e-4; // A/V^2
-const KP_P = 1.30e-4; // A/V^2
 const LAMBDA_DEFAULT = 0.04;
 const GAMMA_DEFAULT = 0.45;
 const PHI_F = 0.35;
@@ -152,13 +149,11 @@ function dampVoltage(vNew: number, vOld: number): number {
  *
  * @param nodes - Array of circuit nodes
  * @param edges - Array of circuit edges
- * @param timeSeconds - Optional sim time clock
  * @returns Map of node ID to non-linear SpiceOutputs
  */
 export function solveSpiceMNA(
   nodes: DigiNode[],
   edges: DigiEdge[],
-  timeSeconds = 0
 ): Map<string, SpiceOutputs> {
   const outputs = new Map<string, SpiceOutputs>();
   for (const n of nodes) {
@@ -337,9 +332,10 @@ export function solveSpiceMNA(
 
       // Damped voltage update
       let maxDelta = 0;
+      const previous = sol;
       const nextSol = rawSol.map((val, i) => {
-        const damped = dampVoltage(val, sol[i]);
-        maxDelta = Math.max(maxDelta, Math.abs(damped - sol[i]));
+        const damped = dampVoltage(val, previous[i]);
+        maxDelta = Math.max(maxDelta, Math.abs(damped - previous[i]));
         return damped;
       });
 

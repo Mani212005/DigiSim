@@ -122,7 +122,7 @@ def detect_circuit() -> tuple:
 
     Returns:
         JSON in the exporter's schema_version 2 (components with pins, nets, edges, plus the legacy
-        'connections' list CircuitExportJSON reads) on success, 503 while model weights are missing,
+        'connections' list) on success, 503 while model weights are missing,
         or an 'error' key on failure.
     Raises:
         400: When no image file is included in the request.

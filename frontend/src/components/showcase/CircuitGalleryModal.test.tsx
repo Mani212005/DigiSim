@@ -8,7 +8,6 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import CircuitGalleryModal from './CircuitGalleryModal';
-import { SAMPLE_CIRCUITS } from './sampleCircuitsData';
 import type { SampleCircuit } from '../../types';
 
 describe('CircuitGalleryModal', () => {
@@ -20,14 +19,14 @@ describe('CircuitGalleryModal', () => {
   });
 
   test('does not render when open is false', () => {
-    const { container } = render(
+    render(
       <CircuitGalleryModal
         open={false}
         onClose={mockOnClose}
         onLoadCircuit={mockOnLoadCircuit}
       />
     );
-    expect(container.firstChild).toBeNull();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   test('renders modal title and all 6 curated sample circuits by default', () => {

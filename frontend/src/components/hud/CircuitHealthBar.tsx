@@ -47,8 +47,13 @@ export function detectCircuitIssues(nodes: DigiNode[], edges: DigiEdge[]): Circu
     // 1. Check for un-tied MOSFET bulks
     if (t === 'nmos' || t === 'pmos') {
       if (node.data.autoBulk === false) {
-        const ports = targetEdges.get(node.id);
-        if (!ports || !ports.has('b')) {
+        // Transistor terminals are bidirectional: a bulk wire can attach as t:b, s:b or a legacy b.
+        const tied = edges.some(
+          ({ source, sourceHandle, target, targetHandle }) =>
+            (target === node.id && ['b', 't:b'].includes(targetHandle ?? '')) ||
+            (source === node.id && ['b', 's:b'].includes(sourceHandle ?? ''))
+        );
+        if (!tied) {
           issues.push({
             id: `untied-bulk-${node.id}`,
             type: 'untied_bulk',

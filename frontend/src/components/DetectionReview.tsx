@@ -1,33 +1,18 @@
 /**
  * @file DetectionReview.tsx
- * @description Review/confirm step shown when the detector returns any component
- * below the 0.95 confidence bar. Lists every detected component with a type
- * dropdown for correcting misclassifications and a checkbox to drop false
- * positives — nothing lands on the canvas until the user confirms.
+ * @description Lets users confirm, correct or discard detected schematic symbols before placement.
  */
 
 import React, { useState } from 'react';
 import type { CircuitNodeType, DetectionReviewProps, DetectionRow } from '../types';
+import { IMPORT_SYMBOLS, REVIEW_CONFIDENCE } from '../logic/vision/circuitImport';
 
-/** Selectable node types for correcting a detection. */
-const TYPE_OPTIONS: { type: string; label: string }[] = [
-  { type: 'andGate', label: 'AND Gate' },
-  { type: 'orGate', label: 'OR Gate' },
-  { type: 'notGate', label: 'NOT Gate' },
-  { type: 'nandGate', label: 'NAND Gate' },
-  { type: 'norGate', label: 'NOR Gate' },
-  { type: 'xorGate', label: 'XOR Gate' },
-  { type: 'xnorGate', label: 'XNOR Gate' },
-  { type: 'input', label: 'Input' },
-  { type: 'output', label: 'Output' },
-];
-
-const CONFIDENCE_BAR = 0.95;
+const TYPE_OPTIONS = Object.keys(IMPORT_SYMBOLS) as CircuitNodeType[];
 
 /**
- * Modal listing detections for review before committing to the canvas.
- * @param props - Raw detection payload and confirm/cancel callbacks
- * @returns Rendered review dialog
+ * Confirm symbol identities and keep selections before placing an imported schematic.
+ * @param props - Detection payload and confirm/cancel callbacks
+ * @returns The detection review dialog
  */
 function DetectionReview({
   payload,
@@ -35,83 +20,70 @@ function DetectionReview({
   onCancel,
 }: DetectionReviewProps): React.ReactElement {
   const [rows, setRows] = useState<DetectionRow[]>(() =>
-    payload.components.map((component) => ({ ...component, keep: true }))
+    payload.components.map(({ id, type }) => ({ id, type, keep: true }))
   );
 
   /**
-   * Update one review row.
-   * @param id - Component id
-   * @param patch - Fields to merge
+   * Update a component's review choices.
+   * @param id - Detected component id
+   * @param patch - Review changes
    */
   const updateRow = (id: string, patch: Partial<DetectionRow>): void => {
-    setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+    setRows((current) => current.map((row) => (row.id === id ? { ...row, ...patch } : row)));
   };
 
-  /** Commit kept rows (with corrected types) and their surviving connections. */
-  const confirm = (): void => {
-    const kept = rows.filter((r) => r.keep);
-    const keptIds = new Set(kept.map((r) => r.id));
-    onConfirm({
-      ...payload,
-      components: kept.map(({ keep, ...component }) => ({
-        ...component,
-        label:
-          TYPE_OPTIONS.find((o) => o.type === component.type)?.label ?? component.label,
-      })),
-      connections: payload.connections.filter(
-        (c) => keptIds.has(c.from) && keptIds.has(c.to)
-      ),
-    });
-  };
-
+  const keptCount = rows.filter((row) => row.keep).length;
   return (
-    <div className="review-backdrop" role="dialog" aria-label="Review detections">
+    <div className="review-backdrop" role="dialog" aria-modal="true" aria-labelledby="schematic-review-title">
       <div className="review-card">
-        <h2>Review detections</h2>
+        <h2 id="schematic-review-title">Review detections</h2>
         <p className="review-sub">
-          Some components were detected below {Math.round(CONFIDENCE_BAR * 100)}%
-          confidence. Correct or drop them before placing on the canvas.
+          Check the highlighted scores. Changing a symbol keeps wires on compatible pins.
         </p>
         <div className="review-list">
-          {rows.map((row) => (
-            <div
-              key={row.id}
-              className={`review-row${row.keep ? '' : ' review-row--dropped'}`}
-            >
-              <input
-                type="checkbox"
-                checked={row.keep}
-                aria-label={`Keep ${row.label}`}
-                onChange={(e) => updateRow(row.id, { keep: e.target.checked })}
-              />
-              <select
-                value={row.type}
-                aria-label={`Type for ${row.id}`}
-                disabled={!row.keep}
-                onChange={(e) => updateRow(row.id, { type: e.target.value as CircuitNodeType })}
+          {payload.components.map((component, index) => {
+            const row = rows[index];
+            const lowConfidence = component.confidence < REVIEW_CONFIDENCE;
+            return (
+              <div
+                key={row.id}
+                className={`review-row${row.keep ? '' : ' review-row--dropped'}`}
               >
-                {TYPE_OPTIONS.map((o) => (
-                  <option key={o.type} value={o.type}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
-              <span
-                className={`review-conf${
-                  row.confidence < CONFIDENCE_BAR ? ' review-conf--low' : ''
-                }`}
-              >
-                {(row.confidence * 100).toFixed(0)}%
-              </span>
-            </div>
-          ))}
+                <input
+                  type="checkbox"
+                  checked={row.keep}
+                  aria-label={`Keep ${component.label} (${row.id})`}
+                  onChange={(e) => updateRow(row.id, { keep: e.target.checked })}
+                />
+                <span className="review-symbol-label" title={component.label}>
+                  {component.label}
+                  {component.label !== row.id && <small>{row.id}</small>}
+                </span>
+                <select
+                  value={row.type}
+                  aria-label={`Type for ${row.id}`}
+                  disabled={!row.keep}
+                  onChange={(e) => updateRow(row.id, { type: e.target.value as CircuitNodeType })}
+                >
+                  {TYPE_OPTIONS.map((type) => (
+                    <option key={type} value={type}>{IMPORT_SYMBOLS[type].label}</option>
+                  ))}
+                </select>
+                <span
+                  className={`review-conf${lowConfidence ? ' review-conf--low' : ''}`}
+                  aria-label={lowConfidence ? 'Low detection confidence' : 'Detection confidence'}
+                >
+                  {/* Round down so a score below the review bar never reads as passing. */}
+                  {Math.floor(component.confidence * 100 + 1e-6)}%
+                </span>
+              </div>
+            );
+          })}
         </div>
         <div className="review-actions">
-          <button className="review-cancel" onClick={onCancel}>
-            Discard
-          </button>
-          <button className="review-confirm" onClick={confirm}>
-            Place {rows.filter((r) => r.keep).length} components
+          <button className="review-cancel" onClick={onCancel}>Discard</button>
+          <button className="review-confirm" onClick={() => onConfirm(rows)} disabled={keptCount === 0}>
+            Place {keptCount} components
           </button>
         </div>
       </div>
