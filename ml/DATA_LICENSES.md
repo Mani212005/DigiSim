@@ -29,7 +29,7 @@ Not legal advice. Reviewed against the primary sources linked below on 2026-11-1
 | | |
 |---|---|
 | Source | Roboflow Universe, workspace `cirzer`, project `my-first-project-yz9wf`, https://universe.roboflow.com/cirzer/my-first-project-yz9wf |
-| Export | Tracked in this repository as `My First Project.yolov8/` (and an identical `.zip`), exported 2026-06-15, no preprocessing or augmentation, 46 images |
+| Export | Tracked in this repository as `My First Project.yolov8/`, exported 2026-06-15, no preprocessing or augmentation, 46 images |
 | Licence | **CC BY 4.0** (stated in the export's `data.yaml`) |
 | Attribution text | "Gate annotations: cirzer / my-first-project-yz9wf, Roboflow Universe, CC BY 4.0." |
 
