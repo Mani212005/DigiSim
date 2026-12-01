@@ -53,6 +53,7 @@ backend/data/*
 backend/*.pt
 backend/*.onnx
 frontend/public/models/*.onnx
+frontend/public/models/digisim-circuit.onnx
 backend/*.ts
 # Real-data pilot (fetched CGHD, converted YOLO dataset, review sheets) - never committed
 ml/data_real/

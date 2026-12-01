@@ -250,7 +250,7 @@ The kernel ran `ml/kaggle/t7_session.py` (ultralytics 8.4.215, torch 2.11 cu130)
 **Follow-ups (not done here).**
 - `optimizer=auto` in ultralytics ignores `lr0`: stage A ran SGD at 0.01, and stage B AdamW at an auto-computed learning rate. Pin `optimizer` in the presets.
 - The `generate_v2` manifest hash for seed 1 / 8000 differs from the one in `docs/synth_v2/README.md`. Re-check generator determinism across environments.
-- T10 needs a weights distribution path. The stage B weights (`79b3690b...`) are the best tier A model so far, but they do not pass the gate.
+- T10 weights distribution is documented in [`docs/deploy-vercel-render.md`](../docs/deploy-vercel-render.md#schematic-detector-weights). The stage B weights (`79b3690b...`) are the best tier A model so far, but they do not pass the gate.
 
 ### T7 retrain cycle (2026-11-18): gates still NOT met
 

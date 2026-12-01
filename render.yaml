@@ -8,7 +8,7 @@ services:
     runtime: docker
     dockerfilePath: ./backend/Dockerfile
     dockerContext: ./backend
-    plan: starter
+    plan: standard
     autoDeploy: true
     # Unauthenticated liveness probe (backend/app.py -> /health).
     healthCheckPath: /health
@@ -17,12 +17,10 @@ services:
         value: 1
       - key: DETECTION_CONFIDENCE_THRESHOLD
         value: 0.35
-      # Local YOLO weights are gitignored, so the default path is empty in a
-      # fresh deploy: /detect_gates (Roboflow cloud) works with just
-      # ROBOFLOW_API_KEY, while /detect_circuit returns 503 until weights are
-      # provided (persistent disk upload or baked image). See docs/deploy-vercel-render.md.
+      # For detector-enabled deployments, mount a private persistent disk at
+      # /app/model/weights. See docs/deploy-vercel-render.md for provisioning.
       - key: MODEL_WEIGHTS_PATH
-        value: model/weights/best.pt
+        value: /app/model/weights/best.pt
       # Same-origin via the Vercel /api-style rewrites, so the default
       # local origins below only matter for direct access. Set to the Vercel
       # app origin when calling the backend cross-origin.
