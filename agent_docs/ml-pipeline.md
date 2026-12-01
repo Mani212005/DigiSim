@@ -40,7 +40,6 @@ Image → [Stage 1: YOLO Detection] → [Stage 2: OpenCV Net Tracing (wire extra
   | Geometry fallback (no keypoints) | hand-drawn | 0.9799 | 86.6% | 92.0% (overall) |
 
   Keypoint mode overall truth-table match is 99.0%. Runtime per image: mean 0.12 s, p95 0.29 s, max 0.80 s (keypoints); p95 0.34 s (geometry fallback).
-- Not yet: the T3 screenshot round-trip truth-table check is tracked as a T3/T8 follow-up (the T3 screenshot set does not exist yet).
 - Frontend import (T9): `frontend/src/logic/vision/circuitImport.ts` (`buildDetectedCircuit`, called from `App.tsx importCircuit`) consumes
   `nets`/`edges` (handles `t:`/`s:` + terminal) and `library_cell`, and falls back to legacy `connections` for schema 1 payloads;
   detections below `REVIEW_CONFIDENCE` go through the `DetectionReview` dialog first.
@@ -110,6 +109,39 @@ Current phase: `ml/experiments/current_phase.txt`
 - **Minimum size:** Phase 1 → 500 images. Phase 2+ → 2000 images
 - **Format:** YOLO `.txt` per image - `<class_id> <x_center> <y_center> <width> <height>` (normalized)
 - **Class balance:** no class under 10% - check before every training run
+
+### DigiSim screenshot round-trip set (T3)
+
+Use this held-out set for T9 import checks. It has 500 screenshots of DigiSim's ReactFlow canvas at 860 × 650 CSS pixels,
+split evenly between CMOS layouts (inverter, NAND, NOR) and gate-level circuits (all seven supported gate symbols).
+The script varies placement by seed and includes both one- and two-stage gate circuits. Capture uses a light background with
+the app's symbols and wires, suppresses UI chrome and live simulation, and measures each bounding box and handle from the DOM.
+
+Run the development server from `frontend/` after installing npm dependencies:
+
+```sh
+HOST=127.0.0.1 BROWSER=none REACT_APP_SCREENSHOT_CAPTURE=1 nice -n 10 npm start
+```
+
+From `backend/`, with an installed Chrome or Chromium executable and a fresh output directory outside the checkout:
+
+```sh
+nice -n 10 uv run --with playwright python data_gen/capture_digisim.py capture \
+  --out /tmp/digisim-round-trip --count 500 --seed 3 --chromium /usr/bin/google-chrome
+OPENBLAS_NUM_THREADS=2 OMP_NUM_THREADS=2 nice -n 10 uv run python data_gen/capture_digisim.py evaluate \
+  --out /tmp/digisim-round-trip
+```
+
+Capture writes matching `images/*.png`, `labels/*.txt` (YOLO), `states/*.json` (ReactFlow nodes and edges), and
+`netlists/*.json` (schema 2 source nets with pixel boxes and pin centers). `manifest.json` identifies the seed, Chromium
+version, and image hashes. `contact-sheet.png` overlays boxes and pin centers on samples from every family.
+Evaluation writes T8 exports to `reconstructed/` and compares them with the source in `round-trip.json`.
+
+Measured (seed 3, Chrome 149, 500 images, T8 net tracing fed the DOM-measured boxes and pins in place of detector output):
+truth-table match **100% (500/500, 95% CI 0.992-1.0)**, net pair F1 1.0 (4332 TP, 0 FP, 0 FN), every family at 100%
+(acceptance bar was >= 80%). This isolates wire tracing and export on clean app renders; it does not include the YOLO detector
+or pin-keypoint error, so it is an upper bound for T9 and not a detection metric. The images are not committed; regenerate
+them with the commands above.
 
 ### Real data and the frozen eval set (`ml/real_data/`)
 Fetched and converted data live in `ml/data_real/` (gitignored); committed: scripts, `ml/data_manifest.json` (SHA-256 of every

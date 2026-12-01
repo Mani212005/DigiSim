@@ -32,6 +32,12 @@ export * from './hierarchy';
 // Circuit domain
 // ---------------------------------------------------------------------------
 
+/** Generated canvas state for the opt-in development screenshot runner. */
+export interface ScreenshotCanvasState {
+  nodes: DigiNode[];
+  edges: DigiEdge[];
+}
+
 /** Data payload attached to every ReactFlow node in DigiSim. */
 export interface NodeData {
   /** Hierarchical reference ID to a CustomComponentDefinition */

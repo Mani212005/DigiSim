@@ -124,6 +124,7 @@ import type {
   ProjectFolder,
   SampleCircuit,
   SaveStatus,
+  ScreenshotCanvasState,
   SidebarView,
   UpdateNodeData,
 } from './types';
@@ -135,6 +136,9 @@ const initialNodes: DigiNode[] = [
 ];
 
 const initialEdges: DigiEdge[] = [];
+
+const screenshotCapture = process.env.NODE_ENV === 'development'
+  && process.env.REACT_APP_SCREENSHOT_CAPTURE === '1';
 
 let id = 5;
 const getId = (): string => `${id++}`;
@@ -211,6 +215,19 @@ function App(): React.ReactElement {
   const [rfInstance, setRfInstance] = useState<ReactFlowInstance | null>(null);
   const nodesInitialized = useNodesInitialized();
   const pendingImportFit = useRef<Set<string> | null>(null);
+
+  useEffect(() => {
+    if (!screenshotCapture || !rfInstance) return;
+    /** Load a generated fixture into the real canvas at one CSS pixel per flow unit. */
+    const loadScreenshotCanvas = (event: Event): void => {
+      const { nodes, edges } = (event as CustomEvent<ScreenshotCanvasState>).detail;
+      setNodes(nodes);
+      setEdges(edges);
+      rfInstance.setViewport({ x: 0, y: 0, zoom: 1 });
+    };
+    window.addEventListener('digisim:screenshot-canvas', loadScreenshotCanvas);
+    return () => window.removeEventListener('digisim:screenshot-canvas', loadScreenshotCanvas);
+  }, [rfInstance, setNodes, setEdges]);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [reviewPayload, setReviewPayload] = useState<CircuitExportJSON | null>(null);
   const [photoReview, setPhotoReview] = useState<DetectV2PhotoResponse | null>(null);
@@ -595,7 +612,7 @@ function App(): React.ReactElement {
 
 
   useEffect(() => {
-    if (!isSimulating) return;
+    if (!isSimulating || screenshotCapture) return;
     const simulatedNodes = simulateCircuit(nodes, edges, simTime);
 
     // Re-render when any simulation output changed (digital value or analog
@@ -2104,7 +2121,7 @@ function App(): React.ReactElement {
             // Loose mode lets wires land on the stacked target+source handle
             // pairs used by analog terminals and hardware pins (bidirectional).
             connectionMode={ConnectionMode.Loose}
-            fitView
+            fitView={!screenshotCapture}
             minZoom={0.02}
             maxZoom={10.0}
             panOnScroll={!isTouch}
