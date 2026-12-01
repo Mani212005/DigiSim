@@ -20,8 +20,8 @@ traffic is served from Netlify.
    `render.yaml` at the repo root, which defines one Docker web service:
    - Name: `digisim-backend` (image built from `backend/Dockerfile`,
      context `backend/`)
-   - Plan: the Blueprint starts at `starter`. Use `standard` (2 GB RAM) or
-     higher for a detector-enabled service. [Render compute plans](https://render.com/docs/compute-plans)
+   - Plan: the Blueprint uses `standard` (2 GB RAM), the minimum for a
+     detector-enabled service. [Render compute plans](https://render.com/docs/compute-plans)
    - Health check: `GET /health` (unauthenticated, defined in
      `backend/app.py`)
 3. When prompted for the `sync: false` env vars, fill in:
@@ -35,8 +35,9 @@ traffic is served from Netlify.
    `MODEL_WEIGHTS_PATH=/app/model/weights/best.pt`, `COOKIE_SECURE=1`.
    `PORT` is injected by Render automatically - do not set it.
 4. Click **Apply / Create**. First build takes a while (torch + ultralytics
-   wheels). Check `GET /health` for `status: "ok"` and `model.ready` for
-   schematic detector readiness.
+   wheels). Check `GET /health` for `status: "ok"`. It is a cheap liveness
+   probe and never loads the model; `model.ready` turns `true` after the
+   first `/detect_circuit` request loads the detector (see the smoke check).
 5. If you named the service anything other than `digisim-backend`, replace
    the `https://digisim-backend.onrender.com` destinations in `vercel.json`
    with your service URL.
@@ -71,11 +72,15 @@ Set `T7_CHECKPOINT` to the path to the downloaded checkpoint.
    uv run --project backend --frozen python backend/app.py
    ```
 
-`GET /health` returns HTTP 200 and `status: "ok"` for the API. Its `model`
-object reports the detector name (`digisim-circuit`), `ready`, the version
-(`sha256:` followed by the checkpoint digest), and `classes` in the
-checkpoint's class-ID order. When the detector is unavailable, `ready` is
-`false`, `version` is `null`, and `classes` is empty. Authenticated
+`GET /health` returns HTTP 200 and `status: "ok"` for the API. It never
+loads the model or reads the checkpoint. The first authenticated
+`POST /detect_circuit` loads the detector once per worker. After that, the
+`model` object reports the detector name (`digisim-circuit`), `ready`, the
+version (`sha256:` followed by the checkpoint digest), and `classes` in the
+checkpoint's class-ID order. Until the detector is loaded (or when it is
+absent or unloadable), `ready` is `false`, `version` is `null`, and `classes`
+is empty. A checkpoint that fails to load is logged once and not retried until
+the file changes. Authenticated
 `POST /detect_circuit` returns HTTP 503 with `status: "pipeline_not_ready"`
 and checkpoint setup instructions while the detector is unavailable.
 
@@ -100,32 +105,33 @@ WEIGHTS_URL="$weights_url" python -c 'import os, urllib.request; urllib.request.
 unset weights_url
 ```
 
-The backend picks up the first successful installation on the next request.
-Restart the service after replacing a loaded checkpoint.
+The backend picks up the first successful installation on the next
+`/detect_circuit` request. Restart the service after replacing a loaded checkpoint.
 
 #### Smoke check on localhost or Render
 
 From the repository root, run this with `curl`, `jq`, and `BASE_URL` set to the service URL
 (`http://localhost:5001` locally, or the staging service's HTTPS origin on
 Render). Use a guest session to exercise the same authenticated API as an
-image upload in the app.
+image upload in the app. The upload comes first because it loads the detector
+that `/health` then reports.
 
 ```bash
 (
   set -euo pipefail
   cookies=$(mktemp)
   trap 'rm -f "$cookies"' EXIT
+  curl -fsS -c "$cookies" -X POST "$BASE_URL/auth/guest" >/dev/null
+  curl -fsS -b "$cookies" -F "image=@Sampleimages/first_image.jpg" "$BASE_URL/detect_circuit" |
+    jq -e '.status == "ok" and .schema_version == 2 and (.detections | length > 0)'
   curl -fsS "$BASE_URL/health" |
     jq -e '.status == "ok" and .model.name == "digisim-circuit" and .model.ready and
       .model.version == "sha256:79b3690b78b57112e694fab09bcfdaf817c5e6edb392d518f97ee72da10154b9" and
       (.model.classes | length == 14)'
-  curl -fsS -c "$cookies" -X POST "$BASE_URL/auth/guest" >/dev/null
-  curl -fsS -b "$cookies" -F "image=@Sampleimages/first_image.jpg" "$BASE_URL/detect_circuit" |
-    jq -e '.status == "ok" and .schema_version == 2 and (.detections | length > 0)'
 )
 ```
 
-Expect HTTP 200 from the upload and `true` from both checks.
+Expect HTTP 200 from each request and `true` from both checks.
 
 #### Browser ONNX export
 

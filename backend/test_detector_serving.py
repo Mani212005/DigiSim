@@ -17,7 +17,7 @@ import app as backend
 
 def test_detector_readiness_after_install(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """
-    Keep the API live before installation and report the loaded checkpoint after it arrives.
+    Keep the API live before installation, load lazily on first detection and then report the checkpoint.
 
     Args:
         tmp_path: Temporary directory for the checkpoint file.
@@ -27,6 +27,7 @@ def test_detector_readiness_after_install(tmp_path: Path, monkeypatch: pytest.Mo
     load_model = Mock(return_value=SimpleNamespace(names={1: "AND", 0: "NMOS"}))
     monkeypatch.setattr(backend, "_WEIGHTS_PATH", checkpoint)
     monkeypatch.setattr(backend, "_detector", None)
+    monkeypatch.setattr(backend, "_failed_checkpoint", None)
     monkeypatch.setitem(sys.modules, "ultralytics", SimpleNamespace(YOLO=load_model))
     client = backend.app.test_client()
 
@@ -47,13 +48,19 @@ def test_detector_readiness_after_install(tmp_path: Path, monkeypatch: pytest.Mo
     checkpoint.write_bytes(b"digi-test-checkpoint")
     response = client.get("/health")
     assert response.status_code == 200
+    assert response.json["model"]["ready"] is False
+    load_model.assert_not_called()
+
+    assert client.post("/detect_circuit").status_code == 400
+    load_model.assert_called_once_with(str(checkpoint))
+    response = client.get("/health")
+    assert response.status_code == 200
     assert response.json["model"] == {
         "name": "digisim-circuit",
         "ready": True,
         "version": f"sha256:{sha256(checkpoint.read_bytes()).hexdigest()}",
         "classes": ["NMOS", "AND"],
     }
-    assert client.post("/detect_circuit").status_code == 400
     load_model.assert_called_once_with(str(checkpoint))
 
 
@@ -69,11 +76,21 @@ def test_corrupt_checkpoint_preserves_liveness(tmp_path: Path, monkeypatch: pyte
     checkpoint.touch()
     monkeypatch.setattr(backend, "_WEIGHTS_PATH", checkpoint)
     monkeypatch.setattr(backend, "_detector", None)
-    monkeypatch.setitem(sys.modules, "ultralytics", SimpleNamespace(YOLO=Mock(side_effect=UnpicklingError("Invalid checkpoint"))))
+    monkeypatch.setattr(backend, "_failed_checkpoint", None)
+    load_model = Mock(side_effect=UnpicklingError("Invalid checkpoint"))
+    monkeypatch.setitem(sys.modules, "ultralytics", SimpleNamespace(YOLO=load_model))
     client = backend.app.test_client()
 
     health = client.get("/health")
     assert health.status_code == 200
     assert health.json["model"]["ready"] is False
+    load_model.assert_not_called()
     assert client.post("/auth/guest").status_code == 200
     assert client.post("/detect_circuit").status_code == 503
+    assert client.post("/detect_circuit").status_code == 503
+    assert client.get("/health").status_code == 200
+    load_model.assert_called_once()
+
+    checkpoint.write_bytes(b"replacement-checkpoint")
+    assert client.post("/detect_circuit").status_code == 503
+    assert load_model.call_count == 2

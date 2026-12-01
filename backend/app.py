@@ -56,23 +56,33 @@ _WEIGHTS_PATH = Path(os.getenv("MODEL_WEIGHTS_PATH", _BACKEND_DIR / "model" / "w
 _CONFIDENCE = float(os.getenv("DETECTION_CONFIDENCE_THRESHOLD", "0.35"))
 
 _detector: GateDetector | None = None
+_failed_checkpoint: tuple[int, int] | None = None
 _detector_lock = Lock()
 
 
 def _get_detector() -> GateDetector | None:
     """
-    Load the local detector once per worker and retry after unavailable weights.
+    Load the local detector on first use and cache it for the worker's lifetime.
+
+    A checkpoint that fails to load is not retried until the file changes on disk.
 
     Returns:
-        The cached detector, or None when its checkpoint cannot be loaded.
+        The cached detector, or None when the checkpoint is absent or cannot be loaded.
     """
-    global _detector
+    global _detector, _failed_checkpoint
     with _detector_lock:
         if _detector is None:
             try:
-                if _WEIGHTS_PATH.is_file():
-                    _detector = GateDetector(_WEIGHTS_PATH, _CONFIDENCE)
+                stat = _WEIGHTS_PATH.stat()
+            except OSError:
+                return None
+            stamp = (stat.st_mtime_ns, stat.st_size)
+            if stamp == _failed_checkpoint:
+                return None
+            try:
+                _detector = GateDetector(_WEIGHTS_PATH, _CONFIDENCE)
             except (OSError, EOFError, UnpicklingError, ValueError, RuntimeError, ImportError, AttributeError, KeyError, TypeError):
+                _failed_checkpoint = stamp
                 app.logger.exception("Could not load the circuit detector at %s", _WEIGHTS_PATH)
         return _detector
 
@@ -80,12 +90,12 @@ def _get_detector() -> GateDetector | None:
 @app.route("/health", methods=["GET"])
 def health() -> tuple[Response, int]:
     """
-    Report service liveness and the local detector's readiness and identity.
+    Report service liveness and the identity of the detector once a request has loaded it.
 
     Returns:
-        HTTP 200 with the detector's readiness, checkpoint version and class list.
+        HTTP 200 with the detector's readiness, checkpoint version and class list. Never loads the model.
     """
-    detector = _get_detector()
+    detector = _detector
     return (
         jsonify(
             {
@@ -94,7 +104,7 @@ def health() -> tuple[Response, int]:
                     "name": _CIRCUIT_MODEL_NAME,
                     "ready": detector is not None,
                     "version": detector.version if detector else None,
-                    "classes": detector.class_names if detector else [],
+                    "classes": list(detector.class_names) if detector else [],
                 },
             }
         ),
