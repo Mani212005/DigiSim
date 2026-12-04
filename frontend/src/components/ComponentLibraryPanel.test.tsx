@@ -1,3 +1,8 @@
+/**
+ * @file ComponentLibraryPanel.test.tsx
+ * @description Verifies how the toolbox displays personal library entries.
+ */
+
 import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { ComponentLibraryPanel } from './ComponentLibraryPanel';

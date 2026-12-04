@@ -89,7 +89,7 @@ def test_match_by_bbox_survives_renamed_ids_and_small_shifts() -> None:
     assert match_components(unboxed, pred) == {}
 
 
-def run_one(tmp_path: Path, pred: dict | None, gt: dict | None = None, **kwargs) -> dict:
+def run_one(tmp_path: Path, pred: dict | None, gt: dict | None = None, **kwargs: bool) -> dict:
     """
     Evaluate a single prediction against a ground truth (default: a boxed NAND).
 

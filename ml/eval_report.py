@@ -57,7 +57,7 @@ def verdict(record: JsonDict, domain: str | None) -> str:
     Pass/fail verdict for one class record under the phase gate.
 
     Synthetic and overall rows need F1 >= 0.95 and accuracy >= 0.95; real-image domains need F1 >= 0.85
-    (agent_docs/ml-pipeline.md, phase 2). Classes with too little support are labelled instead of judged.
+    (phase 2 gate). Classes with too little support are labelled instead of judged.
 
     Args:
         record: Per-class record from DetectionAccumulator.per_class().

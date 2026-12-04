@@ -16,6 +16,7 @@ from typing import Callable
 import bcrypt
 import jwt
 from flask import Blueprint, Response, g, jsonify, make_response, request
+from flask.typing import ResponseReturnValue
 
 auth_bp = Blueprint("auth", __name__)
 
@@ -88,7 +89,7 @@ def _auth_response(user_id: int | None, email: str | None, status: int = 200, gu
     return resp
 
 
-def require_auth(fn: Callable) -> Callable:
+def require_auth(fn: Callable[..., ResponseReturnValue]) -> Callable[..., ResponseReturnValue]:
     """
     Decorator that rejects requests without a valid session cookie.
 
@@ -100,7 +101,7 @@ def require_auth(fn: Callable) -> Callable:
     """
 
     @wraps(fn)
-    def wrapper(*args: object, **kwargs: object):
+    def wrapper(*args: object, **kwargs: object) -> ResponseReturnValue:
         """Validate the JWT cookie before invoking the protected view."""
         token = request.cookies.get(_COOKIE_NAME)
         if not token:
@@ -114,7 +115,7 @@ def require_auth(fn: Callable) -> Callable:
     return wrapper
 
 
-def require_user(fn: Callable) -> Callable:
+def require_user(fn: Callable[..., ResponseReturnValue]) -> Callable[..., ResponseReturnValue]:
     """
     Decorator requiring a full (non-guest) account; 403 for guest sessions.
 
@@ -127,7 +128,7 @@ def require_user(fn: Callable) -> Callable:
     """
 
     @wraps(fn)
-    def wrapper(*args: object, **kwargs: object):
+    def wrapper(*args: object, **kwargs: object) -> ResponseReturnValue:
         """Reject anonymous and guest sessions before invoking the view."""
         token = request.cookies.get(_COOKIE_NAME)
         if not token:

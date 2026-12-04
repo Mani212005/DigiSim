@@ -330,7 +330,7 @@ def gate_verdict(per_class: dict[str, dict[str, float]]) -> dict[str, Any]:
     Returns:
         Thresholds, failing class names and the overall pass flag (False when nothing was evaluated).
     """
-    failing = [n for n, m in per_class.items() if m.get("f1", 0.0) < F1_THRESHOLD or m.get("accuracy", 0.0) < ACC_THRESHOLD]
+    failing = [n for n, m in per_class.items() if not (F1_THRESHOLD <= m.get("f1", 0.0) <= 1.0 and ACC_THRESHOLD <= m.get("accuracy", 0.0) <= 1.0)]
     return {"f1_threshold": F1_THRESHOLD, "accuracy_threshold": ACC_THRESHOLD, "failing_classes": failing, "passed": bool(per_class) and not failing}
 
 
@@ -408,6 +408,8 @@ def build_plan(args: argparse.Namespace) -> dict[str, Any]:
     model = str(saved.get("model") or resume) if resume else (args.model or preset.model)  # a resumed run keeps its original base weights on record
     if model is None:
         raise ValueError(f"preset {preset.name} fine-tunes earlier weights: pass --model /kaggle/input/<stage-a>/best.pt")
+    if not resume and Path(model).suffix.lower() in {".yaml", ".yml"}:
+        raise ValueError("--model requires pretrained weights, not a model architecture file")
     saved_real = saved.get("real_train") or []
     real_train = [Path(str(p)) for p in (args.real_train or saved_real)]
     inherited = not args.real_train and bool(saved_real)

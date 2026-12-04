@@ -8,6 +8,7 @@ Purpose: Contract tests tying the backend detector class map to ml/classes.yaml,
 import importlib.util
 import sys
 from pathlib import Path
+from types import ModuleType
 
 import yaml
 
@@ -18,7 +19,7 @@ from pipeline import detector  # noqa: E402
 from pipeline.class_map import CLASS_ALIASES, CLASS_NAMES, CLASS_TERMINALS, CLASS_TO_NODE_TYPE  # noqa: E402
 
 
-def _load_class_schema_module():
+def _load_class_schema_module() -> ModuleType:
     """
     Import ml/class_schema.py (not on the backend path) as a module.
 
@@ -42,7 +43,7 @@ def _yaml_doc() -> dict:
     return yaml.safe_load(SCHEMA_PATH.read_text())
 
 
-def test_backend_map_equals_yaml():
+def test_backend_map_equals_yaml() -> None:
     """CLASS_TO_NODE_TYPE holds exactly the YAML classes plus legacy aliases."""
     doc = _yaml_doc()
     expected = {c["name"]: c["node_type"] for c in doc["classes"]}
@@ -52,7 +53,7 @@ def test_backend_map_equals_yaml():
     assert detector.CLASS_TO_NODE_TYPE is CLASS_TO_NODE_TYPE
 
 
-def test_class_names_follow_yolo_ids():
+def test_class_names_follow_yolo_ids() -> None:
     """CLASS_NAMES is ordered so that index equals the YOLO class id from the YAML."""
     doc = _yaml_doc()
     assert list(CLASS_NAMES) == [c["name"] for c in sorted(doc["classes"], key=lambda c: c["id"])]
@@ -60,19 +61,19 @@ def test_class_names_follow_yolo_ids():
     assert CLASS_ALIASES == doc["aliases"]
 
 
-def test_class_terminals_equal_yaml():
+def test_class_terminals_equal_yaml() -> None:
     """CLASS_TERMINALS (the net tracer's pin vocabulary) lists every canonical class's YAML terminals in order."""
     doc = _yaml_doc()
     assert CLASS_TERMINALS == {c["name"]: tuple(c["terminals"]) for c in doc["classes"]}
 
 
-def test_generated_files_are_fresh():
+def test_generated_files_are_fresh() -> None:
     """Generated backend and frontend files match what the generator renders from the YAML."""
     schema_mod = _load_class_schema_module()
     assert schema_mod.stale_files(schema_mod.load_schema()) == []
 
 
-def test_legacy_names_resolve_for_old_weights():
+def test_legacy_names_resolve_for_old_weights() -> None:
     """The 12 upper-case gate-era names an old model predicts keep their node types."""
     legacy = ["AND", "OR", "NOT", "NAND", "NOR", "XOR", "XNOR", "SWITCH", "INPUT", "OUTPUT", "LED", "JUNCTION"]
     assert all(n in CLASS_TO_NODE_TYPE for n in legacy)
@@ -84,7 +85,7 @@ def test_legacy_names_resolve_for_old_weights():
     assert CLASS_TO_NODE_TYPE["JUNCTION"] == "junction"
 
 
-def test_data_yaml_uses_tier_a_by_default(tmp_path):
+def test_data_yaml_uses_tier_a_by_default(tmp_path: Path) -> None:
     """The generated data.yaml lists tier A classes in id order and widens with tier B."""
     schema_mod = _load_class_schema_module()
     schema = schema_mod.load_schema()

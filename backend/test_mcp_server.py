@@ -1,3 +1,8 @@
+"""
+Module: test_mcp_server.py
+Purpose: Verify DigiSim's MCP tool calls and JSON-RPC responses.
+"""
+
 import json
 
 from mcp_server import (
@@ -9,7 +14,8 @@ from mcp_server import (
 )
 
 
-def test_digisim_create_circuit():
+def test_digisim_create_circuit() -> None:
+    """Convert a gate netlist to connected DigiSim canvas nodes."""
     netlist = {
         "circuit_name": "Test Gate Circuit",
         "components": [
@@ -32,7 +38,8 @@ def test_digisim_create_circuit():
     assert len(res["edges"]) == 2
 
 
-def test_digisim_simulate_mna():
+def test_digisim_simulate_mna() -> None:
+    """Return voltages, currents and waveforms for a simple wired circuit."""
     circuit = {
         "nodes": [
             {"id": "1", "type": "vsource", "data": {"param": 5.0}},
@@ -54,7 +61,8 @@ def test_digisim_simulate_mna():
     assert res["node_voltages"]["3"] == 0.0
 
 
-def test_digisim_detect_circuit_photo():
+def test_digisim_detect_circuit_photo() -> None:
+    """Return an importable detection result for a blank image."""
     # Blank 1x1 base64 PNG
     blank_b64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
     res = digisim_detect_circuit_photo(blank_b64)
@@ -64,7 +72,8 @@ def test_digisim_detect_circuit_photo():
     assert "edges" in res
 
 
-def test_digisim_export_spice():
+def test_digisim_export_spice() -> None:
+    """Export the supported circuit components as SPICE elements."""
     circuit = {
         "title": "Test RC Filter",
         "nodes": [
@@ -86,7 +95,8 @@ def test_digisim_export_spice():
     assert "C1" in res["spice_text"]
 
 
-def test_handle_rpc_request():
+def test_handle_rpc_request() -> None:
+    """Initialize, list and call DigiSim tools through JSON-RPC."""
     init_req = {
         "jsonrpc": "2.0",
         "id": 1,

@@ -334,7 +334,7 @@ def handle_rpc_request(request_data: Dict[str, Any]) -> Dict[str, Any] | None:
     return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32601, "message": f"Method '{method}' not supported"}}
 
 
-def main():
+def main() -> None:
     """Main stdio loop reading JSON-RPC lines from stdin."""
     for line in sys.stdin:
         line = line.strip()

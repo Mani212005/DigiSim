@@ -7,6 +7,7 @@
 
 import type { CellDefinition, CellPort } from '../../types/hierarchy';
 import type { DigiEdge, DigiNode } from '../../types/index';
+import { TECH_NODES } from '../../types/pdk';
 
 /** Pre-registered built-in standard cellviews. */
 const BUILTIN_CELLS: CellDefinition[] = [
@@ -242,7 +243,7 @@ export class CellRegistryClass {
           : (mergedParams['W_n'] as number) ?? (mergedParams['W'] as number) ?? node.data.width;
 
       const newLength = (mergedParams['L'] as number) ?? node.data.length;
-      const newTech = (mergedParams['techNode'] as any) ?? node.data.techNode;
+      const newTech = TECH_NODES.find(techNode => techNode === mergedParams['techNode']);
 
       return {
         ...node,
@@ -251,7 +252,7 @@ export class CellRegistryClass {
           ...node.data,
           width: typeof newWidth === 'number' ? newWidth : node.data.width,
           length: typeof newLength === 'number' ? newLength : node.data.length,
-          techNode: newTech || node.data.techNode,
+          techNode: newTech ?? node.data.techNode,
         },
       };
     });
