@@ -1,6 +1,6 @@
 /**
  * @file index.ts
- * @description Simulation engine entry point (CLAUDE.md: all simulation logic
+ * @description Simulation engine entry point (all simulation logic
  * lives in src/logic/simulation/). simulate() partitions the canvas into
  * islands, keeps today's digital semantics for gate/IO islands, solves
  * transistor-first CMOS (NMOS/PMOS + supplies) with the switch-level solver

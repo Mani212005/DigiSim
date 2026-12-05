@@ -49,7 +49,7 @@ The owner can provide `kaggle_out/run_a/stage_b/best.pt` from the T7 training
 artifacts. It has 14 Tier A classes and scored 0.722 micro F1 on the frozen real
 test set. Use a staging deployment for evaluation while the quality gates are
 open. Public release of the checkpoint or its ONNX export is an owner
-decision. [T7 results](../agent_docs/ml-pipeline.md#t7-results-2026-11-18-phase-2-gate-not-met)
+decision. [T7 results](https://github.com/Mani212005/DigiSim/blob/474aabc07827dc2c0eadf07ff78166e5c112ed0a/agent_docs/ml-pipeline.md#t7-results-2026-11-18-phase-2-gate-not-met)
 
 - `/detect_gates` works immediately - it uses Roboflow cloud inference and
   only needs `ROBOFLOW_API_KEY`.

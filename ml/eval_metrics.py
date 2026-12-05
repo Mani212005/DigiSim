@@ -12,7 +12,7 @@ Conventions:
       extra last index meaning background: [background, gt] is a miss (false negative) and
       [pred, background] is a spurious detection (false positive). This matches ultralytics.
     - "accuracy" keeps the repo's definition (TP / ground-truth instances of the class), the
-      number the phase gate in agent_docs/ml-pipeline.md uses; it equals recall.
+      number the phase gate uses; it equals recall.
 """
 
 import math
@@ -25,7 +25,7 @@ import numpy as np
 # Rows with fewer ground-truth instances than this are flagged "low support" in reports.
 LOW_SUPPORT_N = 30
 # Default longest-side threshold (original-image pixels) below which a GT box counts as small.
-# Junction dots are 10-17 px at ~1000 px width (agent_docs/ml-pipeline.md / run notes).
+# Junction dots are 10-17 px at ~1000 px width (measured on the real-image set).
 DEFAULT_SMALL_PX = 24.0
 IOU_MATCH_THRESHOLD = 0.5
 

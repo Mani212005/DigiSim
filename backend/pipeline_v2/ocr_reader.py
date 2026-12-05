@@ -6,8 +6,15 @@ Purpose: Silkscreen/part-number OCR for component crops — a strong identity
          singleton with graceful degradation when the models can't load.
 """
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 import cv2
 import numpy as np
+
+if TYPE_CHECKING:
+    from rapidocr_onnxruntime import RapidOCR
 
 _MIN_TEXT_CONFIDENCE = 0.5
 
@@ -15,7 +22,7 @@ _ocr = None
 _ocr_error: str | None = None
 
 
-def _get_ocr():
+def _get_ocr() -> RapidOCR | None:
     """
     Lazily construct the shared RapidOCR engine.
 

@@ -49,4 +49,15 @@ describe('CellRegistry', () => {
     expect(buf?.cellName).toBe('BUFFER');
     expect(buf?.parameters.gain).toBe(2);
   });
+
+  it('applies supported process overrides and keeps the cell process for unknown overrides', () => {
+    const supported = CellRegistry.instantiateSchematic('INVERTER', { techNode: '90nm' });
+    const unsupported = CellRegistry.instantiateSchematic('INVERTER', { techNode: '900nm' });
+    const unspecified = CellRegistry.instantiateSchematic('INVERTER');
+
+    expect(supported.nodes.map(node => node.data.techNode)).toEqual(['90nm', '90nm']);
+    expect(unsupported.nodes.map(node => node.data.techNode)).toEqual(
+      unspecified.nodes.map(node => node.data.techNode),
+    );
+  });
 });

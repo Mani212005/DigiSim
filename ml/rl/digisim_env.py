@@ -16,7 +16,8 @@ class DigiSimEnv(gym.Env):
 
     metadata = {"render_modes": ["human"]}
 
-    def __init__(self, render_mode=None):
+    def __init__(self, render_mode: str | None = None) -> None:
+        """Initialize the observation and action spaces for a circuit episode."""
         self.render_mode = render_mode
 
         # State space: circuit graph adjacency matrix (up to 100 nodes),
@@ -42,19 +43,22 @@ class DigiSimEnv(gym.Env):
 
         self._reset_circuit()
 
-    def _reset_circuit(self):
+    def _reset_circuit(self) -> None:
+        """Clear the circuit state and reset the episode counter."""
         self.adj = np.zeros((self.max_nodes, self.max_nodes), dtype=np.int8)
         self.gates = np.zeros((self.max_nodes,), dtype=np.int8)
         self.delays = np.zeros((self.max_nodes,), dtype=np.float32)
         self.step_count = 0
 
-    def reset(self, seed=None, options=None):
+    def reset(self, seed: int | None = None, options: dict[str, object] | None = None) -> tuple[dict[str, np.ndarray], dict[str, object]]:
+        """Reset the episode and return its empty initial circuit observation."""
         super().reset(seed=seed)
         self._reset_circuit()
         obs = {"adjacency": self.adj, "gate_types": self.gates, "delays": self.delays}
         return obs, {}
 
-    def step(self, action):
+    def step(self, action: np.ndarray) -> tuple[dict[str, np.ndarray], float, bool, bool, dict[str, object]]:
+        """Apply one edit and return the circuit observation and reward."""
         self.step_count += 1
 
         # Dummy action application
@@ -79,7 +83,8 @@ class DigiSimEnv(gym.Env):
         obs = {"adjacency": self.adj, "gate_types": self.gates, "delays": self.delays}
         return obs, float(reward), terminated, truncated, {}
 
-    def render(self):
+    def render(self) -> None:
+        """Print the current episode step and gate count in human render mode."""
         if self.render_mode == "human":
             print(f"Step: {self.step_count} | Gates: {np.count_nonzero(self.gates)}")
 

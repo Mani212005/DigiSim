@@ -1,10 +1,43 @@
 {
   "extends": ["react-app", "react-app/jest"],
   "rules": {
+    "@typescript-eslint/no-explicit-any": "error",
     "no-unused-vars": "off",
     "@typescript-eslint/no-unused-vars": [
       "warn",
       { "argsIgnorePattern": "^_", "ignoreRestSiblings": true }
     ]
-  }
+  },
+  "overrides": [
+    {
+      "files": ["src/**/*.tsx"],
+      "rules": {
+        "no-restricted-syntax": [
+          "error",
+          {
+            "selector": ":matches(ClassDeclaration, ClassExpression):matches([superClass.name=/^(Pure)?Component$/], [superClass.property.name=/^(Pure)?Component$/])",
+            "message": "Define React UI using function components."
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/**/*.ts", "src/**/*.tsx"],
+      "excludedFiles": ["src/App.tsx"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "reactflow",
+                "importNames": ["useNodesState", "useEdgesState"],
+                "message": "App.tsx owns the live circuit canvas state."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
 }

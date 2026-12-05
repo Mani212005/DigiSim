@@ -1,7 +1,7 @@
 """
 Module: net_tracer.py
 Purpose: Net tracing v2 - the wire extraction stage of the image-to-circuit pipeline. Classical
-         CV only (no neural networks, per AGENTS.md). Turns a schematic image plus symbol
+         CV only (no neural networks). Turns a schematic image plus symbol
          detections into components with resolved pins and undirected electrical nets:
            1. binarise ink against the paper background (pipeline/ink.py);
            2. erase every symbol body (box plus a size-relative margin), keep junction dots;

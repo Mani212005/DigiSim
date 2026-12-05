@@ -168,7 +168,7 @@ export type CanvasDropPayload =
 export type UpdateNodeData = (id: string, data: Partial<NodeData>) => void;
 
 // ---------------------------------------------------------------------------
-// Component props (CLAUDE.md: no inline component interfaces)
+// Component props (keep component prop interfaces here, not inline)
 // ---------------------------------------------------------------------------
 
 /** Props for the shared gate visual shell. */

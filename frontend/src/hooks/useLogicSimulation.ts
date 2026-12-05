@@ -2,7 +2,7 @@
  * @file useLogicSimulation.ts
  * @description Thin React hook over the simulation engine. All simulation
  * logic (digital gate evaluation and the analog MNA solver) lives in
- * src/logic/simulation/ (CLAUDE.md); this file only adapts it to a stable
+ * src/logic/simulation/; this file only adapts it to a stable
  * hook-shaped API for App.tsx.
  */
 

@@ -11,11 +11,14 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass, field
+from io import BytesIO
+from unittest.mock import Mock
 
 import cv2
 import numpy as np
 import pytest
 
+import app as backend
 from data_gen.synth_v2.symbols import orient_points, symbol_geometry
 from pipeline.circuit_exporter import CircuitExporter
 from pipeline.detector import Detection
@@ -452,8 +455,8 @@ def test_reads_port_labels_beside_symbols() -> None:
     assert net.label == "A"
 
 
-def test_export_schema_v2_for_cmos_inverter() -> None:
-    """The exporter emits typed components with pins, undirected nets and ReactFlow edges with t:/s: handles."""
+def inverter_scene() -> Scene:
+    """Draw a CMOS inverter with a port driving both gate terminals."""
     sc = Scene()
     sc.symbol("VDD", "VDD", "bar", (16, 3))
     sc.symbol("MP", "PMOS", "bubble3", (16, 7))
@@ -469,6 +472,12 @@ def test_export_schema_v2_for_cmos_inverter() -> None:
     sc.wire((8, 10), (11, 10), (11, 7), (14, 7))
     sc.wire((11, 10), (11, 13), (14, 13))
     sc.dot((11, 10))
+    return sc
+
+
+def test_export_schema_v2_for_cmos_inverter() -> None:
+    """The exporter emits typed components with pins, undirected nets and ReactFlow edges with t:/s: handles."""
+    sc = inverter_scene()
     result, names = trace(sc)
     payload = CircuitExporter().export(GraphBuilder().build(result))
     assert payload["schema_version"] == 2
@@ -491,6 +500,29 @@ def test_export_schema_v2_for_cmos_inverter() -> None:
     assert {supply_edge["sourceHandle"], supply_edge["targetHandle"]} == {"s:pos", "t:s"} or {supply_edge["sourceHandle"], supply_edge["targetHandle"]} == {"s:s", "t:pos"}
     assert payload["connections"] == []
     assert all(c["library_cell"] is None for c in payload["components"])
+
+
+def test_detect_circuit_upload_preserves_cmos_gate_wiring(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Feed fixed symbol detections through the real upload, tracing, graph and export path."""
+    scene = inverter_scene()
+    detector = Mock()
+    detector.detect.return_value = scene.detections()
+    monkeypatch.setattr(backend, "_get_detector", lambda: detector)
+    monkeypatch.setattr(backend, "rapidocr_recognizer", None)
+    encoded, image = cv2.imencode(".png", scene.image())
+    assert encoded
+
+    client = backend.app.test_client()
+    assert client.post("/auth/guest").status_code == 200
+    response = client.post("/detect_circuit", data={"image": (BytesIO(image.tobytes()), "inverter.png")})
+
+    assert response.status_code == 200
+    assert response.json["schema_version"] == 2
+    assert response.json["status"] == "ok"
+    detector.detect.assert_called_once()
+    ids_by_type = {component["type"]: component["id"] for component in response.json["components"]}
+    drive_gates = {f"{ids_by_type['input']}:out", f"{ids_by_type['pmos']}:g", f"{ids_by_type['nmos']}:g"}
+    assert drive_gates in [set(net["pins"]) for net in response.json["nets"]]
 
 
 def test_export_gate_circuit_keeps_legacy_connections() -> None:

@@ -30,7 +30,7 @@ interface SidebarProps {
   releaseSidebarPeek: () => void;
 
   onPaletteDragStart: (event: React.DragEvent, type: string, label: string, subcircuitRef?: string) => void;
-  addNode: (type: string, label: string, position?: {x: number, y: number}, extraData?: any) => void;
+  addNode: (type: string, label: string, position?: { x: number; y: number }, extraData?: Record<string, unknown>) => void;
 
   analogPalette: { type: string; label: string; name: string; hint: string }[];
   gatePalette: PaletteEntry[];

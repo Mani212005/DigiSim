@@ -4,7 +4,8 @@
  * parameters, CDF parameter calculations, and operating region states.
  */
 
-export type TechNode = '350nm' | '180nm' | '90nm' | '45nm' | '28nm';
+export const TECH_NODES = ['350nm', '180nm', '90nm', '45nm', '28nm'] as const;
+export type TechNode = typeof TECH_NODES[number];
 export type MosfetType = 'nmos' | 'pmos';
 export type OperatingRegion = 'Cutoff' | 'Triode' | 'Saturation';
 

@@ -120,6 +120,29 @@ def test_batch_defaults_scale_with_gpus_and_must_divide() -> None:
     assert parse(["--device", "0", "--batch", "-1"]).batch == -1
 
 
+@pytest.mark.parametrize("model", ["yolov8n.yaml", "custom.YML"])
+def test_training_configuration_rejects_architecture_files(model: str) -> None:
+    """Reject a random-weight architecture before either trainer loads a model."""
+    arguments = ["--device", "cpu", "--model", model]
+    with pytest.raises(ValueError, match="requires pretrained weights"):
+        parse(arguments)
+    with pytest.raises(ValueError, match="requires pretrained weights"):
+        train_kaggle.build_plan(train_kaggle.build_parser().parse_args(arguments))
+
+
+def test_training_gate_rejects_invalid_metrics_in_both_trainers() -> None:
+    """Only complete, finite per-class rates above the thresholds can pass."""
+    metrics = {
+        "NMOS": {"f1": 0.95, "accuracy": 1.0},
+        "PMOS": {"f1": float("nan"), "accuracy": 1.0},
+        "GND": {"f1": 1.0, "accuracy": float("inf")},
+    }
+    result = train.gate_verdict(metrics)
+    assert result == train_kaggle.gate_verdict(metrics)
+    assert result["passed"] is False
+    assert result["failing_classes"] == ["PMOS", "GND"]
+
+
 def test_workers_default_follows_cpu_count(monkeypatch: pytest.MonkeyPatch) -> None:
     """--workers defaults from the CPUs this process may use (capped at 8), never a constant."""
     monkeypatch.setattr(os, "sched_getaffinity", lambda _pid: set(range(3)), raising=False)

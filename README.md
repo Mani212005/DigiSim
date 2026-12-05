@@ -136,12 +136,12 @@ The image-to-circuit pipeline is four strictly sequential stages: YOLOv8 detecti
 (`backend/pipeline/detector.py`), classical OpenCV net tracing
 (`net_tracer.py`, no neural network), net-based NetworkX graph building
 (`graph_builder.py`) and DigiSim JSON export (`circuit_exporter.py`). Details:
-[`agent_docs/ml-pipeline.md`](agent_docs/ml-pipeline.md).
+[`agent_docs/ml-pipeline.md`](https://github.com/Mani212005/DigiSim/blob/474aabc07827dc2c0eadf07ff78166e5c112ed0a/agent_docs/ml-pipeline.md) (archived at the audit commit).
 
 - **T7 trained a 14-class detector for transistor and gate schematics.** It
   covers NMOS, PMOS, supplies, ports, junctions and seven gate classes. The
   checkpoints are available for evaluation. Run A and the retrain both missed
-  the quality gates on held-out data. See the [T7 results](agent_docs/ml-pipeline.md#t7-retrain-cycle-2026-11-18-gates-still-not-met).
+  the quality gates on held-out data. See the [T7 results](https://github.com/Mani212005/DigiSim/blob/474aabc07827dc2c0eadf07ff78166e5c112ed0a/agent_docs/ml-pipeline.md#t7-retrain-cycle-2026-11-18-gates-still-not-met).
 - **Training is transfer learning only** (pretrained COCO weights, never random
   init), with the gate: F1 >= 0.95 and accuracy >= 0.95 per class before a phase
   advances. Training and evaluation entry points are `ml/train.py` and

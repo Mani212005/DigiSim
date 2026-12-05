@@ -5,6 +5,7 @@ Purpose: Shared pytest fixtures for the ml/ evaluation-harness tests: small hand
 """
 
 import json
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -42,7 +43,7 @@ def nand_netlist(with_boxes: bool = False, prefix: str = "", shift: float = 0.0)
 
 
 @pytest.fixture
-def write_netlist(tmp_path: Path):
+def write_netlist(tmp_path: Path) -> Callable[[str, str, dict], Path]:
     """
     Factory that writes a netlist dict to <tmp>/<dir>/<stem>.json.
 
@@ -53,6 +54,7 @@ def write_netlist(tmp_path: Path):
     """
 
     def _write(directory: str, stem: str, netlist: dict) -> Path:
+        """Serialize the supplied netlist and return its containing directory."""
         folder = tmp_path / directory
         folder.mkdir(exist_ok=True)
         (folder / f"{stem}.json").write_text(json.dumps(netlist))

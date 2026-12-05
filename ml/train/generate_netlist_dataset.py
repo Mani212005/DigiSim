@@ -6,6 +6,7 @@ Purpose: Generates synthetic and truth-table validated netlists
 
 import json
 import random
+from pathlib import Path
 from typing import Any, Dict, List
 
 
@@ -76,8 +77,8 @@ def build_dataset(num_samples: int = 100) -> List[Dict[str, str]]:
 def main() -> None:
     """Main execution function to write the dataset."""
     dataset = build_dataset(100)
-    out_path = "gemma_lora_dataset.jsonl"
-    with open(out_path, "w", encoding="utf-8") as f:
+    out_path = Path("gemma_lora_dataset.jsonl")
+    with out_path.open("w", encoding="utf-8") as f:
         for entry in dataset:
             f.write(json.dumps(entry) + "\n")
     print(f"Generated {len(dataset)} examples in {out_path}")

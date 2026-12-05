@@ -432,6 +432,8 @@ def resolve_config(args: argparse.Namespace) -> TrainConfig:
     model = str(saved.get("model") or resume) if resume else (args.model or preset.model)  # a resumed run keeps its original base weights on record
     if model is None:
         raise ValueError(f"preset {preset.name} fine-tunes earlier weights: pass --model path/to/stage_a/best.pt")
+    if not resume and Path(model).suffix.lower() in {".yaml", ".yml"}:
+        raise ValueError("--model requires pretrained weights, not a model architecture file")
     saved_real = [Path(str(p)) for p in saved.get("real_train") or []]
     real_train = tuple(args.real_train or saved_real)
     inherited = not args.real_train and bool(saved_real)
@@ -548,14 +550,14 @@ def per_class_metrics(box: Any, names: dict[int, str], confusion: Any, instances
 
 def gate_verdict(per_class: dict[str, dict[str, float]]) -> dict[str, object]:
     """
-    Apply the AGENTS.md phase gate (F1 >= 0.95 and accuracy >= 0.95 per class) to a per-class table.
+    Check the per-class F1 and accuracy against the training thresholds.
 
     Args:
         per_class: Output of per_class_metrics().
     Returns:
         Thresholds, failing class names and the overall pass flag (False when nothing was evaluated).
     """
-    failing = [n for n, m in per_class.items() if m.get("f1", 0.0) < F1_THRESHOLD or m.get("accuracy", 0.0) < ACC_THRESHOLD]
+    failing = [n for n, m in per_class.items() if not (F1_THRESHOLD <= m.get("f1", 0.0) <= 1.0 and ACC_THRESHOLD <= m.get("accuracy", 0.0) <= 1.0)]
     return {"f1_threshold": F1_THRESHOLD, "accuracy_threshold": ACC_THRESHOLD, "failing_classes": failing, "passed": bool(per_class) and not failing}
 
 
