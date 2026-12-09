@@ -174,4 +174,93 @@ describe('runSimulation', () => {
       expect(sum).toBe(a + b);
     }
   });
+
+  describe('subcircuit caching', () => {
+    const cell = (id: string, gate: string) => ({
+      id,
+      name: id,
+      category: 'User Library',
+      pins: [
+        { id: 'in', label: 'IN', type: 'INPUT', side: 'LEFT' },
+        { id: 'out', label: 'OUT', type: 'OUTPUT', side: 'RIGHT' },
+      ],
+      subcircuit: {
+        nodes: [
+          { id: 'in', type: 'input', data: { label: 'in', value: 0 }, position: { x: 0, y: 0 } },
+          { id: 'g', type: gate, data: { label: 'g', value: 0 }, position: { x: 100, y: 0 } },
+          { id: 'out', type: 'output', data: { label: 'out', value: 0 }, position: { x: 200, y: 0 } },
+        ] as DigiNode[],
+        edges: [
+          { id: 'e1', source: 'in', target: 'g', targetHandle: 'a' },
+          { id: 'e2', source: 'g', target: 'out' },
+        ] as DigiEdge[],
+      },
+    });
+    const circuit = (ref: string, input: number) => ({
+      nodes: [
+        { id: 'in1', type: 'input', data: { label: 'A', value: input }, position: { x: 0, y: 0 } },
+        { id: 'c1', type: 'customComponent', data: { label: 'c', subcircuitRef: ref }, position: { x: 100, y: 0 } },
+        { id: 'out1', type: 'output', data: { label: 'B' }, position: { x: 200, y: 0 } },
+      ] as DigiNode[],
+      edges: [
+        { id: 'e_in', source: 'in1', target: 'c1', targetHandle: 't:in' },
+        { id: 'e_out', source: 'c1', target: 'out1', sourceHandle: 's:out' },
+      ] as DigiEdge[],
+    });
+    const outValue = (ref: string, input: number) => {
+      const { nodes, edges } = circuit(ref, input);
+      return runSimulation(nodes, edges).find((n) => n.id === 'out1')?.data.value;
+    };
+
+    test('repeated runs with different inputs give each input its own result', () => {
+      localStorage.setItem('customComponents', JSON.stringify([cell('inv', 'notGate')]));
+      expect(outValue('inv', 1)).toBe(0);
+      expect(outValue('inv', 0)).toBe(1);
+      expect(outValue('inv', 1)).toBe(0);
+      expect(outValue('inv', 0)).toBe(1);
+    });
+
+    test('editing the stored library invalidates cached subcircuit results', () => {
+      localStorage.setItem('customComponents', JSON.stringify([cell('c', 'notGate')]));
+      expect(outValue('c', 1)).toBe(0);
+      localStorage.setItem('customComponents', JSON.stringify([cell('c', 'orGate')]));
+      expect(outValue('c', 1)).toBe(1);
+      localStorage.removeItem('customComponents');
+      expect(runSimulation(circuit('c', 1).nodes, circuit('c', 1).edges).find((n) => n.id === 'out1')?.data.value).toBe('Z');
+    });
+
+    test('does not mutate the stored subcircuit definition between runs', () => {
+      const raw = JSON.stringify([cell('inv', 'notGate')]);
+      localStorage.setItem('customComponents', raw);
+      outValue('inv', 1);
+      outValue('inv', 0);
+      expect(localStorage.getItem('customComponents')).toBe(raw);
+      // The seeded input value must still be the stored 0, not the last driven 1.
+      expect(runSimulation(circuit('inv', 1).nodes, []).find((n) => n.id === 'c1')?.data.value).toEqual({ out: 1 });
+    });
+
+    test('cells containing a clock still follow the simulation time', () => {
+      const clocked = {
+        id: 'clk-cell',
+        name: 'clk-cell',
+        category: 'User Library',
+        pins: [{ id: 'out', label: 'OUT', type: 'OUTPUT', side: 'RIGHT' }],
+        subcircuit: {
+          nodes: [
+            { id: 'clk', type: 'clockSource', data: { label: 'clk', param: 1 }, position: { x: 0, y: 0 } },
+            { id: 'out', type: 'output', data: { label: 'out', value: 0 }, position: { x: 100, y: 0 } },
+          ] as DigiNode[],
+          edges: [{ id: 'e1', source: 'clk', target: 'out' }] as DigiEdge[],
+        },
+      };
+      localStorage.setItem('customComponents', JSON.stringify([clocked]));
+      const nodes = [
+        { id: 'c1', type: 'customComponent', data: { label: 'c', subcircuitRef: 'clk-cell' }, position: { x: 0, y: 0 } },
+      ] as DigiNode[];
+      const valueAt = (t: number) => runSimulation(nodes, [], t).find((n) => n.id === 'c1')?.data.value;
+      expect(valueAt(0.25)).toEqual({ out: 1 });
+      expect(valueAt(0.75)).toEqual({ out: 0 });
+      expect(valueAt(0.25)).toEqual({ out: 1 });
+    });
+  });
 });

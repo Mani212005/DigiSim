@@ -19,6 +19,63 @@ export type SimulateCircuit = (
 
 const NO_EDGES: readonly DigiEdge[] = [];
 
+type CustomComponentDefinition = import('../../types').CustomComponentDefinition;
+type SubcircuitOutputs = Record<string, number | string>;
+
+/**
+ * Parsed `customComponents` library, reused while the stored JSON string is
+ * unchanged. Hierarchical circuits re-enter the simulator once per cell
+ * instance per relaxation pass, and every entry used to re-parse the whole
+ * library. The definitions are treated as read-only.
+ */
+let libraryRaw: string | null = null;
+let libraryDefs: CustomComponentDefinition[] = [];
+/** Subcircuit results for the current library string, keyed by cell + inputs. */
+let subcircuitMemo = new Map<string, SubcircuitOutputs>();
+/** Cells (by id) whose subcircuit contains a clock, directly or nested. */
+let clockedCells = new Map<string, boolean>();
+const MAX_MEMO_ENTRIES = 10000;
+
+const loadCustomComponents = (): CustomComponentDefinition[] => {
+  try {
+    const raw = localStorage.getItem('customComponents');
+    if (!raw) return [];
+    if (raw !== libraryRaw) {
+      libraryDefs = JSON.parse(raw);
+      libraryRaw = raw;
+      subcircuitMemo = new Map();
+      clockedCells = new Map();
+    }
+    return libraryDefs;
+  } catch (e) {
+    console.warn('Failed to load customComponents for simulation');
+    return [];
+  }
+};
+
+/** True when a cell's behaviour depends on the simulation clock. */
+const cellUsesClock = (
+  defs: CustomComponentDefinition[],
+  ref: string,
+  seen: Set<string> = new Set()
+): boolean => {
+  const known = clockedCells.get(ref);
+  if (known !== undefined) return known;
+  if (seen.has(ref)) return false;
+  seen.add(ref);
+  const def = defs.find((c) => c.id === ref);
+  const uses = !!def && def.subcircuit.nodes.some(
+    (n) =>
+      n.type === 'clock' ||
+      n.type === 'clockSource' ||
+      (n.type === 'customComponent' && !!n.data.subcircuitRef && cellUsesClock(defs, n.data.subcircuitRef, seen))
+  );
+  // A negative answer reached through a cycle guard may be incomplete, so only
+  // cache positives and top-level answers.
+  if (uses || seen.size === 1) clockedCells.set(ref, uses);
+  return uses;
+};
+
 /**
  * Simulate circuit logic values across nodes and edges using relaxation evaluation.
  * @param currentNodes - Array of circuit nodes to evaluate
@@ -77,13 +134,7 @@ const runSimulationWithCycleGuard = (
   }
 
   // Load custom components for hierarchy
-  let customComponents: import('../../types').CustomComponentDefinition[] = [];
-  try {
-    const raw = localStorage.getItem('customComponents');
-    if (raw) customComponents = JSON.parse(raw);
-  } catch (e) {
-    console.warn('Failed to load customComponents for simulation');
-  }
+  const customComponents = loadCustomComponents();
 
   while (changed && iterations < MAX_ITERATIONS) {
     changed = false;
@@ -154,17 +205,17 @@ const runSimulationWithCycleGuard = (
         } else {
           const def = customComponents.find(c => c.id === node.data.subcircuitRef);
           if (def) {
-            // Prepare inputs
-            const internalNodes = JSON.parse(JSON.stringify(def.subcircuit.nodes)) as DigiNode[];
-            const internalEdges = JSON.parse(JSON.stringify(def.subcircuit.edges)) as DigiEdge[];
-            
-            // Map external inputs to internal input nodes
-            const internalInputNodes = internalNodes.filter(n => n.type === 'input');
+            // Subcircuit definitions are read-only: runSimulation copies every
+            // node it evaluates, so only the pin-driven input nodes get a
+            // fresh copy below instead of deep-cloning the whole subcircuit.
+            const internalInputNodes = def.subcircuit.nodes.filter(n => n.type === 'input');
             const newVisited = new Set(visitedSubcircuits);
             newVisited.add(node.data.subcircuitRef);
 
             // Connect external values via targetHandles
             // edge.targetHandle e.g. "t:pin-xyz"
+            const pinValues = new Map<DigiNode, number | string>();
+            let memoable = true;
             for (const edge of incomingEdges) {
               const pinId = edge.targetHandle?.replace('t:', '');
               const src = nodeMap.get(edge.source);
@@ -177,27 +228,52 @@ const runSimulationWithCycleGuard = (
                   val = (src.data.value as string | number) ?? 'Z';
                 }
               }
+              if (typeof val !== 'number' && typeof val !== 'string') memoable = false;
               // find the internal node that corresponds to this input pin
               // The internal nodes should have some identifier for the pin. Let's assume input nodes have label === pinId or data.id === pinId
               // The easiest convention is that inside the subcircuit, the input node's id or label matches pinId.
               const internalIn = internalInputNodes.find(n => n.id === pinId || n.data.label === pinId);
               if (internalIn) {
-                internalIn.data.value = val;
+                pinValues.set(internalIn, val);
               }
             }
 
-            // run recursive simulation
-            const simulatedInternal = runSimulationWithCycleGuard(internalNodes, internalEdges, timeSeconds, newVisited);
-            
-            // Map internal outputs back to external output pins
-            const internalOutputNodes = simulatedInternal.filter(n => n.type === 'output');
-            const outputs: Record<string, number | string> = {};
-            for (const outPin of def.pins.filter(p => p.type === 'OUTPUT')) {
-              const internalOut = internalOutputNodes.find(n => n.id === outPin.id || n.data.label === outPin.id);
-              if (internalOut) {
-                outputs[outPin.id] = (internalOut.data.value as string | number) ?? 'Z';
-              } else {
-                outputs[outPin.id] = 'Z';
+            // The nested run is a pure function of the library, the cell, its
+            // pin values, the clock (only when the cell contains one) and the
+            // cycle-guard set, so identical calls share one result.
+            let memoKey = '';
+            if (memoable) {
+              const ref = node.data.subcircuitRef;
+              const parts: string[] = [ref, Array.from(newVisited).join('\u0001'), cellUsesClock(customComponents, ref) ? String(timeSeconds) : ''];
+              pinValues.forEach((val, internalIn) => parts.push(`${internalIn.id}\u0002${typeof val}\u0002${val}`));
+              memoKey = parts.join('\u0000');
+            }
+            const memoized = memoable ? subcircuitMemo.get(memoKey) : undefined;
+            let outputs: SubcircuitOutputs;
+            if (memoized) {
+              outputs = { ...memoized };
+            } else {
+              const internalNodes = def.subcircuit.nodes.map((n) =>
+                pinValues.has(n) ? { ...n, data: { ...n.data, value: pinValues.get(n) } } : n
+              ) as DigiNode[];
+
+              // run recursive simulation
+              const simulatedInternal = runSimulationWithCycleGuard(internalNodes, def.subcircuit.edges, timeSeconds, newVisited);
+
+              // Map internal outputs back to external output pins
+              const internalOutputNodes = simulatedInternal.filter(n => n.type === 'output');
+              outputs = {};
+              for (const outPin of def.pins.filter(p => p.type === 'OUTPUT')) {
+                const internalOut = internalOutputNodes.find(n => n.id === outPin.id || n.data.label === outPin.id);
+                if (internalOut) {
+                  outputs[outPin.id] = (internalOut.data.value as string | number) ?? 'Z';
+                } else {
+                  outputs[outPin.id] = 'Z';
+                }
+              }
+              if (memoable) {
+                if (subcircuitMemo.size >= MAX_MEMO_ENTRIES) subcircuitMemo.clear();
+                subcircuitMemo.set(memoKey, { ...outputs });
               }
             }
             newVal = outputs;
