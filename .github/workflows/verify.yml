@@ -8,6 +8,13 @@ on:
 permissions:
   contents: read
 
+# Runs for the same PR share a group and a newer one cancels the older.
+# Every push gets a group keyed by its own commit SHA, so no push run is
+# cancelled or displaced from the queue by another.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   frontend:
     runs-on: ubuntu-latest
