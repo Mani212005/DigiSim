@@ -16,10 +16,11 @@ on:
       - 'frontend/**'
       - '.github/workflows/azure-static-web-apps.yml'
 
-# A newer push to the same PR makes the older run obsolete, so cancel it.
-# Pushes to main are never cancelled: every merge keeps its own run.
+# Runs for the same PR share a group and a newer one cancels the older.
+# Every push gets a group keyed by its own commit SHA, so no push run is
+# cancelled or displaced from the queue by another.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
