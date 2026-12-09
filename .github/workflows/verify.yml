@@ -8,6 +8,12 @@ on:
 permissions:
   contents: read
 
+# A newer push to the same PR makes the older run obsolete, so cancel it.
+# Pushes to main are never cancelled: every merge keeps its own run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   frontend:
     runs-on: ubuntu-latest
@@ -40,6 +46,12 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install uv==0.12.3
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/uv
+          key: uv-${{ runner.os }}-${{ matrix.project }}-${{ hashFiles(format('{0}/uv.lock', matrix.project)) }}
+          restore-keys: |
+            uv-${{ runner.os }}-${{ matrix.project }}-
       - run: uv run --locked --only-group dev ruff check .
       - run: uv run --locked --only-group dev ruff format --check .
       - uses: actions/setup-node@v4

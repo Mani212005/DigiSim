@@ -10,6 +10,17 @@ on:
     branches:
       - main
       - master
+    # Only frontend changes can alter this build or its staging deployment.
+    # Pushes to main above stay unfiltered so every merge still gets a run.
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/azure-static-web-apps.yml'
+
+# A newer push to the same PR makes the older run obsolete, so cancel it.
+# Pushes to main are never cancelled: every merge keeps its own run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build_and_deploy_job:
