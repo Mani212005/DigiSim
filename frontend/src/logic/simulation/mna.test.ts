@@ -300,6 +300,16 @@ describe('board pin stubs (S3)', () => {
 });
 
 describe('simulate() island routing', () => {
+  test('clears stale readings from a board after all analog parts are removed', () => {
+    const board = node('U1', 'hardware', { current: 0.01, voltageDrop: 3.3, simWarning: 'stale' });
+
+    const [result] = simulate([board], []);
+
+    expect(result.data.current).toBe(0);
+    expect(result.data.voltageDrop).toBe(0);
+    expect(result.data.simWarning).toBeUndefined();
+  });
+
   test('analog island is solved while a digital island keeps gate semantics', () => {
     const nodes = [
       // Digital island: input(1) → NOT → output.
