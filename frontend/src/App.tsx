@@ -73,7 +73,6 @@ import { useLibrary } from './hooks/useLibrary';
 import CameraCapture from './components/CameraCapture';
 import DetectionReview from './components/DetectionReview';
 import PhotoReview from './components/PhotoReview';
-import { PhotoToSchematicModal } from './components/PhotoToSchematicModal';
 import { PackageSubcircuitModal } from './components/PackageSubcircuitModal';
 import { AIVisionIntakeModal } from './components/AIVisionIntakeModal';
 
@@ -128,6 +127,10 @@ import type {
   SidebarView,
   UpdateNodeData,
 } from './types';
+
+// Loaded on first use: it pulls in the ONNX runtime, which is only needed once
+// the Snap-to-Simulate dialog is opened.
+const PhotoToSchematicModal = React.lazy(() => import('./components/PhotoToSchematicModal'));
 
 const initialNodes: DigiNode[] = [
   { id: '1', position: { x: 0, y: 0 }, data: { label: 'Input A', value: 0 }, type: 'input' },
@@ -260,6 +263,10 @@ function App(): React.ReactElement {
 
 
   const [snapModalOpen, setSnapModalOpen] = useState(false);
+  // Mounted from the first open on and kept mounted, like the always-mounted
+  // dialog it replaces, so its state survives closing and reopening.
+  const [snapModalMounted, setSnapModalMounted] = useState(false);
+  if (snapModalOpen && !snapModalMounted) setSnapModalMounted(true);
   const [selectedPropNode, setSelectedPropNode] = useState<DigiNode | null>(null);
   const [exportDropdownOpen, setExportDropdownOpen] = useState(false);
   const [activeMenu, setActiveMenu] = useState<'file' | 'simulate' | 'tools' | 'help' | null>(null);
@@ -1819,17 +1826,21 @@ function App(): React.ReactElement {
           onCancel={() => setPhotoReview(null)}
         />
       )}
-      <PhotoToSchematicModal
-        isOpen={snapModalOpen}
-        onClose={() => setSnapModalOpen(false)}
-        onConvert={(newNodes, newEdges) => {
-          bumpIdCounter(newNodes);
-          pendingImportFit.current = new Set(newNodes.map(({ id }) => id));
-          setNodes(newNodes);
-          setEdges(newEdges);
-          setIsSimulating(true);
-        }}
-      />
+      {snapModalMounted && (
+        <React.Suspense fallback={null}>
+          <PhotoToSchematicModal
+            isOpen={snapModalOpen}
+            onClose={() => setSnapModalOpen(false)}
+            onConvert={(newNodes, newEdges) => {
+              bumpIdCounter(newNodes);
+              pendingImportFit.current = new Set(newNodes.map(({ id }) => id));
+              setNodes(newNodes);
+              setEdges(newEdges);
+              setIsSimulating(true);
+            }}
+          />
+        </React.Suspense>
+      )}
       {packageNodes && (
         <PackageSubcircuitModal
           nodes={packageNodes}

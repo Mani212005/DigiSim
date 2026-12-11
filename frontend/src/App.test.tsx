@@ -5,7 +5,7 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import App from './App';
 
 test('renders the DigiSim brand and v2.0 Pro tag', () => {
@@ -97,4 +97,18 @@ test('opening Help menu allows launching the 60-Sec Interactive Guide', () => {
   fireEvent.click(screen.getByRole('button', { name: /60-sec interactive guide/i }));
   expect(screen.getByText(/step 1 of 5/i)).toBeInTheDocument();
   expect(screen.getByRole('heading', { level: 2, name: /canvas & component palette/i })).toBeInTheDocument();
+});
+
+test('Snap-to-Simulate dialog loads on demand, opens, closes and reopens', async () => {
+  render(<App />);
+  expect(screen.queryByRole('dialog', { name: /snap-to-simulate/i })).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByTitle(/snap-to-simulate yolo circuit vision/i));
+  expect(await screen.findByRole('dialog', { name: /snap-to-simulate/i })).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: /close modal/i }));
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: /snap-to-simulate/i })).not.toBeInTheDocument());
+
+  fireEvent.click(screen.getByTitle(/snap-to-simulate yolo circuit vision/i));
+  expect(await screen.findByRole('dialog', { name: /snap-to-simulate/i })).toBeInTheDocument();
 });
