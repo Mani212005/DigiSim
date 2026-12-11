@@ -53,11 +53,13 @@ export function simulate(
   // Digital pass first — identical semantics to the pre-S1 engine, so pure
   // gate circuits behave exactly as before (analog types evaluate to 0 there).
   const result = runSimulation(nodes, edges);
-  const byId = new Map(result.map((node) => [node.id, node]));
 
   // Reset analog outputs so parts unplugged from a source read zero again.
+  let hasAnalogParts = false;
   for (const node of result) {
-    if (ANALOG_TYPES.has(node.type ?? '') || node.type === 'hardware') {
+    const isAnalog = ANALOG_TYPES.has(node.type ?? '');
+    if (isAnalog) hasAnalogParts = true;
+    if (isAnalog || node.type === 'hardware') {
       node.data.current = 0;
       node.data.voltageDrop = 0;
       if (node.type === 'led') node.data.brightness = 0;
@@ -65,6 +67,10 @@ export function simulate(
     }
   }
 
+  // An island needs an analog part to be solved or receive a mixed warning.
+  if (!hasAnalogParts) return result;
+
+  const byId = new Map(result.map((node) => [node.id, node]));
   for (const island of partitionIslands(nodes, edges)) {
     if (island.kind === 'analog') {
       const solved = solveAnalogIsland(island.nodes, island.edges, timeSeconds);
