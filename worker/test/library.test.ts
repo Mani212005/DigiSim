@@ -181,7 +181,7 @@ describe('photos', () => {
   it('keeps a full-size photo intact and stops at 20 per account', async () => {
     const client = await member();
     const { id } = await firstComponent(client);
-    const picture = jpeg(1280, 960, 499_000);
+    const picture = jpeg(1280, 960, MAX_IMAGE_BYTES - 1_000);
     const statuses: number[] = [];
     let last = 0;
     for (let i = 0; i < 21; i += 1) {
