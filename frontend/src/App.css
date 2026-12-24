@@ -1458,6 +1458,19 @@
 
 /* ---------- Responsive breakpoints: 1024 / 768 / 480 ---------- */
 
+/* The same tools are in the Tools and Help menus. */
+@media (max-width: 1560px) {
+  .nav-tool-btn--optional {
+    display: none;
+  }
+}
+
+@media (max-width: 1240px) {
+  .nav-tool-btn {
+    display: none;
+  }
+}
+
 @media (max-width: 1024px) {
   .sidebar {
     width: min(var(--sidebar-w, 250px), 42vw);
@@ -1511,16 +1524,67 @@
   }
 
   .brand-tag,
-  .stat-chip:not(.stat-chip--live) {
+  .stat-chip:not(.project-chip) {
+    display: none;
+  }
+
+  /* Only what fits: menus and sign-in, with the open project on its own row.
+     Everything hidden here is also in a menu. */
+  .navbar {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 48px;
+    padding: 6px 0.6rem;
+    row-gap: 6px;
+  }
+
+  .navbar-center {
+    order: 3;
+    flex: 1 0 100%;
+    justify-content: flex-start;
+  }
+
+  .navbar-center:not(:has(.project-chip)),
+  .nav-transport-pill,
+  .nav-tool-btn,
+  .nav-export-wrap,
+  .navbar .nav-divider,
+  .user-chip-guest > span,
+  .user-chip-logged > span {
+    display: none;
+  }
+
+  .project-chip__name {
+    max-width: 55vw;
+  }
+
+  .project-chip .logout-btn {
+    margin-left: auto;
+  }
+
+  .nav-menu-btn {
+    padding: 8px 6px;
+  }
+
+  .btn-login-accent,
+  .btn-logout-link {
+    min-height: 32px;
+    white-space: nowrap;
+  }
+
+  /* Clear of the parts button in the corner */
+  .react-flow__controls {
+    margin-bottom: 76px;
+  }
+}
+
+@media (max-width: 440px) {
+  .navbar-brand > span {
     display: none;
   }
 }
 
 @media (max-width: 480px) {
-  .navbar {
-    height: 48px;
-  }
-
   .brand-name {
     font-size: 1rem;
   }
@@ -1832,7 +1896,16 @@
   color: var(--text);
 }
 
+.project-chip__name,
+.user-chip__email {
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .save-status {
+  white-space: nowrap;
   font-family: var(--font-mono);
   font-size: 0.62rem;
   color: var(--muted);

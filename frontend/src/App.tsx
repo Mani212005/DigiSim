@@ -230,7 +230,8 @@ function App(): React.ReactElement {
   const [sidebarView, setSidebarView] = useState<SidebarView>('menu');
   const sidebarPeekTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [terminalOpen, setTerminalOpen] = useState(false);
-  const [netlistOpen, setNetlistOpen] = useState(true);
+  // On a phone the netlist covers the canvas, so it starts closed there.
+  const [netlistOpen, setNetlistOpen] = useState(() => window.innerWidth > 768);
   const [copilotOpen, setCopilotOpen] = useState(false);
   const [pcb3dOpen, setPcb3dOpen] = useState(false);
   const [netlistImportOpen, setNetlistImportOpen] = useState(false);
@@ -1319,7 +1320,7 @@ function App(): React.ReactElement {
                       setActiveMenu(null);
                     }}
                   >
-                    <span>🗀 Projects Manager</span>
+                    <span>📁 Projects Manager</span>
                   </button>
                   {activeProject && (
                     <button
@@ -1330,7 +1331,7 @@ function App(): React.ReactElement {
                         setActiveMenu(null);
                       }}
                     >
-                      <span>⛭ Project Inventory</span>
+                      <span>🧾 Project Inventory</span>
                     </button>
                   )}
                   <div className="nav-dropdown-sep" />
@@ -1548,7 +1549,7 @@ function App(): React.ReactElement {
           {activeProject && (
             <span className="stat-chip project-chip" title="Active Project">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" /></svg>
-              {activeProject.name}
+              <span className="project-chip__name" title={activeProject.name}>{activeProject.name}</span>
               {saveStatus !== 'idle' && (
                 <span className="save-status" title="Project save status">
                   {describeSaveStatus(saveStatus)}
@@ -1587,7 +1588,7 @@ function App(): React.ReactElement {
 
           <button
             type="button"
-            className={`nav-tool-btn ${pcb3dOpen ? 'nav-tool-btn--active' : ''}`}
+            className={`nav-tool-btn nav-tool-btn--optional ${pcb3dOpen ? 'nav-tool-btn--active' : ''}`}
             onClick={() => setPcb3dOpen((o) => !o)}
             title="Interactive 3D PCB View"
           >
@@ -1596,7 +1597,7 @@ function App(): React.ReactElement {
 
           <button
             type="button"
-            className="nav-tool-btn"
+            className="nav-tool-btn nav-tool-btn--optional"
             onClick={() => setCommandPaletteOpen(true)}
             title="Command Palette (⌘K / Ctrl+K)"
           >
@@ -1657,7 +1658,7 @@ function App(): React.ReactElement {
           <div className="nav-user-section">
             {user ? (
               <div className="user-chip-logged">
-                <span>👤 {user.email}</span>
+                <span className="user-chip__email" title={user.email ?? undefined}>👤 {user.email}</span>
                 <button className="btn-logout-link" onClick={signOut} title="Sign out">
                   Sign out
                 </button>
