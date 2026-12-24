@@ -225,14 +225,15 @@ const GATE_PALETTE: PaletteEntry[] = [];
 function App(): React.ReactElement {
   // Raw canvas setters: only navigation (entering/leaving cells), simulation
   // results and stimulus, and whole-project replacement may use these directly.
-  // Every edit goes through the guarded setNodes/setEdges below.
+  // Every edit goes through the guarded setNodes/setEdges below, or checks
+  // refuseCellEdit itself before writing (DigiCopilot auto-arrange).
   const [nodes, setCanvasNodes, applyNodeChanges] = useNodesState(initialNodes);
   const [edges, setCanvasEdges, applyEdgeChanges] = useEdgesState(initialEdges);
   const [isDetecting, setIsDetecting] = useState(false);
   const [detectError, setDetectError] = useState<string | null>(null);
 
   // Cell navigation. Each entry is the canvas shown before entering a cell, so
-  // the first entry is always the root circuit — the one a project saves.
+  // the first entry is always the root circuit: the one a project saves.
   const [hierarchyStack, setHierarchyStack] = useState<HierarchyLevel[]>([]);
   const inCell = hierarchyStack.length > 0;
   const inCellRef = useRef(inCell);

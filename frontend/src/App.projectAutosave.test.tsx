@@ -357,6 +357,8 @@ test('double-clicking a transistor inside a cell shows the refusal, not the edit
   drillIntoDigitalComponent();
   await screen.findByText(/read-only cell view/i);
 
+  // The symbol element owns the double-click handler and has no accessible role.
+  // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access
   const symbol = container.querySelector('[data-id="cell_nmos"] .nmos-symbol');
   expect(symbol).not.toBeNull();
   fireEvent.doubleClick(symbol as Element);
