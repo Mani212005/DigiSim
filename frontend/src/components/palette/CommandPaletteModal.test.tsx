@@ -106,22 +106,18 @@ describe('CommandPaletteModal and fuzzyScore', () => {
       render(<CommandPaletteModal {...mockProps} />);
       const input = screen.getByPlaceholderText(/Type a command/i);
 
-      // 1. Run simulation
       fireEvent.change(input, { target: { value: 'Run Simulation' } });
       fireEvent.click(screen.getByText('Run Simulation'));
       expect(mockProps.onRunSimulation).toHaveBeenCalled();
 
-      // 2. 3D PCB
       fireEvent.change(input, { target: { value: '3D PCB' } });
       fireEvent.click(screen.getByText('Open 3D PCB View'));
       expect(mockProps.onOpenPcb3D).toHaveBeenCalled();
 
-      // 3. SPICE Netlist
       fireEvent.change(input, { target: { value: 'SPICE' } });
       fireEvent.click(screen.getByText('Export SPICE Netlist'));
       expect(mockProps.onExportSpice).toHaveBeenCalled();
 
-      // 4. Gerber Export
       fireEvent.change(input, { target: { value: 'Gerber' } });
       fireEvent.click(screen.getByText('Export Gerber'));
       expect(mockProps.onExportGerber).toHaveBeenCalled();
@@ -131,12 +127,10 @@ describe('CommandPaletteModal and fuzzyScore', () => {
       render(<CommandPaletteModal {...mockProps} />);
       const input = screen.getByPlaceholderText(/Type a command/i);
 
-      // Press ArrowDown then Enter
       fireEvent.keyDown(input, { key: 'ArrowDown' });
       fireEvent.keyDown(input, { key: 'Enter' });
       expect(mockProps.onClose).toHaveBeenCalled();
 
-      // Press Escape
       fireEvent.keyDown(input, { key: 'Escape' });
       expect(mockProps.onClose).toHaveBeenCalled();
     });

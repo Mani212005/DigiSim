@@ -12,7 +12,6 @@ import './SampleImages.css';
  * Renders clickable thumbnails of sample circuit images and fires onImageSelect
  * with the chosen URL.
  * @param props - Image filenames and the selection callback
- * @returns Rendered sample image gallery
  */
 const SampleImages = ({ images, onImageSelect }: SampleImagesProps): React.ReactElement => {
   return (

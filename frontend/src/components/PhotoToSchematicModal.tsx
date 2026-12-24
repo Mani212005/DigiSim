@@ -43,7 +43,6 @@ export const PhotoToSchematicModal: React.FC<PhotoToSchematicModalProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Stop active webcam stream
   const stopWebcam = useCallback(() => {
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((track) => track.stop());
@@ -51,7 +50,6 @@ export const PhotoToSchematicModal: React.FC<PhotoToSchematicModalProps> = ({
     }
   }, []);
 
-  // Start camera stream when tab switches to camera
   useEffect(() => {
     if (isOpen && activeTab === 'camera' && !capturedImage) {
       setCameraError(null);
@@ -104,13 +102,11 @@ export const PhotoToSchematicModal: React.FC<PhotoToSchematicModalProps> = ({
     []
   );
 
-  // Filter detections when threshold slider changes
   useEffect(() => {
     const filtered = allDetections.filter((det) => det.confidence >= confidenceThreshold);
     setFilteredDetections(filtered);
   }, [allDetections, confidenceThreshold]);
 
-  // Render bounding box canvas overlay
   useEffect(() => {
     if (!capturedImage || !canvasRef.current) return;
 
@@ -124,19 +120,15 @@ export const PhotoToSchematicModal: React.FC<PhotoToSchematicModalProps> = ({
       canvas.width = img.width || 640;
       canvas.height = img.height || 640;
 
-      // Draw original image
       ctx.drawImage(img, 0, 0);
 
-      // Draw bounding boxes for filtered detections
       filteredDetections.forEach((det) => {
         const { x1, y1, width, height, className, confidence } = det;
 
-        // Box stroke
         ctx.strokeStyle = '#00f0ff';
         ctx.lineWidth = Math.max(2, Math.round(canvas.width / 300));
         ctx.strokeRect(x1, y1, width, height);
 
-        // Label background badge
         const confPercent = Math.round(confidence * 100);
         const labelText = `${className} (${confPercent}%)`;
         ctx.font = 'bold 14px monospace';
@@ -147,14 +139,12 @@ export const PhotoToSchematicModal: React.FC<PhotoToSchematicModalProps> = ({
         ctx.fillStyle = 'rgba(0, 240, 255, 0.85)';
         ctx.fillRect(x1, Math.max(0, y1 - badgeHeight), badgeWidth, badgeHeight);
 
-        // Label text
         ctx.fillStyle = '#0a0f19';
         ctx.fillText(labelText, x1 + 6, Math.max(15, y1 - 6));
       });
     };
   }, [capturedImage, filteredDetections]);
 
-  // Handle file upload selection
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
@@ -168,7 +158,6 @@ export const PhotoToSchematicModal: React.FC<PhotoToSchematicModalProps> = ({
     }
   };
 
-  // Drag and drop handlers
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragActive(true);
@@ -193,7 +182,6 @@ export const PhotoToSchematicModal: React.FC<PhotoToSchematicModalProps> = ({
     }
   };
 
-  // Webcam snap frame
   const handleCaptureWebcam = () => {
     if (!videoRef.current) return;
     const video = videoRef.current;
@@ -209,7 +197,6 @@ export const PhotoToSchematicModal: React.FC<PhotoToSchematicModalProps> = ({
     }
   };
 
-  // Reset captured image and return to camera/upload picker
   const handleRetake = () => {
     setCapturedImage(null);
     setDetectionError(null);
@@ -217,7 +204,6 @@ export const PhotoToSchematicModal: React.FC<PhotoToSchematicModalProps> = ({
     setFilteredDetections([]);
   };
 
-  // Convert detections to DigiSim schematic and close modal
   const handleConvert = () => {
     const { nodes, edges } = generateNetlistFromDetections(filteredDetections);
     if (onConvert) onConvert(nodes, edges);

@@ -7,7 +7,6 @@
 export const evaluateGate = (type: string | undefined, inputs: (number | string)[], oldVal: number | string = 0): number | string => {
   if (inputs.length === 0 && type !== 'clock') return 'Z';
 
-  // Helper to convert inputs. Treats 'Z'/'X' explicitly if needed, but defaults to 'X' in strict digital math.
   const hasZ = inputs.includes('Z');
   const hasX = inputs.includes('X');
   
@@ -68,10 +67,7 @@ export const evaluateGate = (type: string | undefined, inputs: (number | string)
 
     case 'dFlipFlop': {
       // inputs[0] = D, inputs[1] = CLK
-      // This is a naive D flip-flop using the fact that runSimulation evaluates iteratively.
-      // A true edge-triggered DFF in iterative eval needs state. Since we don't have separate state memory,
-      // we just act as a transparent latch when CLK=1 for simplicity, or we require full state nodes.
-      // Actually, since this is a pure function and we only have oldVal, we can latch when CLK=0.
+      // A transparent latch, not edge-triggered: a pure function cannot remember the last clock.
       if (num(inputs[1]) === 1) return inputs[0];
       return oldVal;
     }

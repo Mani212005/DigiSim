@@ -14,7 +14,6 @@ import './NetlistImportDialog.css';
 /**
  * Netlist import dialog.
  * @param props - Import confirm and cancel callbacks
- * @returns Rendered modal
  */
 function NetlistImportDialog({
   onImport,

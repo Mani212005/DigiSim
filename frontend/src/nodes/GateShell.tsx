@@ -110,7 +110,6 @@ export function GateGlyph({ type, className }: GateGlyphProps): React.ReactEleme
 /**
  * Visual shell shared by every gate node: 74xx symbol + label + port indicators + handles.
  * @param props - Gate type, node data, input handle count (1 or 2)
- * @returns Rendered gate node
  */
 function GateShell({ type, data, inputs = 2 }: GateShellProps): React.ReactElement {
   const active = data.value === 1;
