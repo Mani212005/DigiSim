@@ -16,10 +16,10 @@ export default defineConfig({
         compatibilityDate: '2026-12-01',
         d1Databases: ['DB'],
         ratelimits: {
-          SIGN_IN_IP_LIMIT: { simple: { limit: 60, period: 60 } },
-          SIGN_IN_EMAIL_LIMIT: { simple: { limit: 10, period: 60 } },
-          AI_LIMIT: { simple: { limit: 10, period: 60 } },
-          API_LIMIT: { simple: { limit: 300, period: 60 } },
+          SIGN_IN_IP_LIMIT: { namespace_id: '1', simple: { limit: 60, period: 60 } },
+          SIGN_IN_EMAIL_LIMIT: { namespace_id: '2', simple: { limit: 10, period: 60 } },
+          AI_LIMIT: { namespace_id: '3', simple: { limit: 10, period: 60 } },
+          API_LIMIT: { namespace_id: '4', simple: { limit: 300, period: 60 } },
         },
         bindings: {
           SESSION_SECRET: 'test-only-secret-with-enough-characters',
