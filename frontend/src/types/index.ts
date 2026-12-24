@@ -149,7 +149,7 @@ export type GlyphType =
   | 'xnor';
 
 /** Which page the toolbox sidebar is showing (menu = section picker). */
-export type SidebarView = 'menu' | 'gates' | 'analog' | 'library' | 'vision';
+export type SidebarView = 'menu' | 'gates' | 'analog' | 'library';
 
 /** One entry in the sidebar gate palette. */
 export interface PaletteEntry {
@@ -590,6 +590,8 @@ export interface ProjectsModalProps {
   onOpenProject: (folder: ProjectFolder) => void;
   /** Create a project and open it, starting empty or with what is on the canvas. */
   onCreateProject: (name: string, description: string, keepCanvas: boolean) => Promise<void>;
+  onProjectRenamed: (folder: ProjectFolder) => void;
+  onProjectDeleted: (id: number) => void;
   onClose: () => void;
 }
 
@@ -613,13 +615,10 @@ export interface LibraryApi {
   search: (query: string) => Promise<LibrarySearchResult[]>;
   getComponent: (id: number) => Promise<LibraryComponentDetail>;
   createComponent: (canonicalName: string) => Promise<LibraryComponent>;
-  /** Replace a community component's pin map (canvas pin editor). */
+  /** Replace the pins of a component you created (canvas pin editor). */
   updatePins: (componentId: number, pins: LibraryPin[]) => Promise<LibraryComponent>;
-  enrollImage: (
-    componentId: number,
-    file: File,
-    consentShared: boolean
-  ) => Promise<EnrollResponse>;
+  enrollImage: (componentId: number, file: File) => Promise<EnrollResponse>;
+  removeImage: (imageId: number) => Promise<void>;
   /** URL for an enrolled image (cookie-authenticated <img> source). */
   imageUrl: (imageId: number) => string;
   listInventory: (folderId: number) => Promise<InventoryItem[]>;
@@ -679,6 +678,7 @@ export interface GlassFieldProps {
   value: string;
   onChange: (event: ChangeEvent<HTMLInputElement>) => void;
   autoComplete: string;
+  minLength?: number;
 }
 
 // ---------------------------------------------------------------------------

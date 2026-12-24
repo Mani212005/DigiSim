@@ -5,7 +5,7 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import App from './App';
 
 test('renders the DigiSim brand and v2.0 Pro tag', () => {
@@ -23,10 +23,11 @@ test('renders professional EDA menu bar and transport controls', () => {
   expect(screen.getByTitle(/run \/ pause simulation/i)).toBeInTheDocument();
 });
 
-test('toolbox menu lists the Silicon Primitives and Vision sections', () => {
-  render(<App />);
-  expect(screen.getByRole('button', { name: /silicon primitives/i })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: /vision ocr/i })).toBeInTheDocument();
+test('says photo to circuit is not ready and offers no way to start it', () => {
+  const { container } = render(<App />);
+  expect(screen.getByRole('button', { name: /photo to circuit.*not ready yet/i })).toBeDisabled();
+  expect(screen.queryByText(/camera|upload/i)).not.toBeInTheDocument();
+  expect(container.querySelector('input[type="file"]')).toBeNull();
 });
 
 test('opening Silicon Primitives shows transistor categories and allows navigation back', () => {
@@ -73,12 +74,6 @@ test('renders passives and power references when switching to Passives & Ref tab
   expect(screen.getByRole('button', { name: /add capacitor/i })).toBeInTheDocument();
 });
 
-test('opening Vision shows the Image Upload control', () => {
-  render(<App />);
-  fireEvent.click(screen.getByRole('button', { name: /vision ocr/i }));
-  expect(screen.getByText(/image upload/i)).toBeInTheDocument();
-});
-
 test('renders the Clear Canvas button in toolbox', () => {
   render(<App />);
   expect(screen.getByRole('button', { name: /clear canvas/i })).toBeInTheDocument();
@@ -97,18 +92,4 @@ test('opening Help menu allows launching the 60-Sec Interactive Guide', () => {
   fireEvent.click(screen.getByRole('button', { name: /60-sec interactive guide/i }));
   expect(screen.getByText(/step 1 of 5/i)).toBeInTheDocument();
   expect(screen.getByRole('heading', { level: 2, name: /canvas & component palette/i })).toBeInTheDocument();
-});
-
-test('Snap-to-Simulate dialog loads on demand, opens, closes and reopens', async () => {
-  render(<App />);
-  expect(screen.queryByRole('dialog', { name: /snap-to-simulate/i })).not.toBeInTheDocument();
-
-  fireEvent.click(screen.getByTitle(/snap-to-simulate yolo circuit vision/i));
-  expect(await screen.findByRole('dialog', { name: /snap-to-simulate/i })).toBeInTheDocument();
-
-  fireEvent.click(screen.getByRole('button', { name: /close modal/i }));
-  await waitFor(() => expect(screen.queryByRole('dialog', { name: /snap-to-simulate/i })).not.toBeInTheDocument());
-
-  fireEvent.click(screen.getByTitle(/snap-to-simulate yolo circuit vision/i));
-  expect(await screen.findByRole('dialog', { name: /snap-to-simulate/i })).toBeInTheDocument();
 });

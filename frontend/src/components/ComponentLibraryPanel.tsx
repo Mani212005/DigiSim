@@ -86,8 +86,6 @@ export function ComponentLibraryPanel({ onPaletteDragStart, addNode }: Props) {
         />
         <div className="library-actions">
           <button onClick={handleExport}>Export</button>
-          <button onClick={() => window.dispatchEvent(new Event('digisim:open_ai_intake'))}>AI Synthesis</button>
-
           <label className="import-btn">
             Import
             <input type="file" accept=".json" onChange={handleImport} style={{ display: 'none' }} />

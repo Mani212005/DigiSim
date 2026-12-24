@@ -663,7 +663,14 @@
   transition: border-color 0.15s ease, background 0.15s ease;
 }
 
-.sidebar-menu-btn:hover {
+.sidebar-menu-btn:disabled {
+  cursor: default;
+  color: var(--muted);
+  background: transparent;
+  border-style: dashed;
+}
+
+.sidebar-menu-btn:hover:not(:disabled) {
   border-color: var(--border-bright);
   background: var(--accent-dim);
 }
@@ -1547,14 +1554,6 @@
 
 /* ---------- Auth splash + user chip ---------- */
 
-.auth-splash {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 100vh;
-  background: var(--bg);
-}
-
 .user-chip {
   gap: 0.5rem;
 }
@@ -1849,6 +1848,48 @@
 
 .save-status--error {
   color: var(--danger);
+}
+
+/* Shown while two versions of a project need a choice */
+.conflict-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+  padding: 0.6rem 1rem;
+  background: rgba(120, 53, 15, 0.55);
+  border-bottom: 1px solid rgba(251, 191, 36, 0.45);
+  color: #fde68a;
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+.conflict-bar p {
+  flex: 1 1 260px;
+  margin: 0;
+}
+
+.conflict-bar__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.conflict-bar button {
+  min-height: 34px;
+  padding: 0.35rem 0.8rem;
+  border: 1px solid rgba(251, 191, 36, 0.5);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.conflict-bar .conflict-bar__primary {
+  background: #fbbf24;
+  color: #1c1207;
 }
 
 /* On phones the netlist panel floats over the canvas instead of taking a column */

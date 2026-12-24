@@ -269,17 +269,29 @@
   flex-wrap: wrap;
 }
 
-.inv-consent {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: 0.72rem;
-  color: var(--muted);
+.inv-photo {
+  position: relative;
+  line-height: 0;
+}
+
+.inv-photo__remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--border-bright);
+  border-radius: 7px;
+  background: rgba(8, 12, 22, 0.85);
+  color: var(--text);
+  font-size: 0.7rem;
+  line-height: 1;
   cursor: pointer;
 }
 
-.inv-consent input {
-  accent-color: var(--accent);
+.inv-photo__remove:hover {
+  color: var(--danger);
 }
 
 .inv-enroll__report {

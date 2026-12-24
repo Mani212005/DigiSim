@@ -1,11 +1,13 @@
 /**
  * @file setupTests.ts
- * @description Jest setup — registers jest-dom matchers and polyfills ResizeObserver,
- * which ReactFlow needs but JSDOM doesn't provide.
+ * @description Jest setup: jest-dom matchers, plus browser features the app needs that JSDOM
+ * doesn't provide.
  */
 
 // jest-dom adds custom jest matchers for asserting on DOM nodes.
 import '@testing-library/jest-dom';
+import { webcrypto } from 'crypto';
+import { TextEncoder } from 'util';
 
 // ReactFlow uses ResizeObserver which jsdom doesn't implement.
 class ResizeObserverStub {
@@ -15,3 +17,6 @@ class ResizeObserverStub {
 }
 
 global.ResizeObserver = ResizeObserverStub;
+
+Object.defineProperty(global, 'crypto', { value: webcrypto });
+Object.defineProperty(global, 'TextEncoder', { value: TextEncoder });

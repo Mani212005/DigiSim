@@ -7,6 +7,8 @@
  */
 
 import { useMemo } from 'react';
+import { API_URL } from '../apiUrl';
+import { preparePhoto } from '../logic/photoUpload';
 import type {
   ApiErrorResponse,
   EnrollResponse,
@@ -17,8 +19,6 @@ import type {
   LibraryComponentDetail,
   LibrarySearchResult,
 } from '../types';
-
-const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:5001';
 
 /**
  * Send a request to a library/inventory endpoint and return the parsed body.
@@ -85,14 +85,19 @@ export function useLibrary(): LibraryApi {
           'PUT',
           { pins }
         ),
-      enrollImage: (componentId: number, file: File, consentShared: boolean) => {
+      enrollImage: async (componentId: number, file: File) => {
+        const photo = await preparePhoto(file);
         const form = new FormData();
-        form.append('image', file, file.name);
-        form.append('consent_shared', consentShared ? '1' : '0');
+        form.append('image', photo.file, 'photo.jpg');
+        form.append('blur_score', String(photo.blurScore));
+        form.append('brightness', String(photo.brightness));
         return libraryRequest<EnrollResponse>(
           `/library/components/${componentId}/images`,
           { method: 'POST', body: form }
         );
+      },
+      removeImage: async (imageId: number) => {
+        await libraryRequest<{ ok: boolean }>(`/library/images/${imageId}`, { method: 'DELETE' });
       },
       imageUrl: (imageId: number) => `${API_URL}/library/images/${imageId}`,
       listInventory: async (folderId: number) =>
