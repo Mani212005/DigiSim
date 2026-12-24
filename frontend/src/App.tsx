@@ -2145,11 +2145,11 @@ function App(): React.ReactElement {
             open={copilotOpen}
             onClose={() => setCopilotOpen(false)}
             nodes={nodes}
-            edges={edges}
             onApplySchematic={(newNodes, newEdges) => {
-              if (!confirmReplaceRoot('Applying the DigiCopilot schematic')) return;
+              if (!confirmReplaceRoot('Applying the DigiCopilot schematic')) return false;
               setCanvasNodes(newNodes);
               setCanvasEdges(newEdges);
+              return true;
             }}
             onArrangeNodes={(arrangedNodes) => {
               if (refuseCellEdit()) return false;

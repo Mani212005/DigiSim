@@ -748,10 +748,10 @@ export interface WlOptimizationResult {
 /** Props for the DigiCopilot HUD panel. */
 export interface DigiCopilotPanelProps {
   nodes: DigiNode[];
-  edges: DigiEdge[];
   open: boolean;
   onClose: () => void;
-  onApplySchematic?: (nodes: DigiNode[], edges: DigiEdge[]) => void;
+  /** Replace the canvas with a synthesized schematic; returns false when the replace was declined. */
+  onApplySchematic?: (nodes: DigiNode[], edges: DigiEdge[]) => boolean;
   /** Move the current nodes into a new layout; returns false when the move was refused. */
   onArrangeNodes?: (nodes: DigiNode[]) => boolean;
 }

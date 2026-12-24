@@ -205,6 +205,31 @@ test('loading an example asks before replacing an open project', async () => {
   expect(screen.getByText('2 Nodes')).toBeInTheDocument();
 });
 
+test('cancelling a DigiCopilot apply keeps the project and reports nothing synthesized', async () => {
+  const confirm = jest.spyOn(window, 'confirm').mockReturnValue(false);
+  render(<App />);
+  await openDemoProject();
+
+  fireEvent.click(screen.getByRole('button', { name: /digicopilot/i }));
+  fireEvent.click(screen.getByRole('button', { name: /^synthesize$/i }));
+
+  expect(confirm).toHaveBeenCalledWith(expect.stringContaining('project "Demo"'));
+  expect(screen.queryByText(/synthesized/i)).not.toBeInTheDocument();
+  expect(screen.getByText('2 Nodes')).toBeInTheDocument();
+});
+
+test('accepting a DigiCopilot apply replaces the project and reports it', async () => {
+  jest.spyOn(window, 'confirm').mockReturnValue(true);
+  render(<App />);
+  await openDemoProject();
+
+  fireEvent.click(screen.getByRole('button', { name: /digicopilot/i }));
+  fireEvent.click(screen.getByRole('button', { name: /^synthesize$/i }));
+
+  expect(screen.getByText(/synthesized cmos inverter schematic/i)).toBeInTheDocument();
+  expect(screen.getByText('4 Nodes')).toBeInTheDocument();
+});
+
 /** Enter a packaged digital component whose insides hold a clickable input. */
 function drillIntoDigitalComponent(): void {
   localStorage.setItem(
