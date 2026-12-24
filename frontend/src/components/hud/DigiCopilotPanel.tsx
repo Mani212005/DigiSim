@@ -28,6 +28,7 @@ export function DigiCopilotPanel({
   open,
   onClose,
   onApplySchematic,
+  onArrangeNodes,
 }: DigiCopilotPanelProps): React.ReactElement | null {
   const [activeTab, setActiveTab] = useState<DigiCopilotTab>('synthesis');
   const [prompt, setPrompt] = useState('CMOS Inverter');
@@ -116,9 +117,7 @@ export function DigiCopilotPanel({
       };
     });
 
-    if (onApplySchematic) {
-      onApplySchematic(arrangedNodes, edges);
-    }
+    if (onArrangeNodes && !onArrangeNodes(arrangedNodes)) return;
     setStatusMsg(`Auto-arranged ${nodes.length} components on constraint grid with orthogonal trace routing!`);
   };
 

@@ -752,6 +752,8 @@ export interface DigiCopilotPanelProps {
   open: boolean;
   onClose: () => void;
   onApplySchematic?: (nodes: DigiNode[], edges: DigiEdge[]) => void;
+  /** Move the current nodes into a new layout; returns false when the move was refused. */
+  onArrangeNodes?: (nodes: DigiNode[]) => boolean;
 }
 
 /** 3D PCB layer visibility options. */

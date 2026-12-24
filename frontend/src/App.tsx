@@ -2151,6 +2151,11 @@ function App(): React.ReactElement {
               setCanvasNodes(newNodes);
               setCanvasEdges(newEdges);
             }}
+            onArrangeNodes={(arrangedNodes) => {
+              if (refuseCellEdit()) return false;
+              setCanvasNodes(arrangedNodes);
+              return true;
+            }}
           />
           <Pcb3DViewer
             open={pcb3dOpen}
@@ -2266,6 +2271,10 @@ function App(): React.ReactElement {
             multiSelectionKeyCode={['Shift', 'Meta', 'Control']}
             deleteKeyCode={inCell ? null : ['Backspace', 'Delete']}
             nodesDraggable={!inCell}
+            // Cell nodes are not draggable, so they lose ReactFlow's "nopan"
+            // class and a double-click would zoom instead of reaching the
+            // properties editor's read-only refusal.
+            zoomOnDoubleClick={!inCell}
             nodesConnectable={!inCell}
             edgesUpdatable={!inCell}
             proOptions={{ hideAttribution: true }}

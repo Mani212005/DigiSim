@@ -325,3 +325,66 @@ test('undo after Clear Canvas never reuses an existing node id', async () => {
   const ids = savedIds(last);
   expect(new Set(ids).size).toBe(ids.length);
 });
+
+test('double-clicking a transistor inside a cell shows the refusal, not the editor', async () => {
+  const { container } = render(<App />);
+  await openDemoProject();
+  drillIntoDigitalComponent();
+  await screen.findByText(/read-only cell view/i);
+
+  const symbol = container.querySelector('[data-id="cell_nmos"] .nmos-symbol');
+  expect(symbol).not.toBeNull();
+  fireEvent.doubleClick(symbol as Element);
+
+  expect(screen.getByRole('alert')).toHaveTextContent(/edits inside a cell are not saved/i);
+  expect(
+    screen.queryByRole('button', { name: /close properties/i, hidden: true })
+  ).not.toBeInTheDocument();
+});
+
+/** Run DigiCopilot's "AI Routing" auto-placement, as a user would. */
+function runCopilotAutoRoute(): void {
+  fireEvent.click(screen.getByRole('button', { name: /digicopilot/i }));
+  fireEvent.click(screen.getByRole('button', { name: /ai routing/i }));
+  fireEvent.click(screen.getByRole('button', { name: /run ai auto-placement/i }));
+}
+
+test('DigiCopilot auto-routing inside a cell is refused and never replaces the project', async () => {
+  const confirm = jest.spyOn(window, 'confirm').mockReturnValue(true);
+  render(<App />);
+  await openDemoProject();
+  drillIntoInverter();
+  await screen.findByText(/read-only cell view/i);
+
+  runCopilotAutoRoute();
+
+  expect(confirm).not.toHaveBeenCalled();
+  expect(screen.getByRole('alert')).toHaveTextContent(/edits inside a cell are not saved/i);
+  expect(screen.getByText(/read-only cell view/i)).toBeInTheDocument();
+  await waitPastAutosave();
+  for (const call of mockApi.update.mock.calls) {
+    expect(savedIds(call)).toEqual(['101', '102']);
+  }
+});
+
+test('DigiCopilot auto-routing at the root re-arranges the project without asking', async () => {
+  const confirm = jest.spyOn(window, 'confirm').mockReturnValue(false);
+  render(<App />);
+  await openDemoProject();
+
+  runCopilotAutoRoute();
+
+  expect(confirm).not.toHaveBeenCalled();
+  await waitFor(
+    () => {
+      const last = mockApi.update.mock.calls[mockApi.update.mock.calls.length - 1];
+      expect(last?.[1].state?.nodes?.find((node) => node.id === '102')?.position).toEqual({
+        x: 320,
+        y: 80,
+      });
+    },
+    { timeout: 3000 }
+  );
+  const last = mockApi.update.mock.calls[mockApi.update.mock.calls.length - 1];
+  expect(savedIds(last)).toEqual(['101', '102']);
+});
