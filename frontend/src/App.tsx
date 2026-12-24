@@ -23,6 +23,8 @@ import ReactFlow, {
 } from 'reactflow';
 import type {
   Connection,
+  EdgeChange,
+  NodeChange,
   NodeProps,
   NodeTypes,
   ReactFlowInstance,
@@ -161,6 +163,17 @@ const bumpIdCounter = (loaded: DigiNode[]): void => {
 /** Autosave debounce: how long the canvas must be quiet before a save fires. */
 const AUTOSAVE_MS = 1500;
 
+/** Shown when an edit is attempted while viewing the inside of a cell. */
+const CELL_READ_ONLY_MESSAGE =
+  'Cell views are read-only: edits inside a cell are not saved. Go back to the Top Level Canvas to edit.';
+
+/** One level of cell navigation: the canvas that was showing before entering the cell. */
+type HierarchyLevel = { label: string; cellName: string; nodes: DigiNode[]; edges: DigiEdge[] };
+
+/** Canvas changes that only reflect selection or measured size, never an edit. */
+const isViewOnlyChange = (change: NodeChange | EdgeChange): boolean =>
+  change.type === 'select' || change.type === 'dimensions';
+
 /**
  * Human-readable label for the project autosave indicator.
  * @param status - Current autosave state
@@ -210,10 +223,78 @@ const ANALOG_PALETTE: { type: string; label: string; name: string; hint: string 
 const GATE_PALETTE: PaletteEntry[] = [];
 
 function App(): React.ReactElement {
-  const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
-  const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
+  // Raw canvas setters: only navigation (entering/leaving cells), simulation
+  // results and whole-project replacement may use these directly. Every edit
+  // goes through the guarded setNodes/setEdges below.
+  const [nodes, setCanvasNodes, applyNodeChanges] = useNodesState(initialNodes);
+  const [edges, setCanvasEdges, applyEdgeChanges] = useEdgesState(initialEdges);
   const [isDetecting, setIsDetecting] = useState(false);
   const [detectError, setDetectError] = useState<string | null>(null);
+
+  // Cell navigation. Each entry is the canvas shown before entering a cell, so
+  // the first entry is always the root circuit — the one a project saves.
+  const [hierarchyStack, setHierarchyStack] = useState<HierarchyLevel[]>([]);
+  const inCell = hierarchyStack.length > 0;
+  const inCellRef = useRef(inCell);
+  inCellRef.current = inCell;
+  const rootNodes = inCell ? hierarchyStack[0].nodes : nodes;
+  const rootEdges = inCell ? hierarchyStack[0].edges : edges;
+
+  /**
+   * Refuse an edit while a cell is open: its insides are a read-only view that
+   * is never written back, so accepting the edit would silently drop it later.
+   * @returns True when the edit was refused
+   */
+  const refuseCellEdit = useCallback((): boolean => {
+    if (!inCellRef.current) return false;
+    setDetectError(CELL_READ_ONLY_MESSAGE);
+    return true;
+  }, []);
+
+  const setNodes = useCallback<typeof setCanvasNodes>(
+    (update) => {
+      if (!refuseCellEdit()) setCanvasNodes(update);
+    },
+    [refuseCellEdit, setCanvasNodes]
+  );
+  const setEdges = useCallback<typeof setCanvasEdges>(
+    (update) => {
+      if (!refuseCellEdit()) setCanvasEdges(update);
+    },
+    [refuseCellEdit, setCanvasEdges]
+  );
+  const onNodesChange = useCallback(
+    (changes: NodeChange[]) => {
+      if (inCellRef.current) {
+        const viewOnly = changes.filter(isViewOnlyChange);
+        if (viewOnly.length < changes.length) refuseCellEdit();
+        if (viewOnly.length > 0) applyNodeChanges(viewOnly);
+        return;
+      }
+      applyNodeChanges(changes);
+    },
+    [applyNodeChanges, refuseCellEdit]
+  );
+  const onEdgesChange = useCallback(
+    (changes: EdgeChange[]) => {
+      if (inCellRef.current) {
+        const viewOnly = changes.filter(isViewOnlyChange);
+        if (viewOnly.length < changes.length) refuseCellEdit();
+        if (viewOnly.length > 0) applyEdgeChanges(viewOnly);
+        return;
+      }
+      applyEdgeChanges(changes);
+    },
+    [applyEdgeChanges, refuseCellEdit]
+  );
+
+  /** Leave any open cell and show the root circuit again. */
+  const exitToRoot = useCallback(() => {
+    if (hierarchyStack.length === 0) return;
+    setCanvasNodes(hierarchyStack[0].nodes);
+    setCanvasEdges(hierarchyStack[0].edges);
+    setHierarchyStack([]);
+  }, [hierarchyStack, setCanvasNodes, setCanvasEdges]);
 
   const [rfInstance, setRfInstance] = useState<ReactFlowInstance | null>(null);
   const nodesInitialized = useNodesInitialized();
@@ -224,13 +305,13 @@ function App(): React.ReactElement {
     /** Load a generated fixture into the real canvas at one CSS pixel per flow unit. */
     const loadScreenshotCanvas = (event: Event): void => {
       const { nodes, edges } = (event as CustomEvent<ScreenshotCanvasState>).detail;
-      setNodes(nodes);
-      setEdges(edges);
+      setCanvasNodes(nodes);
+      setCanvasEdges(edges);
       rfInstance.setViewport({ x: 0, y: 0, zoom: 1 });
     };
     window.addEventListener('digisim:screenshot-canvas', loadScreenshotCanvas);
     return () => window.removeEventListener('digisim:screenshot-canvas', loadScreenshotCanvas);
-  }, [rfInstance, setNodes, setEdges]);
+  }, [rfInstance, setCanvasNodes, setCanvasEdges]);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [reviewPayload, setReviewPayload] = useState<CircuitExportJSON | null>(null);
   const [photoReview, setPhotoReview] = useState<DetectV2PhotoResponse | null>(null);
@@ -277,17 +358,43 @@ function App(): React.ReactElement {
   const [history, setHistory] = useState<Array<{ nodes: DigiNode[]; edges: DigiEdge[] }>>([]);
   const [activeProject, setActiveProject] = useState<ActiveProject | null>(null);
 
+  /**
+   * Ask before an action replaces the whole circuit of an open project, then
+   * leave any open cell so the replacement lands on the root circuit. Callers
+   * write the replacement with the raw canvas setters.
+   * @param action - What is about to replace the circuit, e.g. "Loading an example"
+   * @returns False when the user chose to keep the project unchanged
+   */
+  const confirmReplaceRoot = useCallback(
+    (action: string): boolean => {
+      if (
+        activeProject &&
+        rootNodes.length > 0 &&
+        !window.confirm(
+          `${action} replaces the circuit saved in project "${activeProject.name}". Replace it?`
+        )
+      ) {
+        return false;
+      }
+      setHierarchyStack([]);
+      return true;
+    },
+    [activeProject, rootNodes.length]
+  );
+
   const pushHistory = useCallback(() => {
+    // A cell view is never an undo target for the root circuit.
+    if (inCellRef.current) return;
     setHistory((prev) => [...prev.slice(-30), { nodes, edges }]);
   }, [nodes, edges]);
 
   const handleUndo = useCallback(() => {
-    if (history.length === 0) return;
+    if (history.length === 0 || refuseCellEdit()) return;
     const previous = history[history.length - 1];
     setHistory((prev) => prev.slice(0, prev.length - 1));
     setNodes(previous.nodes);
     setEdges(previous.edges);
-  }, [history, setNodes, setEdges]);
+  }, [history, setNodes, setEdges, refuseCellEdit]);
 
   const handleSwitchPDK = useCallback((techNode: TechNode) => {
     setActiveTechNode(techNode);
@@ -339,14 +446,14 @@ function App(): React.ReactElement {
         const def = comps.find((c: {id: string; name: string; subcircuit: {nodes: DigiNode[]; edges: DigiEdge[]}}) => c.id === componentId);
         if (def) {
           setHierarchyStack(s => [...s, { label: def.name, cellName: def.name, nodes, edges }]);
-          setNodes(def.subcircuit.nodes);
-          setEdges(def.subcircuit.edges);
+          setCanvasNodes(def.subcircuit.nodes);
+          setCanvasEdges(def.subcircuit.edges);
         }
       }
     };
     window.addEventListener('digisim:drilldown_digital', handleDrilldown);
     return () => window.removeEventListener('digisim:drilldown_digital', handleDrilldown);
-  }, [nodes, edges, setNodes, setEdges]);
+  }, [nodes, edges, setCanvasNodes, setCanvasEdges]);
 
   useEffect(() => {
     const handleOpenProps = (e: Event) => {
@@ -398,16 +505,17 @@ function App(): React.ReactElement {
       }));
       const newEdges = circuit.edges.map((e) => ({ ...e }));
 
+      if (!confirmReplaceRoot(`Loading the "${circuit.title}" example`)) return;
       bumpIdCounter(newNodes);
-      setNodes(newNodes);
-      setEdges(newEdges);
+      setCanvasNodes(newNodes);
+      setCanvasEdges(newEdges);
       setGalleryOpen(false);
 
       setTimeout(() => {
         rfInstance?.fitView({ padding: 0.15 });
       }, 60);
     },
-    [rfInstance, setNodes, setEdges]
+    [rfInstance, setCanvasNodes, setCanvasEdges, confirmReplaceRoot]
   );
 
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
@@ -418,10 +526,6 @@ function App(): React.ReactElement {
   const [libraryComponents, setLibraryComponents] = useState<LibraryComponent[]>([]);
   const isTouch = useIsTouch();
   const { simulateCircuit } = useLogicSimulation();
-
-  const [hierarchyStack, setHierarchyStack] = useState<
-    Array<{ label: string; cellName: string; nodes: DigiNode[]; edges: DigiEdge[] }>
-  >([]);
 
   const handleDrillDown = useCallback(
     (cellName: string, params: Record<string, number | string>) => {
@@ -434,11 +538,11 @@ function App(): React.ReactElement {
         ...prev,
         { label: cellName, cellName, nodes, edges },
       ]);
-      setNodes(instantiated.nodes);
-      setEdges(instantiated.edges);
+      setCanvasNodes(instantiated.nodes);
+      setCanvasEdges(instantiated.edges);
       setTimeout(() => rfInstance?.fitView({ padding: 0.15 }), 60);
     },
-    [nodes, edges, setNodes, setEdges, rfInstance]
+    [nodes, edges, setCanvasNodes, setCanvasEdges, rfInstance]
   );
 
 
@@ -465,10 +569,10 @@ function App(): React.ReactElement {
     if (hierarchyStack.length === 0) return;
     const previous = hierarchyStack[hierarchyStack.length - 1];
     setHierarchyStack((prev) => prev.slice(0, prev.length - 1));
-    setNodes(previous.nodes);
-    setEdges(previous.edges);
+    setCanvasNodes(previous.nodes);
+    setCanvasEdges(previous.edges);
     setTimeout(() => rfInstance?.fitView({ padding: 0.15 }), 60);
-  }, [hierarchyStack, setNodes, setEdges, rfInstance]);
+  }, [hierarchyStack, setCanvasNodes, setCanvasEdges, rfInstance]);
 
   /**
    * Persist a packaged or AI-synthesized component to the personal library
@@ -637,9 +741,9 @@ function App(): React.ReactElement {
     });
 
     if (hasChanges) {
-      setNodes(simulatedNodes);
+      setCanvasNodes(simulatedNodes);
     }
-  }, [nodes, edges, simulateCircuit, setNodes, simTime, isSimulating]);
+  }, [nodes, edges, simulateCircuit, setCanvasNodes, simTime, isSimulating]);
 
   // Global Keyboard Shortcuts (Cmd+K, Cmd+J, Cmd+Z, Space, ?, W, P, Esc)
 
@@ -922,15 +1026,15 @@ function App(): React.ReactElement {
     URL.revokeObjectURL(url);
   }, [nodes, edges, activeProject]);
 
-  /** Save the open project immediately if an autosave is still pending. */
+  /** Save the open project's root circuit immediately if an autosave is still pending. */
   const flushPendingSave = useCallback(async () => {
     if (!activeProject || saveTimer.current === null) return;
     clearTimeout(saveTimer.current);
     saveTimer.current = null;
     await projectsApi
-      .update(activeProject.id, { state: { nodes, edges } })
+      .update(activeProject.id, { state: { nodes: rootNodes, edges: rootEdges } })
       .catch(() => {} /* best-effort — the folder keeps its previous save */);
-  }, [activeProject, nodes, edges, projectsApi]);
+  }, [activeProject, rootNodes, rootEdges, projectsApi]);
 
   /**
    * Open a project folder: flush the previous one, then restore its exact
@@ -944,8 +1048,9 @@ function App(): React.ReactElement {
       try {
         const full = await projectsApi.get(folder.id);
         skipNextSave.current = true;
-        setNodes(full.state.nodes ?? []);
-        setEdges(full.state.edges ?? []);
+        setHierarchyStack([]);
+        setCanvasNodes(full.state.nodes ?? []);
+        setCanvasEdges(full.state.edges ?? []);
         bumpIdCounter(full.state.nodes ?? []);
         setActiveProject({ id: full.id, name: full.name });
         setSaveStatus('saved');
@@ -955,18 +1060,20 @@ function App(): React.ReactElement {
         setDetectError(`Failed to open folder: ${message}`);
       }
     },
-    [flushPendingSave, projectsApi, setNodes, setEdges, rfInstance]
+    [flushPendingSave, projectsApi, setCanvasNodes, setCanvasEdges, rfInstance]
   );
 
-  /** Close the open project (canvas stays as-is, autosaving stops). */
+  /** Close the open project (its root circuit stays on the canvas, autosaving stops). */
   const closeProject = useCallback(async () => {
     await flushPendingSave();
+    exitToRoot();
     setActiveProject(null);
     setSaveStatus('idle');
-  }, [flushPendingSave]);
+  }, [flushPendingSave, exitToRoot]);
 
-  // Debounced autosave: persist the canvas AUTOSAVE_MS after the last change
-  // while a project is open (skipping the render caused by loading it).
+  // Debounced autosave: persist the root circuit AUTOSAVE_MS after the last
+  // change while a project is open (skipping the render caused by loading it).
+  // Opening a cell only changes the view, never the root, so it saves nothing.
 
 
   useEffect(() => {
@@ -980,14 +1087,14 @@ function App(): React.ReactElement {
       saveTimer.current = null;
       setSaveStatus('saving');
       projectsApi
-        .update(activeProject.id, { state: { nodes, edges } })
+        .update(activeProject.id, { state: { nodes: rootNodes, edges: rootEdges } })
         .then(() => setSaveStatus('saved'))
         .catch(() => setSaveStatus('error'));
     }, AUTOSAVE_MS);
     return () => {
       if (saveTimer.current) clearTimeout(saveTimer.current);
     };
-  }, [nodes, edges, activeProject, projectsApi]);
+  }, [rootNodes, rootEdges, activeProject, projectsApi]);
 
   // Best-effort flush of an unsaved project when the tab closes or reloads.
 
@@ -996,12 +1103,12 @@ function App(): React.ReactElement {
     const flushOnUnload = (): void => {
       if (!activeProject || saveTimer.current === null) return;
       projectsApi
-        .update(activeProject.id, { state: { nodes, edges } }, true)
+        .update(activeProject.id, { state: { nodes: rootNodes, edges: rootEdges } }, true)
         .catch(() => {});
     };
     window.addEventListener('beforeunload', flushOnUnload);
     return () => window.removeEventListener('beforeunload', flushOnUnload);
-  }, [activeProject, nodes, edges, projectsApi]);
+  }, [activeProject, rootNodes, rootEdges, projectsApi]);
 
   /**
    * Place a parsed netlist onto the canvas (appended, never replacing) by
@@ -1310,10 +1417,11 @@ function App(): React.ReactElement {
   }, []);
 
   const clearCanvas = useCallback(() => {
-    setNodes([]);
-    setEdges([]);
+    if (!confirmReplaceRoot('Clearing the canvas')) return;
+    setCanvasNodes([]);
+    setCanvasEdges([]);
     id = 5; // Reset ID counter
-  }, [setNodes, setEdges]);
+  }, [setCanvasNodes, setCanvasEdges, confirmReplaceRoot]);
 
   /**
    * Load a bundled sample image and run it through detection.
@@ -1423,8 +1531,7 @@ function App(): React.ReactElement {
                     type="button"
                     className="nav-dropdown-item"
                     onClick={() => {
-                      setNodes([]);
-                      setEdges([]);
+                      clearCanvas();
                       setActiveMenu(null);
                     }}
                   >
@@ -1832,10 +1939,11 @@ function App(): React.ReactElement {
             isOpen={snapModalOpen}
             onClose={() => setSnapModalOpen(false)}
             onConvert={(newNodes, newEdges) => {
+              if (!confirmReplaceRoot('Converting this photo')) return;
               bumpIdCounter(newNodes);
               pendingImportFit.current = new Set(newNodes.map(({ id }) => id));
-              setNodes(newNodes);
-              setEdges(newEdges);
+              setCanvasNodes(newNodes);
+              setCanvasEdges(newEdges);
               setIsSimulating(true);
             }}
           />
@@ -1890,7 +1998,8 @@ function App(): React.ReactElement {
           setSimTime((t) => t + 0.1);
         }}
         onResetSimulation={() => {
-          setNodes((nds) =>
+          // Clearing simulation outputs is not an edit, so it works inside cells too.
+          setCanvasNodes((nds) =>
             nds.map((n) => ({
               ...n,
               data: {
@@ -2000,6 +2109,13 @@ function App(): React.ReactElement {
                   <span style={{ fontWeight: 600, color: '#38bdf8' }}>{item.label}</span>
                 </React.Fragment>
               ))}
+              <span
+                role="note"
+                title={CELL_READ_ONLY_MESSAGE}
+                style={{ marginLeft: 'auto', color: '#fbbf24', fontWeight: 600 }}
+              >
+                🔒 Read-only cell view · edits are not saved
+              </span>
             </div>
           )}
           <CircuitHealthBar
@@ -2027,8 +2143,9 @@ function App(): React.ReactElement {
             nodes={nodes}
             edges={edges}
             onApplySchematic={(newNodes, newEdges) => {
-              setNodes(newNodes);
-              setEdges(newEdges);
+              if (!confirmReplaceRoot('Applying the DigiCopilot schematic')) return;
+              setCanvasNodes(newNodes);
+              setCanvasEdges(newEdges);
             }}
           />
           <Pcb3DViewer
@@ -2061,17 +2178,18 @@ function App(): React.ReactElement {
               🔍 Probe mode — tap to exit
             </button>
           )}
-          <SelectionToolbar
-            selectedNodes={selectedNodes}
-            viewport={viewport}
-            onDelete={deleteSelection}
-            onDuplicate={duplicateSelection}
-            onPackage={() => {
-              if (selectedNodes.length > 0) setPackageNodes(selectedNodes);
-            }}
-
-          />
-          {selectedNodes.length === 1 && (
+          {!inCell && (
+            <SelectionToolbar
+              selectedNodes={selectedNodes}
+              viewport={viewport}
+              onDelete={deleteSelection}
+              onDuplicate={duplicateSelection}
+              onPackage={() => {
+                if (selectedNodes.length > 0) setPackageNodes(selectedNodes);
+              }}
+            />
+          )}
+          {selectedNodes.length === 1 && !inCell && (
             <InspectorPanel
               node={selectedNodes[0]}
               updateNodeData={updateNodeData}
@@ -2096,10 +2214,7 @@ function App(): React.ReactElement {
           {hierarchyStack.length > 0 && (
             <div className="hierarchy-breadcrumbs">
               <span className="breadcrumb" onClick={() => {
-                const root = hierarchyStack[0];
-                setNodes(root.nodes);
-                setEdges(root.edges);
-                setHierarchyStack([]);
+                exitToRoot();
               }}>Top Level Canvas</span>
               {hierarchyStack.map((level, i) => (
                 <React.Fragment key={level.cellName + i}>
@@ -2107,8 +2222,8 @@ function App(): React.ReactElement {
                   <span className="breadcrumb" onClick={() => {
                     if (i === hierarchyStack.length - 1) return;
                     const target = hierarchyStack[i + 1];
-                    setNodes(target.nodes);
-                    setEdges(target.edges);
+                    setCanvasNodes(target.nodes);
+                    setCanvasEdges(target.edges);
                     setHierarchyStack(hierarchyStack.slice(0, i + 1));
                   }}>{level.label}</span>
                 </React.Fragment>
@@ -2126,6 +2241,7 @@ function App(): React.ReactElement {
             onMove={(_, vp) => setViewport(vp)}
             nodeTypes={nodeTypes}
             onNodeDoubleClick={(_, node) => {
+              if (refuseCellEdit()) return;
               setSelectedPropNode(node as DigiNode);
               setPropModalOpen(true);
             }}
@@ -2144,7 +2260,10 @@ function App(): React.ReactElement {
             panOnDrag={isTouch ? !touchSelectMode : [1, 2]}
             selectionMode={SelectionMode.Partial}
             multiSelectionKeyCode={['Shift', 'Meta', 'Control']}
-            deleteKeyCode={['Backspace', 'Delete']}
+            deleteKeyCode={inCell ? null : ['Backspace', 'Delete']}
+            nodesDraggable={!inCell}
+            nodesConnectable={!inCell}
+            edgesUpdatable={!inCell}
             proOptions={{ hideAttribution: true }}
             connectionLineType={ConnectionLineType.SmoothStep}
           >
