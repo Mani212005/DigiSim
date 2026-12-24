@@ -186,3 +186,118 @@ test('loading an example asks before replacing an open project', async () => {
   expect(confirm).toHaveBeenCalledWith(expect.stringContaining('project "Demo"'));
   expect(screen.getByText('2 Nodes')).toBeInTheDocument();
 });
+
+/** Enter a packaged digital component whose insides hold a clickable input. */
+function drillIntoDigitalComponent(): void {
+  localStorage.setItem(
+    'customComponents',
+    JSON.stringify([
+      {
+        id: 'cc_buffer',
+        name: 'Buffer',
+        subcircuit: {
+          nodes: [
+            {
+              id: 'cell_in',
+              type: 'input',
+              position: { x: 0, y: 0 },
+              data: { label: 'Cell In', value: 0 },
+            },
+            {
+              id: 'cell_out',
+              type: 'output',
+              position: { x: 300, y: 0 },
+              data: { label: 'Cell Out', value: 0 },
+            },
+          ],
+          edges: [],
+        },
+      },
+    ])
+  );
+  act(() => {
+    window.dispatchEvent(
+      new CustomEvent('digisim:drilldown_digital', {
+        detail: { componentId: 'cc_buffer', nodeId: '101' },
+      })
+    );
+  });
+}
+
+test('simulation controls stay live inside a cell and are never saved', async () => {
+  render(<App />);
+  await openDemoProject();
+  drillIntoDigitalComponent();
+  await screen.findByText(/read-only cell view/i);
+
+  const toggle = screen.getByLabelText(/cell in toggle/i);
+  expect(toggle).toHaveAttribute('aria-checked', 'false');
+  fireEvent.click(toggle);
+  expect(screen.getByLabelText(/cell in toggle/i)).toHaveAttribute('aria-checked', 'true');
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+  // Structural edits in the same cell are still refused.
+  fireEvent.click(screen.getByRole('button', { name: /silicon primitives/i }));
+  fireEvent.click(screen.getByRole('button', { name: /add nmos transistor/i }));
+  expect(screen.getByRole('alert')).toHaveTextContent(/edits inside a cell are not saved/i);
+  expect(screen.getByText('2 Nodes')).toBeInTheDocument();
+
+  await waitPastAutosave();
+  fireEvent.click(screen.getByText('Top Level Canvas'));
+  expect(screen.queryByText(/read-only cell view/i)).not.toBeInTheDocument();
+  expect(screen.queryByLabelText(/cell in toggle/i)).not.toBeInTheDocument();
+  await waitPastAutosave();
+
+  for (const call of mockApi.update.mock.calls) {
+    expect(savedIds(call)).toEqual(['101', '102']);
+  }
+}, 10000);
+
+test('undo after opening a project never restores the previous canvas', async () => {
+  render(<App />);
+  fireEvent.click(screen.getByRole('button', { name: /silicon primitives/i }));
+  fireEvent.click(screen.getByRole('button', { name: /add nmos transistor/i }));
+  await openDemoProject();
+  expect(screen.getByText('2 Nodes')).toBeInTheDocument();
+
+  fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+  expect(screen.getByText('2 Nodes')).toBeInTheDocument();
+  await waitPastAutosave();
+  for (const call of mockApi.update.mock.calls) {
+    expect(savedIds(call)).toEqual(['101', '102']);
+  }
+});
+
+test('undo after Clear Canvas never reuses an existing node id', async () => {
+  jest.spyOn(window, 'confirm').mockReturnValue(true);
+  render(<App />);
+  await openDemoProject();
+
+  const addNmos = (): void => {
+    fireEvent.click(screen.getByRole('button', { name: /add nmos transistor/i }));
+  };
+  const clearCanvas = (): void => {
+    fireEvent.click(screen.getByRole('button', { name: /^clear canvas$/i }));
+  };
+
+  clearCanvas();
+  fireEvent.click(screen.getByRole('button', { name: /silicon primitives/i }));
+  addNmos();
+  addNmos();
+  clearCanvas();
+  fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+  expect(screen.getByText('1 Nodes')).toBeInTheDocument();
+  addNmos();
+  expect(screen.getByText('2 Nodes')).toBeInTheDocument();
+
+  await waitFor(
+    () => {
+      const last = mockApi.update.mock.calls[mockApi.update.mock.calls.length - 1];
+      expect(savedIds(last)).toHaveLength(2);
+    },
+    { timeout: 3000 }
+  );
+  const last = mockApi.update.mock.calls[mockApi.update.mock.calls.length - 1];
+  const ids = savedIds(last);
+  expect(new Set(ids).size).toBe(ids.length);
+});

@@ -165,7 +165,7 @@ const AUTOSAVE_MS = 1500;
 
 /** Shown when an edit is attempted while viewing the inside of a cell. */
 const CELL_READ_ONLY_MESSAGE =
-  'Cell views are read-only: edits inside a cell are not saved. Go back to the Top Level Canvas to edit.';
+  'Cell views are read-only: edits inside a cell are not saved, but simulation controls stay live. Go back to the Top Level Canvas to edit.';
 
 /** One level of cell navigation: the canvas that was showing before entering the cell. */
 type HierarchyLevel = { label: string; cellName: string; nodes: DigiNode[]; edges: DigiEdge[] };
@@ -224,8 +224,8 @@ const GATE_PALETTE: PaletteEntry[] = [];
 
 function App(): React.ReactElement {
   // Raw canvas setters: only navigation (entering/leaving cells), simulation
-  // results and whole-project replacement may use these directly. Every edit
-  // goes through the guarded setNodes/setEdges below.
+  // results and stimulus, and whole-project replacement may use these directly.
+  // Every edit goes through the guarded setNodes/setEdges below.
   const [nodes, setCanvasNodes, applyNodeChanges] = useNodesState(initialNodes);
   const [edges, setCanvasEdges, applyEdgeChanges] = useEdgesState(initialEdges);
   const [isDetecting, setIsDetecting] = useState(false);
@@ -392,6 +392,7 @@ function App(): React.ReactElement {
     if (history.length === 0 || refuseCellEdit()) return;
     const previous = history[history.length - 1];
     setHistory((prev) => prev.slice(0, prev.length - 1));
+    bumpIdCounter(previous.nodes);
     setNodes(previous.nodes);
     setEdges(previous.edges);
   }, [history, setNodes, setEdges, refuseCellEdit]);
@@ -626,12 +627,12 @@ function App(): React.ReactElement {
   }, [libraryApi]);
 
   const updateNodeData = useCallback<UpdateNodeData>((nodeId, newData) => {
-    setNodes((nds) =>
+    setCanvasNodes((nds) =>
       nds.map((node) =>
         node.id === nodeId ? { ...node, data: { ...node.data, ...newData } } : node
       )
     );
-  }, [setNodes]);
+  }, [setCanvasNodes]);
 
   // Hidden compatibility path: legacy primitive gate node types still
   // render and simulate so saved circuits using them keep loading, even
@@ -1049,6 +1050,7 @@ function App(): React.ReactElement {
         const full = await projectsApi.get(folder.id);
         skipNextSave.current = true;
         setHierarchyStack([]);
+        setHistory([]);
         setCanvasNodes(full.state.nodes ?? []);
         setCanvasEdges(full.state.edges ?? []);
         bumpIdCounter(full.state.nodes ?? []);
@@ -1067,6 +1069,7 @@ function App(): React.ReactElement {
   const closeProject = useCallback(async () => {
     await flushPendingSave();
     exitToRoot();
+    setHistory([]);
     setActiveProject(null);
     setSaveStatus('idle');
   }, [flushPendingSave, exitToRoot]);
@@ -2114,7 +2117,7 @@ function App(): React.ReactElement {
                 title={CELL_READ_ONLY_MESSAGE}
                 style={{ marginLeft: 'auto', color: '#fbbf24', fontWeight: 600 }}
               >
-                🔒 Read-only cell view · edits are not saved
+                🔒 Read-only cell view · edits are not saved, simulation controls stay live
               </span>
             </div>
           )}
