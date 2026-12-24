@@ -4,6 +4,8 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
+  // Gives each pull request preview an address.
+  "preview_urls": true,
   "observability": { "enabled": true },
   // The built site. Only the API paths below run Worker code, so page and
   // script requests are free and never count against the CPU limit.

@@ -12,6 +12,7 @@
     "test": "vitest run",
     "bench:sign-in": "node scripts/bench-sign-in.mjs",
     "migrate": "wrangler d1 migrations apply DB --remote",
+    "migrate:preview": "wrangler d1 migrations apply DB --remote --config wrangler.preview-migrations.jsonc",
     "deploy": "wrangler deploy"
   },
   "dependencies": {

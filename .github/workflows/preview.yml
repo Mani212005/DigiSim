@@ -1,0 +1,59 @@
+name: Preview
+
+# Gives each pull request its own address and removes it when the pull request
+# closes. Previews share one database, digisim-preview, and never see live data.
+# Does nothing until the setup in docs/hosting-cloudflare.md is done.
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, closed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+env:
+  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+  CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+  PREVIEW_NAME: pr-${{ github.event.pull_request.number }}
+
+jobs:
+  preview:
+    # Code from forks never runs with the Cloudflare secrets.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - id: ready
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "yes=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::No preview: the Cloudflare repository secrets are not set."
+          fi
+      - uses: actions/checkout@v4
+        if: steps.ready.outputs.yes
+      - uses: actions/setup-node@v4
+        if: steps.ready.outputs.yes
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            worker/package-lock.json
+      - if: steps.ready.outputs.yes
+        working-directory: worker
+        run: npm ci
+      - if: steps.ready.outputs.yes && github.event.action != 'closed'
+        working-directory: frontend
+        run: npm ci --legacy-peer-deps && npm run build
+      - if: steps.ready.outputs.yes && github.event.action != 'closed'
+        working-directory: worker
+        run: |
+          npm run migrate:preview
+          npx wrangler preview --name "$PREVIEW_NAME" --json > "$RUNNER_TEMP/preview.json"
+          echo "Preview: $(jq -er '.preview.urls[0]' "$RUNNER_TEMP/preview.json")" | tee -a "$GITHUB_STEP_SUMMARY"
+      - if: steps.ready.outputs.yes && github.event.action == 'closed'
+        working-directory: worker
+        run: npx wrangler preview delete --name "$PREVIEW_NAME" --skip-confirmation
