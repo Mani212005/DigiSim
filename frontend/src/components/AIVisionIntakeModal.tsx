@@ -4,10 +4,9 @@
  */
 
 import React, { useState, useRef } from 'react';
+import { API_URL } from '../apiUrl';
 import type { CustomComponentDefinition, DigiNode, DigiEdge } from '../types';
 import './AIVisionIntakeModal.css';
-
-const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:5001';
 
 interface AIResult {
   componentName?: string;

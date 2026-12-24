@@ -1,25 +1,27 @@
 /**
  * @file useAuth.tsx
  * @description Auth context for the DigiSim frontend. Session state lives in an
- * httpOnly cookie set by the Flask backend — this hook mirrors the logged-in user
- * (or anonymous guest) and exposes login/signup/logout/continueAsGuest actions.
- * All requests use credentials: 'include' so the cookie travels with cross-origin calls.
+ * httpOnly cookie set by the server. This hook mirrors the signed-in user, or a guest
+ * when there is none, and says whether the sign-in card is open. Passwords are hashed
+ * here, in the browser, and never sent.
  */
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { API_URL } from '../apiUrl';
+import { PASSWORD_ITERATIONS, derivePasswordKey, newSalt } from '../logic/passwordKey';
 import type { ApiErrorResponse, AuthResponse, AuthUser } from '../types/api';
 import type { AuthContextValue } from '../types';
-
-const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:5001';
 
 const AuthContext = createContext<AuthContextValue>({
   user: null,
   loading: false,
   isGuest: false,
+  signInOpen: false,
+  openSignIn: () => {},
+  closeSignIn: () => {},
   login: async () => {},
   signup: async () => {},
   logout: async () => {},
-  continueAsGuest: async () => {},
 });
 
 /**
@@ -50,24 +52,20 @@ async function authRequest<T>(path: string, body?: unknown): Promise<T> {
  */
 export function AuthProvider({ children }: { children: React.ReactNode }): React.ReactElement {
   const [user, setUser] = useState<AuthUser | null>(null);
-  const [isGuest, setIsGuest] = useState<boolean>(false);
+  const [signInOpen, setSignInOpen] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
 
   useEffect(() => {
-    /** Restore the session (real user or guest) from the httpOnly cookie, if any. */
+    /** Ask the server who the session cookie belongs to, if there is one. */
     const restore = async (): Promise<void> => {
       try {
         const response = await fetch(`${API_URL}/auth/me`, { credentials: 'include' });
         if (response.ok) {
           const payload = (await response.json()) as AuthResponse;
-          if (payload.user.guest) {
-            setIsGuest(true);
-          } else {
-            setUser(payload.user);
-          }
+          if (!payload.user.guest) setUser(payload.user);
         }
       } catch {
-        // Backend unreachable — stay logged out; LoginPage surfaces errors.
+        // Server unreachable: carry on as a guest. The simulator runs in the browser.
       } finally {
         setLoading(false);
       }
@@ -76,32 +74,51 @@ export function AuthProvider({ children }: { children: React.ReactNode }): React
   }, []);
 
   const login = useCallback(async (email: string, password: string): Promise<void> => {
-    const payload = await authRequest<AuthResponse>('/auth/login', { email, password });
+    const { salt, iterations } = await authRequest<{ salt: string; iterations: number }>(
+      '/auth/challenge',
+      { email }
+    );
+    const passwordKey = await derivePasswordKey(password, salt, iterations);
+    const payload = await authRequest<AuthResponse>('/auth/login', { email, passwordKey });
     setUser(payload.user);
-    setIsGuest(false);
+    setSignInOpen(false);
   }, []);
 
   const signup = useCallback(async (email: string, password: string): Promise<void> => {
-    const payload = await authRequest<AuthResponse>('/auth/signup', { email, password });
+    const salt = newSalt();
+    const passwordKey = await derivePasswordKey(password, salt, PASSWORD_ITERATIONS);
+    const payload = await authRequest<AuthResponse>('/auth/signup', {
+      email,
+      salt,
+      iterations: PASSWORD_ITERATIONS,
+      passwordKey,
+    });
     setUser(payload.user);
-    setIsGuest(false);
-  }, []);
-
-  const continueAsGuest = useCallback(async (): Promise<void> => {
-    await authRequest<AuthResponse>('/auth/guest');
-    setUser(null);
-    setIsGuest(true);
+    setSignInOpen(false);
   }, []);
 
   const logout = useCallback(async (): Promise<void> => {
-    await authRequest('/auth/logout').catch(() => {});
+    // A failure must be seen: the person would leave believing they are signed out.
+    await authRequest('/auth/logout');
     setUser(null);
-    setIsGuest(false);
   }, []);
+
+  const openSignIn = useCallback(() => setSignInOpen(true), []);
+  const closeSignIn = useCallback(() => setSignInOpen(false), []);
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, isGuest, login, signup, logout, continueAsGuest }}
+      value={{
+        user,
+        loading,
+        isGuest: !loading && !user,
+        signInOpen,
+        openSignIn,
+        closeSignIn,
+        login,
+        signup,
+        logout,
+      }}
     >
       {children}
     </AuthContext.Provider>

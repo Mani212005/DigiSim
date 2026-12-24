@@ -331,12 +331,15 @@ export interface YoloImageTransform {
 export interface AuthContextValue {
   user: AuthUser | null;
   loading: boolean;
-  /** True when browsing as an anonymous guest (cookie-backed guest session). */
+  /** True once it is known that nobody is signed in. */
   isGuest: boolean;
+  /** Whether the sign-in card is showing over the canvas. */
+  signInOpen: boolean;
+  openSignIn: () => void;
+  closeSignIn: () => void;
   login: (email: string, password: string) => Promise<void>;
   signup: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
-  continueAsGuest: () => Promise<void>;
 }
 
 // ---------------------------------------------------------------------------
@@ -556,7 +559,9 @@ export interface ProjectWithState extends ProjectFolder {
 export interface ProjectPatch {
   name?: string;
   description?: string;
+  /** A circuit save must name the revision it was based on. */
   state?: ProjectState;
+  revision?: number;
 }
 
 /** The folder currently open in the editor. */
@@ -566,12 +571,12 @@ export interface ActiveProject {
 }
 
 /** Autosave lifecycle shown in the navbar project chip. */
-export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
+export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error' | 'conflict';
 
 /** Typed client for the /projects endpoints (returned by useProjects). */
 export interface ProjectsApi {
   list: () => Promise<ProjectFolder[]>;
-  create: (name: string, description: string) => Promise<ProjectFolder>;
+  create: (name: string, description: string, state?: ProjectState) => Promise<ProjectFolder>;
   get: (id: number) => Promise<ProjectWithState>;
   /** keepalive lets the final flush survive page unload. */
   update: (id: number, patch: ProjectPatch, keepalive?: boolean) => Promise<ProjectFolder>;
@@ -583,6 +588,8 @@ export interface ProjectsModalProps {
   /** Folder currently open in the editor, to highlight its card. */
   activeProjectId: number | null;
   onOpenProject: (folder: ProjectFolder) => void;
+  /** Create a project and open it, starting empty or with what is on the canvas. */
+  onCreateProject: (name: string, description: string, keepCanvas: boolean) => Promise<void>;
   onClose: () => void;
 }
 

@@ -1,8 +1,8 @@
 /**
  * @file api.ts
  * @description TypeScript contracts for the DigiSim backend API. These mirror the
- * JSON shapes produced by backend/app.py and backend/pipeline/circuit_exporter.py —
- * keep both sides in sync when either changes.
+ * JSON shapes produced by worker/src and backend/pipeline/circuit_exporter.py.
+ * Keep both sides in sync when either changes.
  */
 
 /** ReactFlow node type strings understood by the canvas. */
@@ -162,11 +162,11 @@ export interface ApiErrorResponse {
 export interface AuthUser {
   id: number | null;
   email: string | null;
-  /** True for anonymous guest sessions issued by POST /auth/guest. */
+  /** True when nobody is signed in. */
   guest?: boolean;
 }
 
-/** Body of POST /auth/login, /auth/signup, /auth/guest and GET /auth/me. */
+/** Body of POST /auth/login, /auth/signup and GET /auth/me. */
 export interface AuthResponse {
   user: AuthUser;
 }
@@ -179,6 +179,8 @@ export interface ProjectFolder {
   /** ISO-8601 UTC timestamps set by the backend. */
   created_at: string;
   updated_at: string;
+  /** Goes up by one with every circuit save. */
+  revision: number;
 }
 
 /** Body of GET /projects. */

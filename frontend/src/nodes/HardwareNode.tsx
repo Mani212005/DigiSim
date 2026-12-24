@@ -11,9 +11,9 @@
 
 import React, { useState } from 'react';
 import { Handle, Position } from 'reactflow';
+import { API_URL } from '../apiUrl';
 import type { HardwareNodeProps, LibraryPin, PinConfig } from '../types';
 
-const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:5001';
 
 /** Fallback glyph per library category when the part has no reference image. */
 const CATEGORY_GLYPH: Record<string, string> = {
