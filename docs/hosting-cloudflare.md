@@ -97,5 +97,11 @@ who steals the database still has to run every round for every guess. Details:
 | Photo recognition per minute | 10 per account (not ready yet, see [the plan](photo-recognition-plan.md)) |
 | Other requests per minute | 300 per account |
 
+The Free plan allows 10 ms of CPU per request. Measured on the live site: sign-in
+2 to 7 ms, a 500-part save 2 ms, a 2,000-part save 4 ms, a photo 5 to 7 ms. Only a
+save near the 4,000-part limit goes over, at 10 to 17 ms. Cloudflare let those
+through. If it ever stops one, the app keeps the work in the browser and tries
+again.
+
 Photos are stored in D1 because R2 is not enabled on the account. To move them,
 write an R2 version of the three functions in `worker/src/imageStore.ts`.

@@ -25,7 +25,7 @@ export interface AppEnv {
   Variables: { user: User };
 }
 
-/** Largest circuit one project can hold, in bytes of JSON: about 4,000 parts. 1 MB costs 10 to 15 ms of CPU. */
+/** Largest circuit one project can hold, in bytes of JSON: about 4,000 parts. */
 export const MAX_STATE_BYTES = 500_000;
 /** Largest total of all circuits in one account. The free database holds 500 MB. */
 export const MAX_ACCOUNT_STATE_BYTES = 20_000_000;
