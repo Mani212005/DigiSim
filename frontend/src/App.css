@@ -136,6 +136,11 @@
   animation: navDropIn 0.12s ease-out;
 }
 
+/* Menu entries for header buttons that are hidden for lack of room */
+.nav-dropdown-narrow {
+  display: none;
+}
+
 @keyframes navDropIn {
   from { opacity: 0; transform: translateY(-4px); }
   to { opacity: 1; transform: translateY(0); }
@@ -183,10 +188,12 @@
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  flex-shrink: 0;
+  /* Gives way before the menus and sign-out do: the project name is cut short. */
+  min-width: 0;
 }
 
 .nav-transport-pill {
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   background: rgba(30, 41, 59, 0.5);
@@ -1459,14 +1466,41 @@
 /* ---------- Responsive breakpoints: 1024 / 768 / 480 ---------- */
 
 /* The same tools are in the Tools and Help menus. */
-@media (max-width: 1560px) {
-  .nav-tool-btn--optional {
+@media (max-width: 1680px) {
+  .nav-tool-btn--optional,
+  .stat-chip:not(.project-chip) {
     display: none;
   }
 }
 
-@media (max-width: 1240px) {
+@media (max-width: 1430px) {
   .nav-tool-btn {
+    display: none;
+  }
+}
+
+@media (max-width: 1250px) {
+  .brand-tag,
+  .navbar .nav-divider,
+  .user-chip__email {
+    display: none;
+  }
+}
+
+@media (max-width: 1000px) {
+  .nav-export-wrap {
+    display: none;
+  }
+
+  .nav-dropdown-narrow {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+}
+
+@media (max-width: 860px) {
+  .nav-transport-btn:not(:first-child) {
     display: none;
   }
 }
@@ -1894,6 +1928,11 @@
 .project-chip {
   gap: 0.4rem;
   color: var(--text);
+  min-width: 0;
+}
+
+.project-chip .logout-btn {
+  flex-shrink: 0;
 }
 
 .project-chip__name,

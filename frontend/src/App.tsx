@@ -1389,6 +1389,41 @@ function App(): React.ReactElement {
     [edges, nodeValues]
   );
 
+  // In the Export dropdown, and in the File menu where the header has no room for it.
+  const exportItems = (
+    <>
+      <button
+        type="button"
+        className="nav-dropdown-item"
+        onClick={handleNetlistExport}
+      >
+        <span>📄 Export JSON Netlist</span>
+      </button>
+      <button
+        type="button"
+        className="nav-dropdown-item"
+        onClick={handleSpiceExport}
+      >
+        <span>⚡ Export SPICE (.cir)</span>
+      </button>
+      <button
+        type="button"
+        className="nav-dropdown-item"
+        onClick={handleSpectreExport}
+      >
+        <span>🏛 Export Cadence Spectre</span>
+      </button>
+      <div className="nav-dropdown-sep" />
+      <button
+        type="button"
+        className="nav-dropdown-item"
+        onClick={handleGerberExport}
+      >
+        <span>🖨 Export Gerber RS-274X</span>
+      </button>
+    </>
+  );
+
   return (
     <div className="app-container">
       <header className="navbar">
@@ -1450,6 +1485,10 @@ function App(): React.ReactElement {
                       <span>🧾 Project Inventory</span>
                     </button>
                   )}
+                  <div className="nav-dropdown-narrow" onClick={() => setActiveMenu(null)}>
+                    <div className="nav-dropdown-sep" />
+                    {exportItems}
+                  </div>
                   <div className="nav-dropdown-sep" />
                   <button
                     type="button"
@@ -1734,35 +1773,7 @@ function App(): React.ReactElement {
             </button>
             {exportDropdownOpen && (
               <div className="nav-dropdown" style={{ right: 0, left: 'auto' }}>
-                <button
-                  type="button"
-                  className="nav-dropdown-item"
-                  onClick={handleNetlistExport}
-                >
-                  <span>📄 Export JSON Netlist</span>
-                </button>
-                <button
-                  type="button"
-                  className="nav-dropdown-item"
-                  onClick={handleSpiceExport}
-                >
-                  <span>⚡ Export SPICE (.cir)</span>
-                </button>
-                <button
-                  type="button"
-                  className="nav-dropdown-item"
-                  onClick={handleSpectreExport}
-                >
-                  <span>🏛 Export Cadence Spectre</span>
-                </button>
-                <div className="nav-dropdown-sep" />
-                <button
-                  type="button"
-                  className="nav-dropdown-item"
-                  onClick={handleGerberExport}
-                >
-                  <span>🖨 Export Gerber RS-274X</span>
-                </button>
+                {exportItems}
               </div>
             )}
           </div>
