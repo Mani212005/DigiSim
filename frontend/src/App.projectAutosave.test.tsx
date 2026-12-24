@@ -142,6 +142,24 @@ test('edits inside a cell are refused with a visible message', async () => {
   }
 });
 
+test('the properties editor is refused inside a cell', async () => {
+  render(<App />);
+  await openDemoProject();
+  drillIntoDigitalComponent();
+  await screen.findByText(/read-only cell view/i);
+
+  act(() => {
+    window.dispatchEvent(
+      new CustomEvent('digisim:open-node-properties', { detail: { nodeId: 'cell_nmos' } })
+    );
+  });
+
+  expect(screen.getByRole('alert')).toHaveTextContent(/edits inside a cell are not saved/i);
+  expect(
+    screen.queryByRole('button', { name: /close properties/i, hidden: true })
+  ).not.toBeInTheDocument();
+});
+
 test('opening a project resets the cell navigation', async () => {
   render(<App />);
   await openDemoProject();
@@ -204,6 +222,12 @@ function drillIntoDigitalComponent(): void {
               data: { label: 'Cell In', value: 0 },
             },
             {
+              id: 'cell_nmos',
+              type: 'nmos',
+              position: { x: 150, y: 0 },
+              data: { label: 'Cell NMOS', value: 0 },
+            },
+            {
               id: 'cell_out',
               type: 'output',
               position: { x: 300, y: 0 },
@@ -240,7 +264,7 @@ test('simulation controls stay live inside a cell and are never saved', async ()
   fireEvent.click(screen.getByRole('button', { name: /silicon primitives/i }));
   fireEvent.click(screen.getByRole('button', { name: /add nmos transistor/i }));
   expect(screen.getByRole('alert')).toHaveTextContent(/edits inside a cell are not saved/i);
-  expect(screen.getByText('2 Nodes')).toBeInTheDocument();
+  expect(screen.getByText('3 Nodes')).toBeInTheDocument();
 
   await waitPastAutosave();
   fireEvent.click(screen.getByText('Top Level Canvas'));

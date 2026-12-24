@@ -458,6 +458,7 @@ function App(): React.ReactElement {
 
   useEffect(() => {
     const handleOpenProps = (e: Event) => {
+      if (refuseCellEdit()) return;
       const customEvent = e as CustomEvent<{ nodeId: string }>;
       const targetNode = nodes.find((n) => n.id === customEvent.detail?.nodeId);
       if (targetNode) {
@@ -467,7 +468,7 @@ function App(): React.ReactElement {
     };
     window.addEventListener('digisim:open-node-properties', handleOpenProps);
     return () => window.removeEventListener('digisim:open-node-properties', handleOpenProps);
-  }, [nodes]);
+  }, [nodes, refuseCellEdit]);
 
   // Close menus when clicking outside
   useEffect(() => {
