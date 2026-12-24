@@ -105,7 +105,7 @@ projects.get('/:id', async (c) => {
     .first<Folder & { state: string }>();
   if (!row) throw new ApiError(404, NOT_FOUND);
   const { state, ...folder } = row;
-  // The circuit is already valid JSON. Splicing it in saves parsing up to 1 MB.
+  // The circuit is already valid JSON. Splicing it in saves parsing all of it.
   const body = `${JSON.stringify(folder).slice(0, -1)},"state":${state}}`;
   return c.body(body, 200, { 'content-type': 'application/json' });
 });

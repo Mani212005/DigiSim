@@ -87,7 +87,7 @@ who steals the database still has to run every round for every guess. Details:
 
 | Limit | Value |
 |-------|-------|
-| One circuit | 1 MB |
+| One circuit | 500 KB, about 4,000 parts |
 | All circuits of an account | 20 MB |
 | Projects per account | 100 |
 | Parts listed per project | 500 |

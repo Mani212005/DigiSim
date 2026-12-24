@@ -3,6 +3,7 @@
  * @description Projects and parts lists: ownership, conflicting saves and size limits.
  */
 
+import { MAX_STATE_BYTES } from '../src/env';
 import { describe, expect, it } from 'vitest';
 import { member, bindings } from './client';
 import type { Client } from './client';
@@ -149,16 +150,16 @@ describe('conflicting saves', () => {
 describe('limits', () => {
   const big = (bytes: number) => ({ nodes: ['x'.repeat(bytes)], edges: [] });
 
-  it('refuses circuits over 1 MB and things that are not circuits', async () => {
+  it('refuses circuits over the size limit and things that are not circuits', async () => {
     const client = await member();
     const { id } = await create(client);
     const send = (state: unknown) =>
       client.call('PUT', `/projects/${id}`, { state, revision: 1, writer: WRITER_A });
-    expect((await send(big(1_000_001))).status).toBe(413);
+    expect((await send(big(MAX_STATE_BYTES + 1))).status).toBe(413);
     expect((await send(big(3_000_000))).status).toBe(413);
     expect((await send([])).status).toBe(400);
     expect((await send({ nodes: 1, edges: [] })).status).toBe(400);
-    expect((await send(big(999_000))).status).toBe(200);
+    expect((await send(big(MAX_STATE_BYTES - 1_000))).status).toBe(200);
   });
 
   it('caps the circuits one account can store, and says why', async () => {
