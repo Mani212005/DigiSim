@@ -287,7 +287,7 @@ library.get('/images/:id', requireUser, async (c) => {
     .first<string>('storage_key');
   const bytes = key === null ? null : await d1ImageStore(c.env.DB).get(key);
   if (!bytes) throw new ApiError(404, IMAGE_NOT_FOUND);
-  return c.body(bytes.slice().buffer, 200, {
+  return c.body(bytes, 200, {
     'content-type': 'image/jpeg',
     'cache-control': 'private, max-age=86400, immutable',
     vary: 'Cookie',

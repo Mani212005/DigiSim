@@ -5,7 +5,7 @@
  */
 
 /** Limits shared with worker/src/env.ts. */
-const MAX_BYTES = 500_000;
+const MAX_BYTES = 300_000;
 const MAX_SIDE = 1280;
 
 /** A photo ready to upload. */

@@ -36,7 +36,7 @@ export const MAX_NAME_LENGTH = 120;
 export const MAX_DESCRIPTION_LENGTH = 2_000;
 
 /** Largest stored photo. D1 rows stop at 2 MB and base64 adds a third. */
-export const MAX_IMAGE_BYTES = 500_000;
+export const MAX_IMAGE_BYTES = 300_000;
 export const MAX_IMAGES_PER_ACCOUNT = 20;
 export const MIN_IMAGE_SIDE = 96;
 export const MAX_IMAGE_SIDE = 1280;
