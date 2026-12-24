@@ -24,10 +24,10 @@ import './DigiCopilotPanel.css';
  */
 export function DigiCopilotPanel({
   nodes,
-  edges,
   open,
   onClose,
   onApplySchematic,
+  onArrangeNodes,
 }: DigiCopilotPanelProps): React.ReactElement | null {
   const [activeTab, setActiveTab] = useState<DigiCopilotTab>('synthesis');
   const [prompt, setPrompt] = useState('CMOS Inverter');
@@ -45,6 +45,7 @@ export function DigiCopilotPanel({
     const query = prompt.toLowerCase();
     let newNodes: DigiNode[] = [];
     let newEdges: DigiEdge[] = [];
+    let synthesizedMsg: string;
 
     if (query.includes('inverter') || query.includes('cmos inverter')) {
       newNodes = [
@@ -58,7 +59,7 @@ export function DigiCopilotPanel({
         { id: 'syn-e2', source: 'syn-2', target: 'syn-4' },
         { id: 'syn-e3', source: 'syn-3', target: 'syn-4' },
       ];
-      setStatusMsg('Synthesized CMOS Inverter schematic!');
+      synthesizedMsg = 'Synthesized CMOS Inverter schematic!';
     } else if (query.includes('divider') || query.includes('voltage divider')) {
       newNodes = [
         { id: 'div-1', position: { x: 100, y: 80 }, type: 'vsource', data: { label: 'VIN (5V)', value: 0, param: 5 } },
@@ -73,7 +74,7 @@ export function DigiCopilotPanel({
         { id: 'div-e3', source: 'div-3', target: 'div-4' },
         { id: 'div-e4', source: 'div-2', target: 'div-5' },
       ];
-      setStatusMsg('Synthesized Voltage Divider schematic!');
+      synthesizedMsg = 'Synthesized Voltage Divider schematic!';
     } else {
       // General NAND / Logic fallback
       newNodes = [
@@ -87,12 +88,11 @@ export function DigiCopilotPanel({
         { id: 'nand-e2', source: 'nand-2', target: 'nand-3', targetHandle: 'b' },
         { id: 'nand-e3', source: 'nand-3', target: 'nand-4' },
       ];
-      setStatusMsg(`Synthesized 2-input NAND Gate topology for "${prompt}"!`);
+      synthesizedMsg = `Synthesized 2-input NAND Gate topology for "${prompt}"!`;
     }
 
-    if (onApplySchematic && newNodes.length > 0) {
-      onApplySchematic(newNodes, newEdges);
-    }
+    if (onApplySchematic && !onApplySchematic(newNodes, newEdges)) return;
+    setStatusMsg(synthesizedMsg);
   };
 
   /** Perform AI constraint-aware trace routing & component placement layout. */
@@ -116,9 +116,7 @@ export function DigiCopilotPanel({
       };
     });
 
-    if (onApplySchematic) {
-      onApplySchematic(arrangedNodes, edges);
-    }
+    if (onArrangeNodes && !onArrangeNodes(arrangedNodes)) return;
     setStatusMsg(`Auto-arranged ${nodes.length} components on constraint grid with orthogonal trace routing!`);
   };
 
