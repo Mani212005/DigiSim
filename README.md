@@ -130,13 +130,10 @@ To register DigiSim's MCP server with Claude Desktop or Antigravity, add the fol
 
 ## 🌐 Hosting
 
-The new site runs on Cloudflare: one Worker for the app and its API, and a D1
+The site runs on Cloudflare: one Worker for the app and its API, and a D1
 database. Setup, deploys, limits and rollback:
 [`docs/hosting-cloudflare.md`](docs/hosting-cloudflare.md). Turning a photo into
 a circuit comes in step 2: [`docs/photo-recognition-plan.md`](docs/photo-recognition-plan.md).
-
-Until the switch is confirmed, the old site stays on Vercel and Render:
-[`docs/deploy-vercel-render.md`](docs/deploy-vercel-render.md).
 
 ---
 
@@ -157,7 +154,7 @@ The image-to-circuit pipeline is four strictly sequential stages: YOLOv8 detecti
   advances. Training and evaluation entry points are `ml/train.py` and
   `ml/evaluate.py`.
 - **DigiSim checkpoints are distributed privately.** See the
-  [two-step local setup, Render mount and browser ONNX export](docs/deploy-vercel-render.md#schematic-detector-weights).
+  [two-step local setup and browser ONNX export](docs/detector-weights.md).
 
 ---
 
