@@ -5,7 +5,7 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import App from './App';
 
 test('renders the DigiSim brand and v2.0 Pro tag', () => {
@@ -91,4 +91,34 @@ test('opening Help menu allows launching the 60-Sec Interactive Guide', () => {
   fireEvent.click(screen.getByRole('button', { name: /60-sec interactive guide/i }));
   expect(screen.getByText(/step 1 of 5/i)).toBeInTheDocument();
   expect(screen.getByRole('heading', { level: 2, name: /canvas & component palette/i })).toBeInTheDocument();
+});
+
+describe('a guest coming back', () => {
+  const kept = {
+    nodes: [
+      { id: '5', type: 'input', position: { x: 0, y: 0 }, data: { label: 'Mine', value: 0 } },
+      { id: '41', type: 'output', position: { x: 200, y: 0 }, data: { label: 'Out', value: 0 } },
+    ],
+    edges: [],
+  };
+  beforeEach(() => localStorage.setItem('digisim.draft', JSON.stringify(kept)));
+  afterEach(() => localStorage.clear());
+
+  test('finds their circuit, and new parts do not replace old ones', async () => {
+    render(<App />);
+    expect(screen.getByText('2 Nodes')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /silicon primitives/i }));
+    fireEvent.click(screen.getByRole('button', { name: /add nmos transistor/i }));
+    expect(screen.getByText('3 Nodes')).toBeInTheDocument();
+    await waitFor(() => {
+      const { nodes } = JSON.parse(localStorage.getItem('digisim.draft') ?? '{}');
+      expect(new Set(nodes.map(({ id }: { id: string }) => id)).size).toBe(3);
+    });
+  });
+
+  test('starts normally when the kept copy is damaged', () => {
+    localStorage.setItem('digisim.draft', '{"nodes": 1');
+    render(<App />);
+    expect(screen.getByText('3 Nodes')).toBeInTheDocument();
+  });
 });

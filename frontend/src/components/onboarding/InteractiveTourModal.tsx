@@ -138,18 +138,18 @@ export function InteractiveTourModal({
     const handleKeyDown = (e: KeyboardEvent): void => {
       if (e.key === 'ArrowRight') handleNext();
       if (e.key === 'ArrowLeft') handlePrev();
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') handleFinish();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [open, handleNext, handlePrev, onClose]);
+  }, [open, handleNext, handlePrev, handleFinish]);
 
   if (!open) return null;
 
   return (
     <div
       className="tour-modal-overlay"
-      onClick={onClose}
+      onClick={handleFinish}
       role="dialog"
       aria-modal="true"
       aria-labelledby="tour-modal-title"
@@ -176,7 +176,7 @@ export function InteractiveTourModal({
           </div>
           <button
             className="tour-close-btn"
-            onClick={onClose}
+            onClick={handleFinish}
             aria-label="Close Tour"
             title="Close (Esc)"
           >

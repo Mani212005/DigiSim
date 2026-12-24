@@ -196,7 +196,11 @@ const ANALOG_PALETTE: { type: string; label: string; name: string; hint: string 
 const GATE_PALETTE: PaletteEntry[] = [];
 
 function App(): React.ReactElement {
-  const [draft] = useState(readDraft);
+  const [draft] = useState(() => {
+    const kept = readDraft();
+    if (kept) bumpIdCounter(kept.nodes);
+    return kept;
+  });
   const [nodes, setNodes, onNodesChange] = useNodesState(draft?.nodes ?? initialNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(draft?.edges ?? initialEdges);
   const [notice, setNotice] = useState<string | null>(null);
@@ -347,14 +351,15 @@ function App(): React.ReactElement {
   useEffect(() => {
     try {
       const tourSeen = localStorage.getItem('digisim_tour_completed');
-      if (!tourSeen) {
+      // Someone with a circuit in this browser has been here before.
+      if (!tourSeen && !draft) {
         const timer = setTimeout(() => setTourOpen(true), 800);
         return () => clearTimeout(timer);
       }
     } catch {
       /* ignore storage access errors in restricted environments */
     }
-  }, []);
+  }, [draft]);
 
   /**
    * Load a curated sample circuit into the ReactFlow schematic canvas.
