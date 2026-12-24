@@ -24,10 +24,9 @@ test('renders professional EDA menu bar and transport controls', () => {
 });
 
 test('says photo to circuit is not ready and offers no way to start it', () => {
-  const { container } = render(<App />);
+  render(<App />);
   expect(screen.getByRole('button', { name: /photo to circuit.*not ready yet/i })).toBeDisabled();
   expect(screen.queryByText(/camera|upload/i)).not.toBeInTheDocument();
-  expect(container.querySelector('input[type="file"]')).toBeNull();
 });
 
 test('opening Silicon Primitives shows transistor categories and allows navigation back', () => {

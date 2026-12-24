@@ -11,9 +11,6 @@ import type {
   AuthUser,
   CircuitExportJSON,
   CircuitNodeType,
-  DetectBox,
-  DetectProposal,
-  DetectV2PhotoResponse,
   EnrollResponse,
   InventoryItem,
   LibraryComponent,
@@ -639,33 +636,8 @@ export interface InventoryModalProps {
 }
 
 // ---------------------------------------------------------------------------
-// Photo recognition review (open-set recognition, R2)
+// Sign-in card
 // ---------------------------------------------------------------------------
-
-/** One confirmed photo detection ready to be placed as a hardware node. */
-export interface PhotoPlacement {
-  componentId: number;
-  /** Photo-pixel box, used to lay nodes out in the photo's arrangement. */
-  box: DetectBox;
-}
-
-/** Editable review state for one photo proposal. */
-export interface PhotoReviewRow {
-  proposal: DetectProposal;
-  keep: boolean;
-  /** Library component chosen in the dropdown (null = unidentified). */
-  componentId: number | null;
-  /** Enroll the crop as a reference image for the chosen component. */
-  teach: boolean;
-}
-
-/** Props for the photo-detection review dialog. */
-export interface PhotoReviewProps {
-  result: DetectV2PhotoResponse;
-  libraryApi: LibraryApi;
-  onConfirm: (placements: PhotoPlacement[]) => void;
-  onCancel: () => void;
-}
 
 /** Login form mode. */
 export type LoginMode = 'login' | 'signup';
