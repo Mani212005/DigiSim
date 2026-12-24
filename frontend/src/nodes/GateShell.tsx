@@ -7,7 +7,7 @@
 
 import React from 'react';
 import { Handle, Position } from 'reactflow';
-import type { GateGlyphProps, GateShellProps, GlyphType } from '../types';
+import type { GateShellProps, GlyphType } from '../types';
 
 /** Standard 74xx IC chip numbers for logic gates */
 const GATE_74XX_MAP: Record<GlyphType, string> = {
@@ -84,28 +84,6 @@ const SYMBOLS: Record<GlyphType, React.ReactElement> = {
     </>
   ),
 };
-
-/**
- * Small standalone gate glyph for the sidebar palette.
- * @param props - Gate symbol key
- * @returns SVG glyph
- */
-export function GateGlyph({ type, className }: GateGlyphProps): React.ReactElement {
-  return (
-    <svg
-      viewBox="0 0 110 70"
-      className={`gate-glyph ${className || ''}`}
-      aria-hidden="true"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="3"
-      strokeLinecap="square"
-      strokeLinejoin="miter"
-    >
-      {SYMBOLS[type]}
-    </svg>
-  );
-}
 
 /**
  * Visual shell shared by every gate node: 74xx symbol + label + port indicators + handles.

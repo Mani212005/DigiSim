@@ -44,22 +44,6 @@ export interface CDFParameters {
   ps: number;
 }
 
-/** Transistor instance parameters stored in node data. */
-export interface MosfetParams {
-  techNode: TechNode;
-  type: MosfetType;
-  /** Total Channel Width (microns or meters, stored in um for user input) */
-  W: number;
-  /** Channel Length (microns or meters, stored in um for user input) */
-  L: number;
-  /** Number of fingers */
-  nf: number;
-  /** Automatic bulk connection fallback to VSS (nmos) or VDD (pmos) */
-  autoBulk: boolean;
-  /** Calculated CDF parameters */
-  cdf?: CDFParameters;
-}
-
 /** Solver outputs for a MOSFET transistor node. */
 export interface MosfetOutputs {
   region: OperatingRegion;
