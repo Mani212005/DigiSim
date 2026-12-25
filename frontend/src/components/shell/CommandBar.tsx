@@ -6,6 +6,8 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../../ui/Icon';
+import type { IconName } from '../../ui/Icon';
+import type { Tool } from '../../hooks/useCanvasTools';
 import { useOwnChips } from '../../hooks/useOwnChips';
 import { COMMAND_KEY, findCommands, listCommands, USUAL_COMMANDS } from './commands';
 import type { Command } from './commands';
@@ -14,6 +16,12 @@ import type { ArrowKey } from './nextOption';
 import { optionId, PartsTray, TRAY_ID } from './PartsTray';
 import type { ShellActions } from './shellActions';
 import './CommandBar.css';
+
+const TOOLS: { tool: Tool; icon: IconName; label: string }[] = [
+  { tool: 'select', icon: 'cursor', label: 'Select (V)' },
+  { tool: 'wire', icon: 'wire', label: 'Wire (W)' },
+  { tool: 'pan', icon: 'hand', label: 'Pan (H)' },
+];
 
 /**
  * What the tray shows, in reading order, and which of it fits best.
@@ -150,6 +158,13 @@ export function CommandBar({ actions, field }: { actions: ShellActions; field: R
           />
           <kbd>{COMMAND_KEY} K</kbd>
         </label>
+        <div className="command-bar__tools" role="group" aria-label="Tools">
+          {TOOLS.map(({ tool, icon, label }) => (
+            <button key={tool} type="button" aria-label={label} title={label} aria-pressed={actions.tool === tool} onClick={() => actions.setTool(tool)}>
+              <Icon name={icon} size={18} />
+            </button>
+          ))}
+        </div>
         {/* On a phone: the parts without the keyboard, which would cover them. */}
         <button
           type="button"

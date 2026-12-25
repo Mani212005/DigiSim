@@ -3,6 +3,7 @@
  * @description Everything the header and the command bar can do, so that both offer the same things.
  */
 
+import type { Tool } from '../../hooks/useCanvasTools';
 import type { Theme } from '../../ui/useTheme';
 import type { LibraryComponent, TechNode } from '../../types';
 
@@ -53,8 +54,12 @@ export interface ShellActions {
   toggleTerminal: () => void;
   toggleAssistant: () => void;
   toggleBoardView: () => void;
-  toggleWireMode: () => void;
-  toggleProbeMode: () => void;
+  /** What dragging on the canvas does. */
+  tool: Tool;
+  setTool: (tool: Tool) => void;
+  /** Real parts instead of symbols. */
+  isReal: boolean;
+  toggleLook: () => void;
   fitView: () => void;
   /** Only while something that can be opened is selected. */
   openSelected?: () => void;

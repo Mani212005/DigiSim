@@ -103,6 +103,49 @@
   white-space: nowrap;
 }
 
+.command-bar__tools {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 11px 0 10px;
+}
+
+.command-bar__tools::before {
+  content: '';
+  position: absolute;
+  top: 14px;
+  bottom: 14px;
+  left: 0;
+  width: 1px;
+  background: var(--bar-hover);
+}
+
+.command-bar__tools button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--bar-text-quiet);
+  cursor: pointer;
+  transition: background var(--motion-quick), color var(--motion-quick);
+}
+
+.command-bar__tools button:hover {
+  background: var(--bar-hover);
+  color: var(--bar-text);
+}
+
+.command-bar__tools button[aria-pressed='true'] {
+  background: var(--bar-text);
+  color: var(--bar);
+}
+
 /* The parts without the keyboard, on a phone only. */
 .command-bar__parts {
   display: none;
@@ -118,7 +161,8 @@
     padding: 0 12px 0 20px;
   }
 
-  .command-bar kbd {
+  .command-bar kbd,
+  .command-bar__tools {
     display: none;
   }
 

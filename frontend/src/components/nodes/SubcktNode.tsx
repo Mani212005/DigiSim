@@ -1,114 +1,83 @@
 /**
  * @file SubcktNode.tsx
- * @description Sub-circuit block component for OpenAccess Cell Hierarchy in DigiSim.
- * Supports dynamic port handle rendering, instance parameter pass-through (PARAMS),
- * and push-pop canvas drill-down navigation.
+ * @description A ready-made cell on the canvas: a box with its pins. Its sizes and the way inside
+ * show while it is selected; a double-click also opens it.
  */
 
 import React from 'react';
 import { Handle, Position } from 'reactflow';
+import type { NodeProps } from 'reactflow';
 import { CellRegistry } from '../../logic/hierarchy/CellRegistry';
-import type { AnalogNodeProps, PortDirection, PortSide } from '../../types';
-import './MosfetNode.css';
+import type { NodeData, PortDirection, PortSide } from '../../types';
+import type { CellPort } from '../../types/hierarchy';
+import { useCanvas } from '../canvas/CanvasContext';
+import '../parts/parts.css';
 
-const POSITION_BY_PORT_SIDE: Record<PortSide, Position> = {
+const POSITIONS: Record<PortSide, Position> = {
   left: Position.Left,
   right: Position.Right,
   top: Position.Top,
   bottom: Position.Bottom,
 };
+const SIDES: Record<PortDirection, PortSide> = { in: 'left', out: 'right', inout: 'top' };
+const PLAIN_PORTS: CellPort[] = [
+  { name: 'in', direction: 'in', side: 'left' },
+  { name: 'out', direction: 'out', side: 'right' },
+];
 
-const DEFAULT_SIDE_BY_DIRECTION: Record<PortDirection, Position> = {
-  in: Position.Left,
-  out: Position.Right,
-  inout: Position.Top,
-};
+const sideOf = ({ side, direction }: CellPort): PortSide => side ?? SIDES[direction];
 
-export interface SubcktNodeProps extends AnalogNodeProps {
-  onDrillDown?: (cellName: string, params: Record<string, number | string>) => void;
-}
-
-export function SubcktNode({ id, data, updateNodeData, onDrillDown }: SubcktNodeProps): React.ReactElement {
+/**
+ * A ready-made cell.
+ * @param props - Node id, data and whether it is selected
+ * @returns The box, with its sizes while selected
+ */
+export function SubcktNode({ id, data, selected }: Pick<NodeProps<NodeData>, 'id' | 'data' | 'selected'>): React.ReactElement {
+  const { updateNodeData } = useCanvas();
   const cellName = data.cellName || 'INVERTER';
-  const cellDef = CellRegistry.getCell(cellName);
+  const cell = CellRegistry.getCell(cellName);
+  const ports = cell?.ports ?? PLAIN_PORTS;
+  const params: Record<string, number | string> = data.params ?? { ...cell?.parameters };
 
-  const instanceParams: Record<string, number | string> = data.params ?? {
-    ...(cellDef?.parameters ?? { W_p: 2.4, W_n: 1.2, L: 0.18 }),
+  const setParam = (key: string, typed: string): void => {
+    const size = Number(typed);
+    updateNodeData(id, { params: { ...params, [key]: Number.isNaN(size) ? typed : size } });
   };
-
-  const ports = cellDef?.ports ?? [
-    { name: 'in', direction: 'in', side: 'left' },
-    { name: 'out', direction: 'out', side: 'right' },
-  ];
-
-  const handleParamChange = (paramKey: string, rawVal: string) => {
-    const num = Number(rawVal);
-    const newVal = isNaN(num) ? rawVal : num;
-    const updated = { ...instanceParams, [paramKey]: newVal };
-    updateNodeData(id, { params: updated });
-  };
-
-  const handleDrillDownClick = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (onDrillDown) {
-      onDrillDown(cellName, instanceParams);
-    } else {
-      const event = new CustomEvent('digisim:drilldown', {
-        detail: { cellName, params: instanceParams, nodeId: id },
-        bubbles: true,
-      });
-      window.dispatchEvent(event);
-    }
+  const open = (event: React.MouseEvent): void => {
+    event.stopPropagation();
+    window.dispatchEvent(new CustomEvent('digisim:drilldown', { detail: { cellName, params, nodeId: id } }));
   };
 
   return (
-    <div className="subckt-node" onDoubleClick={handleDrillDownClick}>
+    <div className="cell" role="group" aria-label={data.label || cellName} onDoubleClick={open}>
+      <span className="part__name">{data.label || cellName}</span>
+      <span className="part__value">{cellName}</span>
       {ports.map((port) => {
-        const pos = port.side ? POSITION_BY_PORT_SIDE[port.side] : DEFAULT_SIDE_BY_DIRECTION[port.direction];
-        const isTarget = port.direction === 'in' || port.direction === 'inout';
-        const isSource = port.direction === 'out' || port.direction === 'inout';
-
+        const side = sideOf(port);
+        const beside = ports.filter((other) => sideOf(other) === side);
+        const along = `${((beside.indexOf(port) + 1) / (beside.length + 1)) * 100}%`;
+        const place = side === 'left' || side === 'right' ? { top: along } : { left: along };
         return (
           <React.Fragment key={port.name}>
-            {isTarget && (
-              <Handle type="target" id={`t:${port.name}`} position={pos} className="analog-pin" />
-            )}
-            {isSource && (
-              <Handle type="source" id={`s:${port.name}`} position={pos} className="analog-pin" />
-            )}
+            {port.direction !== 'out' && <Handle type="target" id={`t:${port.name}`} position={POSITIONS[side]} style={place} />}
+            {port.direction !== 'in' && <Handle type="source" id={`s:${port.name}`} position={POSITIONS[side]} style={place} />}
+            <span className={`cell__pin cell__pin--${side}`} style={place}>{port.name}</span>
           </React.Fragment>
         );
       })}
-
-      <div className="subckt-header">
-        <span className="subckt-title">{data.label || cellName}</span>
-        <span className="subckt-cellname">:{cellName}</span>
-      </div>
-
-      <div className="subckt-params nodrag">
-        <div className="subckt-params-title">PARAMS</div>
-        {Object.entries(instanceParams).map(([key, val]) => (
-          <div key={key} className="subckt-param-row">
-            <span className="subckt-param-key">{key}=</span>
-            <input
-              type="text"
-              value={String(val)}
-              onChange={(e) => handleParamChange(key, e.target.value)}
-              className="subckt-param-input"
-            />
-          </div>
-        ))}
-      </div>
-
-      <div className="subckt-actions nodrag">
-        <button
-          className="subckt-btn-drill"
-          onClick={handleDrillDownClick}
-          title="Drill down into sub-circuit schematic"
-        >
-          🔍 Push / Drill Down
-        </button>
-      </div>
+      {selected && (
+        <div className="cell__more nodrag">
+          {Object.entries(params).map(([key, size]) => (
+            <label key={key} className="part__field">
+              {key}
+              <input value={String(size)} aria-label={`${key} of ${data.label}`} onChange={(event) => setParam(key, event.target.value)} />
+            </label>
+          ))}
+          <button type="button" className="cell__open" aria-label={`Open ${data.label || cellName}`} onClick={open}>
+            Look inside
+          </button>
+        </div>
+      )}
     </div>
   );
 }

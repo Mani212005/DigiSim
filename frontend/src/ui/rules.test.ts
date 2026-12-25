@@ -22,7 +22,7 @@ const files = filesIn(SRC).filter((file) => /\.(css|tsx?)$/.test(file) && !/\.te
 const withoutComments = (source: string): string => source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
 /** These hold the colours everything else names. Colours in logic/ are image data, not looks. */
-const COLOUR_SOURCES = ['ui/theme.css', 'ui/parts/RealPart.tsx'];
+const COLOUR_SOURCES = ['ui/theme.css', 'ui/parts/RealPart.tsx', 'ui/parts/realColours.ts'];
 const RAW_COLOUR = /#[0-9a-f]{3,8}\b|\b(?:rgb|hsl)a?\(/i;
 const TYPED_ICON = /[\u2190-\u21ff\u2300-\u23ff\u2500-\u27bf\u2b00-\u2bff]|[\ud83c-\ud83e][\udc00-\udfff]/;
 
@@ -43,7 +43,6 @@ const OLD_ICONS = [
   'components/hud/ComponentPropertiesModal.tsx',
   'components/hud/DigiCopilotPanel.tsx',
   'components/hud/HotkeyCheatsheetModal.tsx',
-  'components/nodes/SubcktNode.tsx',
   'components/showcase/CircuitGalleryModal.tsx',
   'nodes/HardwareNode.tsx',
 ];

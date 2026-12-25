@@ -6,6 +6,7 @@
 
 import { drawnWires } from './drawnWires';
 import type { DrawnWiresCache } from './drawnWires';
+import { circuitLevels } from './levels';
 import type { DigiEdge, DigiNode, NodeData } from '../../types';
 
 const part = (id: string, type: string, data: Partial<NodeData>): DigiNode => ({
@@ -15,17 +16,17 @@ const part = (id: string, type: string, data: Partial<NodeData>): DigiNode => ({
   data: { label: id, value: 0, ...data },
 });
 const wire: DigiEdge = { id: 'w', source: 'a', target: 'b' };
-const draw = (source: DigiNode, target: DigiNode): DigiEdge => drawnWires([source, target], [wire])[0];
+const draw = (source: DigiNode, target: DigiNode): DigiEdge => drawnWires([source, target], [wire], circuitLevels([source, target], [wire]))[0];
 
 test('a wire that carries a 1 lights up and shows the flow', () => {
   const drawn = draw(part('a', 'input', { value: 1 }), part('b', 'output', { value: 1 }));
-  expect(drawn.className).toContain('edge-on');
+  expect(drawn.className).toContain('wire--high');
   expect(drawn.data).toMatchObject({ backwards: false });
 });
 
 test('a wire that carries a 0 stays still', () => {
   const drawn = draw(part('a', 'input', {}), part('b', 'output', {}));
-  expect(drawn.className).toContain('edge-off');
+  expect(drawn.className).toContain('wire--low');
   expect(drawn.data).toBeUndefined();
 });
 
@@ -45,34 +46,36 @@ describe('drawing again', () => {
   ];
   const start = (): { cache: DrawnWiresCache; first: DigiEdge[] } => {
     const cache: DrawnWiresCache = { edges: [], byId: new Map() };
-    return { cache, first: drawnWires(nodes, edges, undefined, cache) };
+    return { cache, first: drawnWires(nodes, edges, circuitLevels(nodes, edges), undefined, cache) };
   };
   const change = (id: string, data: Partial<NodeData>): DigiNode[] => nodes.map((node) => (node.id === id ? { ...node, data: { ...node.data, ...data } } : node));
+
+  const drawAfter = (next: DigiNode[], cache: DrawnWiresCache): DigiEdge[] => drawnWires(next, edges, circuitLevels(next, edges), undefined, cache);
 
   test('does not happen while a part is dragged', () => {
     const { cache, first } = start();
     const moved = nodes.map((node) => ({ ...node, position: { x: 50, y: 50 } }));
-    expect(drawnWires(moved, edges, undefined, cache)).toBe(first);
+    expect(drawnWires(moved, edges, circuitLevels(moved, edges), undefined, cache)).toBe(first);
   });
 
   test('happens only for the wire whose level changed', () => {
     const { cache, first } = start();
-    const next = drawnWires(change('y1', { value: 1 }), edges, undefined, cache);
-    expect(next[0].className).toContain('edge-on');
+    const next = drawAfter(change('y1', { value: 1 }), cache);
+    expect(next[0].className).toContain('wire--high');
     expect(next[1]).toBe(first[1]);
   });
 
   test('happens when only the speed of the flow changed', () => {
     const { cache, first } = start();
-    const next = drawnWires(change('r', { current: 0.05 }), edges, undefined, cache);
+    const next = drawAfter(change('r', { current: 0.05 }), cache);
     expect(next[0]).toBe(first[0]);
     expect(next[1].data.seconds).toBeLessThan(first[1].data.seconds);
-    expect(drawnWires(change('r', { current: 0.051 }), edges, undefined, cache)).toBe(next);
+    expect(drawAfter(change('r', { current: 0.051 }), cache)).toBe(next);
   });
 
   test('happens for the wire that the new one would join', () => {
     const { cache, first } = start();
-    const next = drawnWires(nodes, edges, 'w1', cache);
+    const next = drawnWires(nodes, edges, circuitLevels(nodes, edges), 'w1', cache);
     expect(next[0].className).toContain('wire--target');
     expect(next[1]).toBe(first[1]);
   });

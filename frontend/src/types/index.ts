@@ -5,8 +5,8 @@
  * backend API contracts are re-exported from ./api so callers have one import site.
  */
 
-import type { ChangeEvent, ReactNode } from 'react';
-import type { Edge, Node, NodeProps, Viewport } from 'reactflow';
+import type { ChangeEvent } from 'react';
+import type { Edge, Node, Viewport } from 'reactflow';
 import type {
   AuthUser,
   CircuitExportJSON,
@@ -160,16 +160,6 @@ export type DigiNode = Node<NodeData>;
 /** A ReactFlow edge (wire) in a DigiSim circuit. */
 export type DigiEdge = Edge;
 
-/** Schematic glyph keys understood by GateShell's SYMBOLS map. */
-export type GlyphType =
-  | 'and'
-  | 'or'
-  | 'not'
-  | 'nand'
-  | 'nor'
-  | 'xor'
-  | 'xnor';
-
 /** Drag payload carried from the parts tray to the canvas drop handler. */
 export type CanvasDropPayload =
   | { kind: 'palette'; type: string; label: string; data?: Record<string, unknown> }
@@ -182,29 +172,6 @@ export type UpdateNodeData = (id: string, data: Partial<NodeData>) => void;
 // Component props (keep component prop interfaces here, not inline)
 // ---------------------------------------------------------------------------
 
-/** Props for the shared gate visual shell. */
-export interface GateShellProps {
-  type: GlyphType;
-  data: NodeData;
-  /** Number of input handles to render (1 for NOT, 2 for the rest). */
-  inputs?: number;
-}
-
-/** Props every gate node component receives from ReactFlow (only `data` is used). */
-export interface GateNodeProps {
-  data: NodeData;
-}
-
-/** Props for the clickable input (toggle-switch) node. */
-export interface InputNodeProps {
-  id: string;
-  data: NodeData;
-  updateNodeData: UpdateNodeData;
-}
-
-/** Props for the output (LED) node. */
-export type OutputNodeProps = Pick<NodeProps<NodeData>, 'data'>;
-
 /** Props for the hardware (library component) node. */
 export interface HardwareNodeProps {
   data: NodeData;
@@ -213,29 +180,6 @@ export interface HardwareNodeProps {
   updateNodeData?: UpdateNodeData;
   /** Persist an edited pin map to the shared library (community parts). */
   onPinsSaved?: (componentId: number, pins: LibraryPin[]) => void;
-}
-
-/** Where an analog terminal's handle sits on the node. */
-export type TerminalSide = 'left' | 'right' | 'top' | 'bottom';
-
-/** One electrical terminal of an analog part. */
-export interface AnalogTerminal {
-  /** Electrical terminal name matched by the MNA solver ('anode', 'pos', …). */
-  terminal: string;
-  side: TerminalSide;
-}
-
-/** Props for the shared analog part shell (glyph + terminals + readout). */
-export interface AnalogShellProps {
-  data: NodeData;
-  glyph: ReactNode;
-  terminals: AnalogTerminal[];
-  /** Live measurement line under the label, e.g. '13.6 mA'. */
-  readout?: string;
-  /** Fires on glyph click (switch toggle). */
-  onGlyphClick?: () => void;
-  /** Parameter editor row (value inputs / sliders). */
-  children?: ReactNode;
 }
 
 /** Props for interactive analog part nodes (can edit their own params). */

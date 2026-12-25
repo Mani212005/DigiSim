@@ -20,7 +20,7 @@ const MAX_ZOOM = 1.5;
 const MARGIN = 0.08;
 
 /** Everything of the circuit that takes space: the parts, and the words that hang out of them. */
-const DRAWN = '.react-flow__node, .react-flow__node .virtuoso-annotation';
+const DRAWN = '.react-flow__node, .react-flow__node .part__words';
 
 /** The smallest box around all of these, or undefined when none has a size. */
 export function boxAround(rects: Pick<DOMRect, 'left' | 'top' | 'right' | 'bottom'>[]): Rect | undefined {

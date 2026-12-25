@@ -71,6 +71,8 @@
   --shadow-sheet: 0 0 0 1px rgb(0 0 0 / 7%), 0 12px 40px -10px rgb(0 0 0 / 18%);
   --shadow-panel: 0 0 0 1px rgb(0 0 0 / 10%), 0 24px 64px -12px rgb(0 0 0 / 30%);
   --shadow-part: rgb(0 0 0 / 12%);
+  /* Outline of the drawn real parts, the same in light and dark. */
+  --part-line: #2a2d32;
 
   --motion-quick: 120ms;
   --motion-move: 180ms;

@@ -8,8 +8,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { MutableRefObject } from 'react';
 import type { Viewport } from 'reactflow';
+import { circuitLevels, NO_LEVELS } from '../components/canvas/levels';
 import { drawnWires } from '../components/canvas/drawnWires';
 import type { DrawnWiresCache } from '../components/canvas/drawnWires';
+import { sameCircuitInputs } from '../logic/circuitCompare';
 import { newId } from '../logic/circuitIds';
 import { duplicate, remove } from '../logic/wiring/editWires';
 import { isJunction } from '../logic/wiring/pins';
@@ -69,10 +71,20 @@ export function useCanvasView({
     if (hasSelectionRef.current) setViewport(vp);
   }, []);
 
+  // Moving or selecting a part changes no level, so the last answer stays.
+  const solvedLevels = useRef({ nodes: [] as DigiNode[], edges: [] as DigiEdge[], levels: NO_LEVELS });
+  const levels = useMemo(() => {
+    const last = solvedLevels.current;
+    if (!sameCircuitInputs(last.nodes, nodes, last.edges, edges)) {
+      solvedLevels.current = { nodes, edges, levels: circuitLevels(nodes, edges) };
+    }
+    return solvedLevels.current.levels;
+  }, [nodes, edges]);
+
   const drawnWiresCache = useRef<DrawnWiresCache>({ edges: [], byId: new Map() });
   const liveEdges = useMemo(
-    () => drawnWires(nodes, edges, guideEdgeId, drawnWiresCache.current),
-    [nodes, edges, guideEdgeId]
+    () => drawnWires(nodes, edges, levels, guideEdgeId, drawnWiresCache.current),
+    [nodes, edges, levels, guideEdgeId]
   );
 
   /** Moving parts is one undo step, and picking one up without moving it is none. */
@@ -115,6 +127,7 @@ export function useCanvasView({
     selectionAnchorNodes,
     deleteSelection,
     duplicateSelection,
+    levels,
     liveEdges,
     onDragStart,
     onDragStop,

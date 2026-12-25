@@ -13,8 +13,6 @@ describe('HotkeyCheatsheetModal', () => {
     onClose: jest.fn(),
     onOpenCommandPalette: jest.fn(),
     onToggleSimulation: jest.fn(),
-    onToggleWireMode: jest.fn(),
-    onToggleProbeMode: jest.fn(),
     onUndo: jest.fn(),
     onPopHierarchy: jest.fn(),
     onToggleTerminal: jest.fn(),
@@ -34,8 +32,7 @@ describe('HotkeyCheatsheetModal', () => {
     expect(screen.getByText('DigiSim Keyboard Shortcuts & Ergonomics')).toBeInTheDocument();
     expect(screen.getByText('Command bar')).toBeInTheDocument();
     expect(screen.getByText('Run / Pause Simulation')).toBeInTheDocument();
-    expect(screen.getByText('Wire Mode')).toBeInTheDocument();
-    expect(screen.getByText('Probe Mode / Inspector')).toBeInTheDocument();
+    expect(screen.getByText('Select, Wire and Pan Tool')).toBeInTheDocument();
     expect(screen.getByText('Remove Selected')).toBeInTheDocument();
     expect(screen.getByText('Undo Action')).toBeInTheDocument();
     expect(screen.getByText('Drill Down into Sub-Circuit')).toBeInTheDocument();
@@ -48,7 +45,7 @@ describe('HotkeyCheatsheetModal', () => {
 
     fireEvent.click(simTab);
     expect(screen.getByText('Run / Pause Simulation')).toBeInTheDocument();
-    expect(screen.queryByText('Wire Mode')).not.toBeInTheDocument();
+    expect(screen.queryByText('Select, Wire and Pan Tool')).not.toBeInTheDocument();
   });
 
   it('filters shortcuts by search query', () => {
@@ -56,7 +53,7 @@ describe('HotkeyCheatsheetModal', () => {
     const searchInput = screen.getByPlaceholderText(/Search shortcuts/i);
 
     fireEvent.change(searchInput, { target: { value: 'wire' } });
-    expect(screen.getByText('Wire Mode')).toBeInTheDocument();
+    expect(screen.getByText('Select, Wire and Pan Tool')).toBeInTheDocument();
     expect(screen.queryByText('Run / Pause Simulation')).not.toBeInTheDocument();
   });
 

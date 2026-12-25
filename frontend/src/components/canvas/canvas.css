@@ -1,161 +1,14 @@
 /**
  * @file canvas.css
- * @description Parts, pins and wires on the canvas. Only a live 1 is orange.
+ * @description What flows along the wires, the selection, the map and the dots of the canvas. What a wire
+ * carries is coloured in parts.css, together with the leads of the parts.
  */
-
-/* ---------- Parts ---------- */
 
 .reactflow-wrapper * {
   font-family: inherit;
 }
 
-.node-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.node-header {
-  margin-bottom: 2px;
-  color: var(--text-strong);
-  font-size: 11px;
-  font-weight: 600;
-  text-align: center;
-}
-
-@media (max-width: 760px) {
-  .node-header {
-    font-size: 14px;
-  }
-}
-
-.node-body {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 1rem;
-}
-
-.node-gate {
-  display: block;
-  width: 60px;
-  height: 40px;
-  color: var(--text-strong);
-}
-
-.react-flow__node.selected .node-card {
-  outline: 1.5px solid var(--selection);
-  outline-offset: 5px;
-  border-radius: 6px;
-}
-
-.cad-header {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-}
-
-.cad-badge {
-  color: var(--text-body);
-  font-size: 10px;
-  font-weight: 500;
-}
-
-.port-indicator {
-  position: absolute;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--signal-off);
-  transform: translateY(-50%);
-  z-index: 1;
-}
-
-.port-out-high,
-.port-in-high {
-  background: var(--signal-high);
-}
-
-.switch-toggle {
-  position: relative;
-  width: 40px;
-  height: 22px;
-  border-radius: 11px;
-  background: var(--signal-low);
-  cursor: pointer;
-  transition: background var(--motion-move);
-}
-
-.switch-toggle::after {
-  content: '';
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--surface-canvas);
-  transition: transform var(--motion-move) var(--ease-spring);
-}
-
-.node-input.active .switch-toggle {
-  background: var(--signal-high);
-}
-
-.node-input.active .switch-toggle::after {
-  transform: translateX(18px);
-}
-
-.led-indicator {
-  width: 26px;
-  height: 26px;
-  border: 2px solid var(--signal-low);
-  border-radius: 50%;
-  background: var(--surface-canvas);
-  transition: background var(--motion-quick), border-color var(--motion-quick);
-}
-
-.node-output.active .led-indicator {
-  background: var(--signal-high);
-  border-color: var(--signal-high);
-}
-
-/* ---------- Pins ---------- */
-
-.react-flow__handle {
-  z-index: 25;
-  width: 8px;
-  height: 8px;
-  border: 1.5px solid var(--text-strong);
-  border-radius: 50%;
-  background: var(--surface-canvas);
-  transition: background var(--motion-quick);
-}
-
-.react-flow__handle:hover {
-  background: var(--text-strong);
-}
-
-@media (pointer: coarse) {
-  .react-flow__handle {
-    width: 14px;
-    height: 14px;
-  }
-}
-
 /* ---------- Wires ---------- */
-
-.react-flow__edge .react-flow__edge-path {
-  stroke: var(--signal-low);
-  stroke-width: 2.4;
-}
-
-.react-flow__edge.edge-on .react-flow__edge-path {
-  stroke: var(--signal-high);
-}
 
 /* One dash and one gap are 24 long, so the movement repeats without a jump. */
 .wire-flow {
@@ -169,7 +22,7 @@
   pointer-events: none;
 }
 
-.edge-on .wire-flow {
+.wire--high .wire-flow {
   stroke: var(--signal-high-flow);
   stroke-opacity: 1;
 }

@@ -186,17 +186,14 @@ test('edits inside a cell are refused with a visible message', async () => {
   }
 });
 
-test('the properties editor is refused inside a cell', async () => {
+test('double-clicking a transistor inside a cell shows the refusal, not the editor', async () => {
   render(<App />);
   await openDemoProject();
   drillIntoDigitalComponent();
   await screen.findByText(/ready-made cell: you can look/i);
 
-  act(() => {
-    window.dispatchEvent(
-      new CustomEvent('digisim:open-node-properties', { detail: { nodeId: 'mn1' } })
-    );
-  });
+  // By label, as ReactFlow hides parts until it measured them, which jsdom cannot: they have no role yet.
+  fireEvent.doubleClick(screen.getByLabelText('MN1'));
 
   expect(screen.getByRole('alert')).toHaveTextContent(/ready-made cell cannot be changed/i);
   expect(
@@ -316,7 +313,8 @@ test('a value edited inside a cell is refused and never reaches undo', async () 
   render(<App />);
   await openDemoProject();
   drillIntoDigitalComponent();
-  fireEvent.change(await screen.findByLabelText(/^voltage for/i), { target: { value: '3' } });
+  fireEvent.click(await screen.findByLabelText('VDD'));
+  fireEvent.change(screen.getByLabelText(/^voltage for/i), { target: { value: '3' } });
   expect(screen.getByRole('alert')).toHaveTextContent(/ready-made cell cannot be changed/i);
   fireEvent.click(screen.getByText('Main circuit'));
   fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
@@ -368,24 +366,6 @@ test('undo after Clear Canvas never reuses an existing node id', async () => {
   const last = mockApi.update.mock.calls[mockApi.update.mock.calls.length - 1];
   const ids = savedIds(last);
   expect(new Set(ids).size).toBe(ids.length);
-});
-
-test('double-clicking a transistor inside a cell shows the refusal, not the editor', async () => {
-  const { container } = render(<App />);
-  await openDemoProject();
-  drillIntoDigitalComponent();
-  await screen.findByText(/ready-made cell: you can look/i);
-
-  // The symbol element owns the double-click handler and has no accessible role.
-  // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access
-  const symbol = container.querySelector('[data-id="mn1"] .nmos-symbol');
-  expect(symbol).not.toBeNull();
-  fireEvent.doubleClick(symbol as Element);
-
-  expect(screen.getByRole('alert')).toHaveTextContent(/ready-made cell cannot be changed/i);
-  expect(
-    screen.queryByRole('button', { name: /close properties/i, hidden: true })
-  ).not.toBeInTheDocument();
 });
 
 /** Run DigiCopilot's "AI Routing" auto-placement, as a user would. */
