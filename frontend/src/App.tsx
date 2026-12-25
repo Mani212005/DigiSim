@@ -6,7 +6,7 @@
  * signal-aware animated wires, and multi-select tools.
  */
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import ReactFlow, {
   MiniMap,
   Background,
@@ -17,7 +17,6 @@ import ReactFlow, {
   useNodesState,
   useEdgesState,
   useNodesInitialized,
-  useViewport,
 } from 'reactflow';
 import type {
   EdgeChange,
@@ -40,13 +39,13 @@ import { useCircuitHistory } from './hooks/useCircuitHistory';
 import { useCombine } from './hooks/useCombine';
 import { useDrafts } from './hooks/useDrafts';
 import { useLibraryElements } from './hooks/useLibraryElements';
+import { useCanvasView } from './hooks/useCanvasView';
 import { useWiring } from './hooks/useWiring';
-import { drawnWires } from './components/canvas/drawnWires';
 import { WireEdge } from './components/canvas/WireEdge';
 import { fitCircuit } from './components/canvas/fitCircuit';
 import { WireGuide } from './components/canvas/WireGuide';
 import { newId, reserveIds } from './logic/circuitIds';
-import { duplicate, remove, settleJunctions } from './logic/wiring/editWires';
+import { settleJunctions } from './logic/wiring/editWires';
 import { ELEMENT, dropLostWires } from './logic/library/elements';
 import { isJunction } from './logic/wiring/pins';
 import { changePart, unifySupplies } from './logic/wiring/supplies';
@@ -287,7 +286,6 @@ function App(): React.ReactElement {
     window.addEventListener('digisim:screenshot-canvas', loadScreenshotCanvas);
     return () => window.removeEventListener('digisim:screenshot-canvas', loadScreenshotCanvas);
   }, [rfInstance, setCanvasNodes, setCanvasEdges]);
-  const viewport = useViewport();
   const { user, isGuest, openSignIn, logout } = useAuth();
   const [touchSelectMode, setTouchSelectMode] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -893,25 +891,34 @@ function App(): React.ReactElement {
     [editCircuit, fitCanvas]
   );
 
-  const selectedNodes = useMemo(() => nodes.filter((n) => n.selected), [nodes]);
+  const { guide, onPointerDown, connection } = useWiring({
+    canvas: canvasElement,
+    flow: rfInstance,
+    circuit: canvasCircuit,
+    enabled: !isReadOnly,
+    onEdit: editCircuit,
+  });
 
-  const selectedParts = selectedNodes.filter((node) => !isJunction(node));
+  const {
+    viewport, handleViewportMove, selectedNodes, selectedParts,
+    selectionAnchorNodes, deleteSelection, duplicateSelection, liveEdges,
+    onDragStart, onDragStop,
+  } = useCanvasView({ nodes, edges, guideEdgeId: guide?.edgeId, canvasCircuit, checkpoint, editCircuit });
 
-  const selectedEdges = useMemo(() => edges.filter((e) => e.selected), [edges]);
+  const handleNodeDoubleClick = useCallback((_: unknown, node: DigiNode) => {
+    if (isJunction(node) || refuseCellEdit()) return;
+    setSelectedPropNode(node);
+    setPropModalOpen(true);
+  }, [refuseCellEdit]);
 
-  /** Delete the selected parts and wires. */
-  const deleteSelection = useCallback(() => {
-    if (selectedNodes.length + selectedEdges.length === 0) return;
-    const ids = (items: { id: string }[]): Set<string> => new Set(items.map(({ id }) => id));
-    editCircuit(remove(canvasCircuit.current, ids(selectedNodes), ids(selectedEdges)));
-  }, [selectedNodes, selectedEdges, editCircuit]);
-
-  /** Copy the selected parts, and the wires between them, down and to the right. */
-  const duplicateSelection = useCallback(() => {
-    if (selectedNodes.length === 0) return;
-    const ids = new Set(selectedNodes.map(({ id }) => id));
-    editCircuit(duplicate(canvasCircuit.current, ids, { x: 48, y: 48 }, newId));
-  }, [selectedNodes, editCircuit]);
+  const handleAutoFix = useCallback(
+    (fixedNodes: DigiNode[], fixedEdges: DigiEdge[]) => editCircuit({ nodes: fixedNodes, edges: fixedEdges }),
+    [editCircuit]
+  );
+  const handleToggleNetlist = useCallback(() => setNetlistOpen((netOpen) => !netOpen), []);
+  const handleOpenNetlistImport = useCallback(() => setNetlistImportOpen(true), []);
+  const handleCloseTerminal = useCallback(() => setTerminalOpen(false), []);
+  const handleClosePcb3d = useCallback(() => setPcb3dOpen(false), []);
 
   const { combine, dialog: combineDialog } = useCombine({
     circuit: canvasCircuit,
@@ -922,31 +929,6 @@ function App(): React.ReactElement {
     },
     onProblem: setNotice,
   });
-
-  const { guide, onPointerDown, connection } = useWiring({
-    canvas: canvasElement,
-    flow: rfInstance,
-    circuit: canvasCircuit,
-    enabled: !isReadOnly,
-    onEdit: editCircuit,
-  });
-
-  /** Moving parts is one undo step, and picking one up without moving it is none. */
-  const beforeDrag = useRef<ProjectState | null>(null);
-  const onDragStart = useCallback(() => {
-    beforeDrag.current = canvasCircuit.current;
-  }, []);
-  const onDragStop = useCallback(() => {
-    const before = beforeDrag.current;
-    beforeDrag.current = null;
-    if (!before) return;
-    const positions = new Map(before.nodes.map(({ id, position }) => [id, position]));
-    const hasMoved = canvasCircuit.current.nodes.some(({ id, position }) => {
-      const old = positions.get(id);
-      return old !== undefined && (old.x !== position.x || old.y !== position.y);
-    });
-    if (hasMoved) checkpoint(before);
-  }, [checkpoint]);
 
   // Global Keyboard Shortcuts (Cmd+J, Cmd+Z, Cmd+Shift+Z, Cmd+D, Delete, Space, ?, W, P, Esc)
   useEffect(() => {
@@ -1091,8 +1073,6 @@ function App(): React.ReactElement {
     setCanvasNodes([]);
     setCanvasEdges([]);
   }, [setCanvasNodes, setCanvasEdges, confirmReplaceRoot, path.length, isReadOnly, editCircuit]);
-
-  const liveEdges = useMemo(() => drawnWires(nodes, edges, guide?.edgeId), [nodes, edges, guide?.edgeId]);
 
   const selectedCell = selectedParts.length === 1 && selectedParts[0].type === 'subckt' ? selectedParts[0] : undefined;
   const actions: ShellActions = {
@@ -1259,7 +1239,7 @@ function App(): React.ReactElement {
             edges={edges}
             paused={!isSimulating}
             fastestClock={fastestClock}
-            onAutoFix={(fixedNodes, fixedEdges) => editCircuit({ nodes: fixedNodes, edges: fixedEdges })}
+            onAutoFix={handleAutoFix}
           />
           <ZoomControls onFit={fitNow} />
           <CommandBar actions={actions} field={commandField} />
@@ -1283,7 +1263,7 @@ function App(): React.ReactElement {
           />
           <Pcb3DViewer
             open={pcb3dOpen}
-            onClose={() => setPcb3dOpen(false)}
+            onClose={handleClosePcb3d}
             nodes={nodes}
             edges={edges}
           />
@@ -1313,11 +1293,7 @@ function App(): React.ReactElement {
           )}
           {!isReadOnly && (
             <SelectionToolbar
-              anchorNodes={
-                selectedNodes.length > 0
-                  ? selectedNodes
-                  : nodes.filter(({ id }) => selectedEdges.some(({ source, target }) => source === id || target === id))
-              }
+              anchorNodes={selectionAnchorNodes}
               viewport={viewport}
               onDelete={deleteSelection}
               {...(selectedNodes.length > 0 && {
@@ -1361,14 +1337,10 @@ function App(): React.ReactElement {
             onSelectionDragStop={onDragStop}
             nodeDragThreshold={3}
             onInit={setRfInstance}
+            onMove={handleViewportMove}
             nodeTypes={nodeTypes}
             edgeTypes={edgeTypes}
-            onNodeDoubleClick={(_, node) => {
-              if (isJunction(node)) return;
-              if (refuseCellEdit()) return;
-              setSelectedPropNode(node as DigiNode);
-              setPropModalOpen(true);
-            }}
+            onNodeDoubleClick={handleNodeDoubleClick}
             // Loose mode lets wires land on the stacked target+source handle
             // pairs used by analog terminals and hardware pins (bidirectional).
             connectionMode={ConnectionMode.Loose}
@@ -1419,16 +1391,16 @@ function App(): React.ReactElement {
             nodes={nodes}
             edges={edges}
             open={terminalOpen}
-            onClose={() => setTerminalOpen(false)}
+            onClose={handleCloseTerminal}
           />
         </div>
         <NetlistPanel
           nodes={nodes}
           edges={edges}
           open={netlistOpen}
-          onToggle={() => setNetlistOpen((netOpen) => !netOpen)}
+          onToggle={handleToggleNetlist}
           onExport={handleNetlistExport}
-          onImportOpen={() => setNetlistImportOpen(true)}
+          onImportOpen={handleOpenNetlistImport}
         />
       </div>
     </div>

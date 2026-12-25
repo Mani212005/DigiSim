@@ -6,7 +6,7 @@
  * src/logic/simulation/ so gate logic is never duplicated.
  */
 
-import { definitionOf } from './library/elements';
+import { getElementLookup } from './library/personalLibrary';
 import { terminalOf } from './wiring/pins';
 import { solveFor } from './simulation/readings';
 import { extract } from './wiring/editWires';
@@ -34,7 +34,11 @@ export const MAX_TRUTH_TABLE_INPUTS = 10;
  * @returns Circuits containing at least one input and one output node, each named
  *   "Circuit N" and ordered by their smallest node id for stability.
  */
-export function findCircuits(nodes: DigiNode[], edges: DigiEdge[]): Circuit[] {
+export function findCircuits(
+  nodes: DigiNode[],
+  edges: DigiEdge[],
+  precomputedEdges?: DigiEdge[]
+): Circuit[] {
   const parent = new Map<string, string>();
   nodes.forEach((n) => parent.set(n.id, n.id));
 
@@ -55,7 +59,7 @@ export function findCircuits(nodes: DigiNode[], edges: DigiEdge[]): Circuit[] {
     if (ra !== rb) parent.set(ra, rb);
   };
 
-  for (const edge of electricalEdges(nodes, edges)) {
+  for (const edge of precomputedEdges ?? electricalEdges(nodes, edges)) {
     if (parent.has(edge.source) && parent.has(edge.target)) {
       union(edge.source, edge.target);
     }
@@ -173,18 +177,26 @@ function netlistType(type: string | undefined): string {
  * @param circuit - The circuit to describe.
  * @param nodes - All canvas nodes.
  * @param edges - All canvas edges.
+ * @param precomputedLocalEdges - Optional pre-filtered electrical edges for this circuit.
  * @returns Structured netlist plus a ready-to-copy text rendering.
  */
 export function buildNetlist(
   circuit: Circuit,
   nodes: DigiNode[],
-  edges: DigiEdge[]
+  edges: DigiEdge[],
+  precomputedLocalEdges?: DigiEdge[]
 ): NetlistCircuit {
+  const lookup = getElementLookup();
   const nodeIds = new Set(circuit.nodeIds);
-  const nodeById = new Map(nodes.map((n) => [n.id, n]));
-  const localEdges = electricalEdges(nodes, edges).filter(
-    (e) => nodeIds.has(e.source) && nodeIds.has(e.target)
-  );
+  const nodeById = new Map<string, DigiNode>();
+  for (const n of nodes) {
+    if (nodeIds.has(n.id)) nodeById.set(n.id, n);
+  }
+  const localEdges =
+    precomputedLocalEdges ??
+    electricalEdges(nodes, edges).filter(
+      (e) => nodeIds.has(e.source) && nodeIds.has(e.target)
+    );
 
   // Assign a stable net name to every node that drives a wire.
   const idOrder = (id: string): number => {
@@ -208,22 +220,38 @@ export function buildNetlist(
   }
 
   /** Net on each output of a part. An element can have several, told apart by their pin. */
+  const outputNetsCache = new Map<string, Map<string, string>>();
   const outputNets = (id: string): Map<string, string> => {
+    const cached = outputNetsCache.get(id);
+    if (cached) return cached;
     const name = netName.get(id) ?? '?';
     const node = nodeById.get(id);
-    const pins = (node && definitionOf(node)?.pins.filter(({ type }) => type !== 'INPUT')) ?? [];
-    return new Map(pins.length > 1 ? pins.map((pin) => [pin.id, `${name}.${pin.label}`]) : [['', name]]);
+    const def = node?.type === 'customComponent' ? lookup(node.data.subcircuitRef) : undefined;
+    const pins = def ? def.pins.filter(({ type }) => type !== 'INPUT') : [];
+    const map = new Map(pins.length > 1 ? pins.map((pin) => [pin.id, `${name}.${pin.label}`]) : [['', name]]);
+    outputNetsCache.set(id, map);
+    return map;
   };
   const netFrom = ({ source, sourceHandle }: DigiEdge): string => {
     const nets = outputNets(source);
     return nets.get(terminalOf(sourceHandle)) ?? nets.get('') ?? '?';
   };
 
-  const incoming = (targetId: string): string[] =>
-    localEdges
-      .filter((e) => e.target === targetId)
+  // Index incoming edges once in O(E) instead of filtering localEdges for every node.
+  const incomingByTarget = new Map<string, DigiEdge[]>();
+  for (const e of localEdges) {
+    const list = incomingByTarget.get(e.target);
+    if (list) list.push(e);
+    else incomingByTarget.set(e.target, [e]);
+  }
+  const incoming = (targetId: string): string[] => {
+    const list = incomingByTarget.get(targetId);
+    if (!list) return [];
+    return list
+      .slice()
       .sort((a, b) => (a.targetHandle ?? '').localeCompare(b.targetHandle ?? ''))
       .map(netFrom);
+  };
 
   const components: NetlistComponent[] = [];
   let uCounter = 0;
@@ -239,9 +267,10 @@ export function buildNetlist(
         output: null,
       });
     } else {
+      const def = node.type === 'customComponent' ? lookup(node.data.subcircuitRef) : undefined;
       components.push({
         ref: `U${(uCounter += 1)}`,
-        type: definitionOf(node)?.name ?? netlistType(node.type),
+        type: def?.name ?? netlistType(node.type),
         inputs: incoming(id),
         output: netName.has(id) ? Array.from(outputNets(id).values()).join(', ') : null,
       });
@@ -268,6 +297,33 @@ export function buildNetlist(
     components,
     text: lines.join('\n'),
   };
+}
+
+/**
+ * Build netlists for all runnable circuits on the canvas in a single linear O(N + E) pass,
+ * computing electricalEdges once and bucketing edges per circuit.
+ *
+ * @param nodes - All canvas nodes.
+ * @param edges - All canvas edges.
+ * @returns Netlists for every runnable circuit in canonical order.
+ */
+export function buildAllNetlists(nodes: DigiNode[], edges: DigiEdge[]): NetlistCircuit[] {
+  const elec = electricalEdges(nodes, edges);
+  const circuits = findCircuits(nodes, edges, elec);
+  if (circuits.length === 0) return [];
+  const circuitByNode = new Map<string, string>();
+  const edgesByCircuit = new Map<string, DigiEdge[]>();
+  for (const circuit of circuits) {
+    edgesByCircuit.set(circuit.id, []);
+    for (const id of circuit.nodeIds) circuitByNode.set(id, circuit.id);
+  }
+  for (const edge of elec) {
+    const cid = circuitByNode.get(edge.source);
+    if (cid !== undefined && cid === circuitByNode.get(edge.target)) {
+      edgesByCircuit.get(cid)!.push(edge);
+    }
+  }
+  return circuits.map((c) => buildNetlist(c, nodes, edges, edgesByCircuit.get(c.id)!));
 }
 
 /**

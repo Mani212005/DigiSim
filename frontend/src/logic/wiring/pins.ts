@@ -4,7 +4,7 @@
  * drives the wire, listens to it, or does both. Also defines the junction, the dot that joins wires.
  */
 
-import type { DigiNode } from '../../types';
+import type { CustomComponentDefinition, DigiNode } from '../../types';
 import { findElement } from '../library/personalLibrary';
 
 /** Node type of the dot where wires join. It is one point, not a part. */
@@ -34,13 +34,17 @@ const isGate = (type: string): boolean => type.endsWith('Gate');
  * @param pin - The end of the wire
  * @returns The terminal's role
  */
-export function pinRole(node: DigiNode, { handle, type }: Pick<Pin, 'handle' | 'type'>): PinRole {
+export function pinRole(
+  node: DigiNode,
+  { handle, type }: Pick<Pin, 'handle' | 'type'>,
+  lookupElement: (id: string | undefined) => CustomComponentDefinition | undefined = findElement
+): PinRole {
   const part = node.type ?? '';
   if (part === 'input') return 'out';
   if (part === 'output') return 'in';
   if (isGate(part)) return handle === 'a' || handle === 'b' || type === 'target' ? 'in' : 'out';
   if (part === 'customComponent') {
-    const pin = findElement(node.data.subcircuitRef)?.pins.find(({ id }) => id === terminalOf(handle));
+    const pin = lookupElement(node.data.subcircuitRef)?.pins.find(({ id }) => id === terminalOf(handle));
     if (pin?.type === 'BIDIRECTIONAL') return 'both';
     return handle?.startsWith('t:') ? 'in' : 'out';
   }
@@ -57,8 +61,13 @@ export const terminalOf = (handle: string | null | undefined): string => (handle
  * @param type - The kind of handle needed
  * @returns The handle id, or undefined when the terminal has no such handle
  */
-export function handleAs(node: DigiNode, pin: Pin, type: Pin['type']): string | null | undefined {
+export function handleAs(
+  node: DigiNode,
+  pin: Pin,
+  type: Pin['type'],
+  lookupElement: (id: string | undefined) => CustomComponentDefinition | undefined = findElement
+): string | null | undefined {
   if (pin.type === type) return pin.handle;
-  if (pinRole(node, pin) !== 'both' || !/^[ts]:/.test(pin.handle ?? '')) return undefined;
+  if (pinRole(node, pin, lookupElement) !== 'both' || !/^[ts]:/.test(pin.handle ?? '')) return undefined;
   return `${type === 'source' ? 's' : 't'}:${terminalOf(pin.handle)}`;
 }
