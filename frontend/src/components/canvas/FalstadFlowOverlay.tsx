@@ -6,8 +6,9 @@
  * and direction matching the electrical current sign.
  */
 
-import React, { useEffect, useRef, useState } from 'react';
-import type { FalstadFlowOverlayProps } from '../../types';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { sameCircuitInputs } from '../../logic/circuitCompare';
+import type { DigiNode, FalstadFlowOverlayProps } from '../../types';
 
 interface Particle {
   id: string;
@@ -31,10 +32,27 @@ export function FalstadFlowOverlay({
   const [particles, setParticles] = useState<Particle[]>([]);
   const animFrameRef = useRef<number | null>(null);
   const offsetRef = useRef<Record<string, number>>({});
+  const hadParticlesRef = useRef(false);
+  const currentCacheRef = useRef<{
+    nodes: DigiNode[];
+    edges: FalstadFlowOverlayProps['edges'];
+    simOutputs: FalstadFlowOverlayProps['simOutputs'];
+    currentByEdge: Map<string, number>;
+  } | null>(null);
 
-  useEffect(() => {
-    // Map current for each edge based on source/target node solver outputs
-    const currentByEdge = new Map<string, number>();
+  // Recompute edge currents only when electrical data, wiring, or solver outputs change.
+  // Keeping the same Map reference across position-only drags avoids restarting or freezing the loop.
+  const currentByEdge = useMemo(() => {
+    const prev = currentCacheRef.current;
+    if (
+      prev &&
+      prev.simOutputs === simOutputs &&
+      sameCircuitInputs(prev.nodes, nodes, prev.edges, edges)
+    ) {
+      return prev.currentByEdge;
+    }
+
+    const next = new Map<string, number>();
     const nodeOutputs = new Map(nodes.map((n) => [n.id, n.data]));
 
     for (const edge of edges) {
@@ -46,12 +64,33 @@ export function FalstadFlowOverlay({
       if (current === 0 && (srcData?.value === 1 || tgtData?.value === 1)) {
         current = 0.005; // Default digital logic signal flow
       }
-      currentByEdge.set(edge.id, current);
+      if (Math.abs(current) >= 1e-6) {
+        next.set(edge.id, current);
+      }
+    }
+
+    currentCacheRef.current = { nodes, edges, simOutputs, currentByEdge: next };
+    return next;
+  }, [nodes, edges, simOutputs]);
+
+  useEffect(() => {
+    if (animFrameRef.current !== null) {
+      cancelAnimationFrame(animFrameRef.current);
+      animFrameRef.current = null;
+    }
+
+    if (currentByEdge.size === 0) {
+      if (hadParticlesRef.current) {
+        hadParticlesRef.current = false;
+        setParticles([]);
+      }
+      return undefined;
     }
 
     const animate = (): void => {
       const newParticles: Particle[] = [];
       const edgePaths = document.querySelectorAll<SVGPathElement>('.react-flow__edge-path');
+      let matchedAny = false;
 
       edgePaths.forEach((pathEl) => {
         const parentEdge = pathEl.closest('.react-flow__edge');
@@ -59,6 +98,7 @@ export function FalstadFlowOverlay({
         const current = currentByEdge.get(edgeId) ?? 0;
 
         if (Math.abs(current) < 1e-6) return;
+        matchedAny = true;
 
         const pathLength = pathEl.getTotalLength();
         if (pathLength <= 0) return;
@@ -93,17 +133,30 @@ export function FalstadFlowOverlay({
         }
       });
 
-      setParticles(newParticles);
-      animFrameRef.current = requestAnimationFrame(animate);
+      if (newParticles.length > 0) {
+        hadParticlesRef.current = true;
+        setParticles(newParticles);
+      } else if (hadParticlesRef.current) {
+        hadParticlesRef.current = false;
+        setParticles([]);
+      }
+
+      // Stop spinning at 60 Hz when no DOM edge path matches any active edge.
+      if (matchedAny) {
+        animFrameRef.current = requestAnimationFrame(animate);
+      } else {
+        animFrameRef.current = null;
+      }
     };
 
     animFrameRef.current = requestAnimationFrame(animate);
     return () => {
       if (animFrameRef.current !== null) {
         cancelAnimationFrame(animFrameRef.current);
+        animFrameRef.current = null;
       }
     };
-  }, [nodes, edges, simOutputs]);
+  }, [currentByEdge]);
 
   return (
     <svg
@@ -141,4 +194,4 @@ export function FalstadFlowOverlay({
   );
 }
 
-export default FalstadFlowOverlay;
+export default React.memo(FalstadFlowOverlay);

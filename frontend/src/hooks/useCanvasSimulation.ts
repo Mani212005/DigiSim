@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import type { DigiEdge, DigiNode } from '../types';
-import { readingsDiffer, simulate } from '../logic/simulation';
+import { createSimulationSession } from '../logic/simulation';
 import { nextMoment, START, timersIn } from '../logic/simulation/clocks';
 import type { Timers } from '../logic/simulation/clocks';
 import { withoutResults } from '../logic/simulation/liveState';
@@ -55,19 +55,20 @@ export function useCanvasSimulation({ nodes, edges, setNodes, isRunning, onSettl
     return () => clearTimeout(timer);
   }, [time, timers, isRunning, isVisible]);
 
+  const [solve] = useState(createSimulationSession);
   /** The last moment that was solved completely. A step while paused gives a new one. */
   const solved = useRef(time);
   useEffect(() => {
     if (!isRunning && solved.current === time) return;
-    const result = simulate(nodes, edges, time);
-    if (result.some((node, nth) => readingsDiffer(nodes[nth].data, node.data))) {
+    const result = solve(nodes, edges, time);
+    if (result !== nodes) {
       // An edit made in the meantime wins. It is solved right after.
       setNodes((current) => (current === nodes ? result : current));
     } else {
       solved.current = time;
       onSettled?.(nodes);
     }
-  }, [nodes, edges, setNodes, time, isRunning, onSettled]);
+  }, [solve, nodes, edges, setNodes, time, isRunning, onSettled]);
 
   const step = useCallback(() => setTime((now) => ({ ...nextMoment(now, timers).time })), [timers]);
   const restart = useCallback(() => {
