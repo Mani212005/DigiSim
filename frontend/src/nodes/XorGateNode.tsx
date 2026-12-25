@@ -10,8 +10,6 @@ import type { GateNodeProps } from '../types';
 
 /**
  * XOR gate node component for the DigiSim canvas.
- * @param props - Node data from ReactFlow
- * @returns Rendered XOR gate node
  */
 function XorGateNode({ data }: GateNodeProps): React.ReactElement {
   return <GateShell type="xor" data={data} inputs={2} />;

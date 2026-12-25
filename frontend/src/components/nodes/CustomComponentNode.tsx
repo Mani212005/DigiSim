@@ -10,9 +10,6 @@ import type { NodeData, CustomComponentDefinition } from '../../types/index';
 import './CustomComponentNode.css';
 
 export interface CustomComponentNodeProps extends NodeProps<NodeData> {
-  // We can't easily pass customComponent definition via props unless we inject it or store it in context.
-  // Actually, we can store it in localStorage or a Context.
-  // For now, let's assume it's stored in localStorage or a global registry.
 }
 
 const getPosition = (side: string): Position => {
@@ -26,7 +23,7 @@ const getPosition = (side: string): Position => {
 };
 
 export default function CustomComponentNode({ id, data }: CustomComponentNodeProps) {
-  // In a real app we'd get this from a Context/Registry. For now, fetch from localStorage
+  // The library panel and the simulator read the same localStorage list.
   const registryStr = localStorage.getItem('customComponents') || '[]';
   const customComponents: CustomComponentDefinition[] = JSON.parse(registryStr);
   const def = customComponents.find(c => c.id === data.subcircuitRef);
@@ -42,7 +39,6 @@ export default function CustomComponentNode({ id, data }: CustomComponentNodePro
 
   return (
     <div className={`custom-component-node shape-${def.symbolShape?.toLowerCase() || 'rectangle'}`} onDoubleClick={(e) => {
-      // Trigger drilldown
       e.stopPropagation();
       const event = new CustomEvent('digisim:drilldown_digital', {
         detail: { componentId: def.id, nodeId: id },
@@ -63,10 +59,6 @@ export default function CustomComponentNode({ id, data }: CustomComponentNodePro
         const spread = `${((sideIndex + 1) / (sidePins.length + 1)) * 100}%`;
         const pinOffset =
           pin.side === 'LEFT' || pin.side === 'RIGHT' ? { top: spread } : { left: spread };
-        // Is it target or source?
-        // INPUT -> target
-        // OUTPUT -> source
-        // BIDIRECTIONAL -> both?
         return (
           <React.Fragment key={pin.id}>
             {pin.type !== 'OUTPUT' && (
@@ -87,7 +79,6 @@ export default function CustomComponentNode({ id, data }: CustomComponentNodePro
                 style={pinOffset}
               />
             )}
-            {/* simple label */}
             <span className={`pin-label pin-label-${pin.side.toLowerCase()}`} data-id={pin.id}>
               {pin.label}
             </span>

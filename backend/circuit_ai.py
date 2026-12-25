@@ -22,7 +22,6 @@ def photo_to_subcircuit() -> tuple:
     if not image_b64:
         return jsonify({"error": "No image provided"}), 400
 
-    # Strip data URL prefix if present
     if "," in image_b64:
         image_b64 = image_b64.split(",")[1]
 

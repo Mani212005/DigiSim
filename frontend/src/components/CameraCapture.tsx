@@ -12,7 +12,6 @@ import type { CameraCaptureProps } from '../types';
 /**
  * Camera preview modal with a shutter button.
  * @param props - Capture, close, and fallback callbacks
- * @returns Rendered camera modal
  */
 function CameraCapture({ onCapture, onClose, onFallback }: CameraCaptureProps): React.ReactElement {
   const videoRef = useRef<HTMLVideoElement>(null);

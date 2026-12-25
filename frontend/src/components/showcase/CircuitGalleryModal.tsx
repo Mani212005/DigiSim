@@ -33,7 +33,6 @@ const CATEGORIES: CategoryTab[] = [
  * Interactive Circuit Gallery Showcase Modal dialog component.
  *
  * @param props - Modal visibility flag, close callback, and circuit loader callback
- * @returns Rendered showcase modal dialog
  */
 export function CircuitGalleryModal({
   open,
@@ -45,7 +44,6 @@ export function CircuitGalleryModal({
   const [selectedDifficulty, setSelectedDifficulty] = useState<string>('all');
   const [loadedCircuitId, setLoadedCircuitId] = useState<string | null>(null);
 
-  // Keyboard shortcut: close on Escape
   useEffect(() => {
     if (!open) return undefined;
     const handleKeyDown = (e: KeyboardEvent): void => {
@@ -57,15 +55,12 @@ export function CircuitGalleryModal({
 
   const filteredCircuits = useMemo(() => {
     return SAMPLE_CIRCUITS.filter((circuit) => {
-      // Category filter
       if (selectedCategory !== 'all' && circuit.category !== selectedCategory) {
         return false;
       }
-      // Difficulty filter
       if (selectedDifficulty !== 'all' && circuit.difficulty !== selectedDifficulty) {
         return false;
       }
-      // Search query
       if (searchQuery.trim()) {
         const query = searchQuery.toLowerCase();
         const matchesTitle = circuit.title.toLowerCase().includes(query);
@@ -109,7 +104,6 @@ export function CircuitGalleryModal({
         className="gallery-modal-card glass"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Modal Header */}
         <div className="gallery-header">
           <div className="gallery-header__title-group">
             <div className="gallery-header__badge">
@@ -134,7 +128,6 @@ export function CircuitGalleryModal({
           </button>
         </div>
 
-        {/* Search & Category Filter Bar */}
         <div className="gallery-controls">
           <div className="gallery-search-box">
             <svg
@@ -203,7 +196,6 @@ export function CircuitGalleryModal({
           </div>
         </div>
 
-        {/* Circuit Cards Grid */}
         <div className="gallery-grid">
           {filteredCircuits.length === 0 ? (
             <div className="gallery-empty">
@@ -250,7 +242,6 @@ export function CircuitGalleryModal({
                     <div className="circuit-card__subtitle">{circuit.subtitle}</div>
                     <p className="circuit-card__desc">{circuit.description}</p>
 
-                    {/* Stats Metrics Bar */}
                     <div className="circuit-card__stats">
                       <div className="circuit-stat">
                         <span className="circuit-stat__label">Components</span>
@@ -290,7 +281,6 @@ export function CircuitGalleryModal({
                       )}
                     </div>
 
-                    {/* Key Features Bullet List */}
                     <ul className="circuit-card__features">
                       {circuit.features.map((feat, idx) => (
                         <li key={idx}>
@@ -334,7 +324,6 @@ export function CircuitGalleryModal({
           )}
         </div>
 
-        {/* Modal Footer Tip */}
         <div className="gallery-footer">
           <div className="gallery-footer__tip">
             <span className="gallery-footer__tip-icon">💡</span>
