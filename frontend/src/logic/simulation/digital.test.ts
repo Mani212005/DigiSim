@@ -235,8 +235,8 @@ describe('runSimulation', () => {
       outValue('inv', 1);
       outValue('inv', 0);
       expect(localStorage.getItem('customComponents')).toBe(raw);
-      // The seeded input value must still be the stored 0, not the last driven 1.
-      expect(runSimulation(circuit('inv', 1).nodes, []).find((n) => n.id === 'c1')?.data.value).toEqual({ out: 1 });
+      // An open input floats: neither the stored 0 nor the last driven value counts.
+      expect(runSimulation(circuit('inv', 1).nodes, []).find((n) => n.id === 'c1')?.data.value).toEqual({ out: 'X' });
     });
 
     test('cells containing a clock still follow the simulation time', () => {

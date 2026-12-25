@@ -20,3 +20,8 @@ global.ResizeObserver = ResizeObserverStub;
 
 Object.defineProperty(global, 'crypto', { value: webcrypto });
 Object.defineProperty(global, 'TextEncoder', { value: TextEncoder });
+
+/** ReactFlow reads the zoom from this when it measures connection points. jsdom does not have it. */
+window.DOMMatrixReadOnly ??= class {
+  m22 = 1;
+} as unknown as typeof DOMMatrixReadOnly;

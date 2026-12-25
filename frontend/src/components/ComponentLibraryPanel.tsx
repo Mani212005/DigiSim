@@ -1,12 +1,17 @@
 /**
  * @file ComponentLibraryPanel.tsx
- * @description My Library: the elements a user made, to place again, export and import.
+ * @description My Library: the elements a user made, to place again, open, change, delete, export
+ * and import.
  */
 
 import React, { useState } from 'react';
 import type { CustomComponentDefinition } from '../types';
 import { useLibraryElements } from '../hooks/useLibraryElements';
-import { saveElements } from '../logic/library/personalLibrary';
+import { openElement } from '../hooks/useCellNavigation';
+import type { ElementDesign } from '../logic/library/combine';
+import { ELEMENT, elementsIn } from '../logic/library/elements';
+import { deleteElement, isOwn, saveElements } from '../logic/library/personalLibrary';
+import ElementDialog from './ElementDialog';
 import './ComponentLibraryPanel.css';
 
 interface Props {
@@ -36,10 +41,29 @@ export function ComponentLibraryPanel({ onPaletteDragStart, addNode }: Props): R
   const elements = useLibraryElements();
   const [search, setSearch] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
+  const [edited, setEdited] = useState<CustomComponentDefinition | null>(null);
+
+  /** Tell the user when a change could not be stored. */
+  const report = (isStored: boolean): void => setProblem(isStored ? null : 'This browser could not store the change.');
+
+  const applyDesign = ({ name, pins, shape }: ElementDesign): void => {
+    if (!edited) return;
+    // Its contents may have changed since the window opened, so take the element as it is now.
+    const element = elements.find(({ id }) => id === edited.id) ?? edited;
+    report(saveElements([{ ...element, name, pins, symbolShape: shape, updatedAt: new Date().toISOString() }]));
+    setEdited(null);
+  };
+
+  const askToDelete = (element: CustomComponentDefinition): void => {
+    if (window.confirm(`Delete "${element.name}" from My Library? Circuits that use it keep working.`)) report(deleteElement(element));
+  };
 
   const handleExport = (): void => {
+    // An element can be built from others, also from deleted ones. They go along.
+    const inside = elementsIn(elements.flatMap(({ subcircuit }) => subcircuit.nodes)).filter(({ id }) => isOwn(id));
+    const all = Array.from(new Map([...inside, ...elements].map((element) => [element.id, element])).values());
     const link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob([JSON.stringify(elements, null, 2)], { type: 'application/json' }));
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(all, null, 2)], { type: 'application/json' }));
     link.download = 'digisim_library.json';
     link.click();
     URL.revokeObjectURL(link.href);
@@ -98,21 +122,48 @@ export function ComponentLibraryPanel({ onPaletteDragStart, addNode }: Props): R
         </div>
       ) : (
         <div className="category-items">
-          {found.map(({ id, name }) => (
-            <div
-              key={id}
-              role="button"
-              aria-label={`Add ${name}`}
-              className="component-chip custom-chip"
-              draggable
-              onDragStart={(e) => onPaletteDragStart(e, 'customComponent', name, id)}
-              onClick={() => addNode('customComponent', name, id)}
-            >
-              <span className="chip-label">{name}</span>
-            </div>
-          ))}
+          {found.map((element) => {
+            const { id, name } = element;
+            return (
+              <div key={id} className="library-element">
+                <button
+                  className="component-chip custom-chip"
+                  aria-label={`Add ${name}`}
+                  title="Click to place it, or drag it to the canvas"
+                  draggable
+                  onDragStart={(e) => onPaletteDragStart(e, ELEMENT, name, id)}
+                  onClick={() => addNode(ELEMENT, name, id)}
+                >
+                  <span className="chip-label">{name}</span>
+                </button>
+                <div className="library-element__actions">
+                  <button aria-label={`Open ${name}`} title="Look inside and change the circuit" onClick={() => openElement(id)}>
+                    Open
+                  </button>
+                  <button aria-label={`Edit ${name}`} title="Change its name, pins and shape" onClick={() => setEdited(element)}>
+                    Edit
+                  </button>
+                  <button aria-label={`Delete ${name}`} onClick={() => askToDelete(element)}>
+                    Delete
+                  </button>
+                </div>
+              </div>
+            );
+          })}
           {found.length === 0 && <p className="library-empty">Nothing in My Library is called &quot;{search}&quot;.</p>}
         </div>
+      )}
+
+      {edited && (
+        <ElementDialog
+          title={`Edit ${edited.name}`}
+          action="Save"
+          name={edited.name}
+          pins={edited.pins.map((pin) => ({ ...pin, isOptional: false }))}
+          shape={edited.symbolShape}
+          onDone={applyDesign}
+          onClose={() => setEdited(null)}
+        />
       )}
     </div>
   );

@@ -10,6 +10,12 @@ import type { ProjectState } from '../types';
 
 const MAX_STEPS = 50;
 
+/** The steps of one canvas. */
+export interface HistorySteps {
+  past: ProjectState[];
+  future: ProjectState[];
+}
+
 export interface CircuitHistory {
   /**
    * Remember the circuit as it is now, just before changing it. Changes in a row with the same
@@ -20,6 +26,11 @@ export interface CircuitHistory {
   redo: () => void;
   /** Forget everything, for a different circuit. */
   reset: () => void;
+  /** Hand over the steps and start empty, to put them back later. */
+  takeSteps: () => HistorySteps;
+  putSteps: (steps: HistorySteps) => void;
+  /** Whether anything was edited. */
+  hasSteps: () => boolean;
   canUndo: boolean;
   canRedo: boolean;
 }
@@ -70,12 +81,24 @@ export function useCircuitHistory(
 
   const undo = useCallback(() => step(past, future), [step]);
   const redo = useCallback(() => step(future, past), [step]);
+  const putSteps = useCallback(
+    (kept: HistorySteps) => {
+      past.current = kept.past;
+      future.current = kept.future;
+      lastGroup.current = undefined;
+      report();
+    },
+    [report]
+  );
+  const takeSteps = useCallback(() => {
+    const kept = { past: past.current, future: future.current };
+    putSteps({ past: [], future: [] });
+    return kept;
+  }, [putSteps]);
   const reset = useCallback(() => {
-    past.current = [];
-    future.current = [];
-    lastGroup.current = undefined;
-    report();
-  }, [report]);
+    takeSteps();
+  }, [takeSteps]);
+  const hasSteps = useCallback(() => past.current.length + future.current.length > 0, []);
 
-  return { checkpoint, undo, redo, reset, ...steps };
+  return { checkpoint, undo, redo, reset, takeSteps, putSteps, hasSteps, ...steps };
 }

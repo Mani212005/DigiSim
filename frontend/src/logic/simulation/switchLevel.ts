@@ -10,6 +10,7 @@
  */
 
 import type { DigiEdge, DigiNode } from '../../types';
+import { terminalOf } from '../wiring/pins';
 import { supplyVolts } from '../wiring/supplies';
 
 /** Digital net value used by the switch solver. */
@@ -26,7 +27,11 @@ const SWITCH_NODE_TYPES: ReadonlySet<string> = new Set([
   'nmos',
   'pmos',
   'customComponent',
+  'port',
 ]);
+
+/** Net key of an element's pin. Pins have free names, so they are kept apart from the terminals of parts. */
+const pinKey = (nodeId: string, handle: string | null | undefined): string => `${nodeId}/pin:${terminalOf(handle)}`;
 
 /**
  * Normalize a ReactFlow handle into a canonical terminal name.
@@ -85,10 +90,8 @@ function terminalKeyFor(
     return null;
   }
   // customComponent: one net per pin id carried by the handle.
-  if (type === 'customComponent') {
-    if (term === '') return null;
-    return `${node.id}/${term}`;
-  }
+  if (type === 'customComponent') return pinKey(node.id, handle);
+  if (type === 'port') return `${node.id}/port`;
   return null;
 }
 
@@ -141,8 +144,8 @@ export function solveSwitchNets(
       ensure(`${node.id}/d`);
       ensure(`${node.id}/g`);
       ensure(`${node.id}/s`);
-    } else if (type === 'customComponent') {
-      // Pin nets are created lazily from edges below.
+    } else if (type === 'port') {
+      ensure(`${node.id}/port`);
     }
   }
 
@@ -177,14 +180,8 @@ export function solveSwitchNets(
       continue;
     }
     // Lazily register custom pin nets mentioned by this edge.
-    if (src.type === 'customComponent') {
-      const term = normalizeTerminal(edge.sourceHandle);
-      if (term !== '') ensure(`${src.id}/${term}`);
-    }
-    if (tgt.type === 'customComponent') {
-      const term = normalizeTerminal(edge.targetHandle);
-      if (term !== '') ensure(`${tgt.id}/${term}`);
-    }
+    if (src.type === 'customComponent') ensure(pinKey(src.id, edge.sourceHandle));
+    if (tgt.type === 'customComponent') ensure(pinKey(tgt.id, edge.targetHandle));
     union(keyForEdgeEnd(src, edge.sourceHandle), keyForEdgeEnd(tgt, edge.targetHandle));
   }
 
@@ -232,8 +229,8 @@ export function solveSwitchNets(
       if (v && typeof v === 'object') {
         for (const [pinId, pinVal] of Object.entries(v)) {
           const b = asBinary(pinVal);
-          if (b !== null) setDriver(`${node.id}/${pinId}`, b);
-          else if (pinVal === 'X') setDriver(`${node.id}/${pinId}`, 'X');
+          if (b !== null) setDriver(pinKey(node.id, pinId), b);
+          else if (pinVal === 'X') setDriver(pinKey(node.id, pinId), 'X');
         }
       }
     }

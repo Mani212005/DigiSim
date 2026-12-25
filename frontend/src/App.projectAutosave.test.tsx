@@ -9,7 +9,8 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import App from './App';
-import type { DigiNode, ProjectPatch, ProjectsApi } from './types';
+import { findElement, readLibrary } from './logic/library/personalLibrary';
+import type { CustomComponentDefinition, DigiNode, ProjectPatch, ProjectsApi } from './types';
 
 const ROOT_NODES: DigiNode[] = [
   {
@@ -101,7 +102,7 @@ test('opening a cell never autosaves the cell insides as the project', async () 
   render(<App />);
   await openDemoProject();
   drillIntoInverter();
-  expect(await screen.findByText('Top Level Canvas')).toBeInTheDocument();
+  expect(await screen.findByText('Main circuit')).toBeInTheDocument();
 
   await waitPastAutosave();
 
@@ -164,15 +165,15 @@ test('edits inside a cell are refused with a visible message', async () => {
   render(<App />);
   await openDemoProject();
   drillIntoInverter();
-  await screen.findByText(/read-only cell view/i);
+  await screen.findByText(/ready-made cell: you can look/i);
 
   fireEvent.click(screen.getByRole('button', { name: /silicon primitives/i }));
   fireEvent.click(screen.getByRole('button', { name: /add nmos transistor/i }));
-  expect(screen.getByRole('alert')).toHaveTextContent(/edits inside a cell are not saved/i);
+  expect(screen.getByRole('alert')).toHaveTextContent(/ready-made cell cannot be changed/i);
 
   // Back at the top level the root circuit is exactly what was opened.
-  fireEvent.click(screen.getByRole('button', { name: /pop to parent/i }));
-  expect(screen.queryByText(/read-only cell view/i)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  expect(screen.queryByText(/ready-made cell: you can look/i)).not.toBeInTheDocument();
   expect(screen.getByText('2 Nodes')).toBeInTheDocument();
   await waitPastAutosave();
   for (const call of mockApi.update.mock.calls) {
@@ -184,15 +185,15 @@ test('the properties editor is refused inside a cell', async () => {
   render(<App />);
   await openDemoProject();
   drillIntoDigitalComponent();
-  await screen.findByText(/read-only cell view/i);
+  await screen.findByText(/ready-made cell: you can look/i);
 
   act(() => {
     window.dispatchEvent(
-      new CustomEvent('digisim:open-node-properties', { detail: { nodeId: 'cell_nmos' } })
+      new CustomEvent('digisim:open-node-properties', { detail: { nodeId: 'mn1' } })
     );
   });
 
-  expect(screen.getByRole('alert')).toHaveTextContent(/edits inside a cell are not saved/i);
+  expect(screen.getByRole('alert')).toHaveTextContent(/ready-made cell cannot be changed/i);
   expect(
     screen.queryByRole('button', { name: /close properties/i, hidden: true })
   ).not.toBeInTheDocument();
@@ -202,10 +203,10 @@ test('opening a project resets the cell navigation', async () => {
   render(<App />);
   await openDemoProject();
   drillIntoInverter();
-  await screen.findByText(/read-only cell view/i);
+  await screen.findByText(/ready-made cell: you can look/i);
 
   await openDemoProject();
-  await waitFor(() => expect(screen.queryByText(/read-only cell view/i)).not.toBeInTheDocument());
+  await waitFor(() => expect(screen.queryByText(/ready-made cell: you can look/i)).not.toBeInTheDocument());
   expect(mockApi.get).toHaveBeenCalledTimes(2);
   expect(screen.getByText('2 Nodes')).toBeInTheDocument();
 });
@@ -268,71 +269,38 @@ test('accepting a DigiCopilot apply replaces the project and reports it', async 
   expect(screen.getByText('6 Nodes')).toBeInTheDocument();
 });
 
-/** Enter a packaged digital component whose insides hold a clickable input. */
-function drillIntoDigitalComponent(): void {
-  localStorage.setItem(
-    'customComponents',
-    JSON.stringify([
-      {
-        id: 'cc_buffer',
-        name: 'Buffer',
-        subcircuit: {
-          nodes: [
-            {
-              id: 'cell_in',
-              type: 'input',
-              position: { x: 0, y: 0 },
-              data: { label: 'Cell In', value: 0 },
-            },
-            {
-              id: 'cell_nmos',
-              type: 'nmos',
-              position: { x: 150, y: 0 },
-              data: { label: 'Cell NMOS', value: 0 },
-            },
-            {
-              id: 'cell_out',
-              type: 'output',
-              position: { x: 300, y: 0 },
-              data: { label: 'Cell Out', value: 0 },
-            },
-          ],
-          edges: [],
-        },
-      },
-    ])
-  );
+/** Look inside an element, as a double-click on it does. */
+const drillInto = (componentId: string): void => {
   act(() => {
-    window.dispatchEvent(
-      new CustomEvent('digisim:drilldown_digital', {
-        detail: { componentId: 'cc_buffer', nodeId: '101' },
-      })
-    );
+    window.dispatchEvent(new CustomEvent('digisim:drilldown_digital', { detail: { componentId } }));
   });
-}
+};
+
+/** Enter a ready-made cell whose insides hold a clickable input. */
+const drillIntoDigitalComponent = (): void => drillInto('std-not');
 
 test('simulation controls stay live inside a cell and are never saved', async () => {
   render(<App />);
   await openDemoProject();
   drillIntoDigitalComponent();
-  await screen.findByText(/read-only cell view/i);
+  await screen.findByText(/ready-made cell: you can look/i);
 
-  const toggle = screen.getByLabelText(/cell in toggle/i);
+  const toggle = screen.getByLabelText('in toggle');
   expect(toggle).toHaveAttribute('aria-checked', 'false');
   fireEvent.click(toggle);
-  expect(screen.getByLabelText(/cell in toggle/i)).toHaveAttribute('aria-checked', 'true');
+  expect(screen.getByLabelText('in toggle')).toHaveAttribute('aria-checked', 'true');
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 
   // Structural edits in the same cell are still refused.
   fireEvent.click(screen.getByRole('button', { name: /silicon primitives/i }));
   fireEvent.click(screen.getByRole('button', { name: /add nmos transistor/i }));
-  expect(screen.getByRole('alert')).toHaveTextContent(/edits inside a cell are not saved/i);
-  expect(screen.getByText('3 Nodes')).toBeInTheDocument();
+  expect(screen.getByRole('alert')).toHaveTextContent(/ready-made cell cannot be changed/i);
+  expect(screen.getByText('6 Nodes')).toBeInTheDocument();
 
   await waitPastAutosave();
-  fireEvent.click(screen.getByText('Top Level Canvas'));
-  expect(screen.queryByText(/read-only cell view/i)).not.toBeInTheDocument();
-  expect(screen.queryByLabelText(/cell in toggle/i)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByText('Main circuit'));
+  expect(screen.queryByText(/ready-made cell: you can look/i)).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('in toggle')).not.toBeInTheDocument();
   await waitPastAutosave();
 
   for (const call of mockApi.update.mock.calls) {
@@ -343,14 +311,10 @@ test('simulation controls stay live inside a cell and are never saved', async ()
 test('a value edited inside a cell is refused and never reaches undo', async () => {
   render(<App />);
   await openDemoProject();
-  const supply = { id: 'v', type: 'vdd', position: { x: 0, y: 0 }, data: { label: 'VDD', param: 5 } };
-  localStorage.setItem('customComponents', JSON.stringify([{ id: 'cc_v', name: 'Rail', subcircuit: { nodes: [supply], edges: [] } }]));
-  act(() => {
-    window.dispatchEvent(new CustomEvent('digisim:drilldown_digital', { detail: { componentId: 'cc_v', nodeId: '101' } }));
-  });
+  drillIntoDigitalComponent();
   fireEvent.change(await screen.findByLabelText(/^voltage for/i), { target: { value: '3' } });
-  expect(screen.getByRole('alert')).toHaveTextContent(/edits inside a cell are not saved/i);
-  fireEvent.click(screen.getByText('Top Level Canvas'));
+  expect(screen.getByRole('alert')).toHaveTextContent(/ready-made cell cannot be changed/i);
+  fireEvent.click(screen.getByText('Main circuit'));
   fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
   expect(screen.getByText('2 Nodes')).toBeInTheDocument();
 });
@@ -408,15 +372,15 @@ test('double-clicking a transistor inside a cell shows the refusal, not the edit
   const { container } = render(<App />);
   await openDemoProject();
   drillIntoDigitalComponent();
-  await screen.findByText(/read-only cell view/i);
+  await screen.findByText(/ready-made cell: you can look/i);
 
   // The symbol element owns the double-click handler and has no accessible role.
   // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access
-  const symbol = container.querySelector('[data-id="cell_nmos"] .nmos-symbol');
+  const symbol = container.querySelector('[data-id="mn1"] .nmos-symbol');
   expect(symbol).not.toBeNull();
   fireEvent.doubleClick(symbol as Element);
 
-  expect(screen.getByRole('alert')).toHaveTextContent(/edits inside a cell are not saved/i);
+  expect(screen.getByRole('alert')).toHaveTextContent(/ready-made cell cannot be changed/i);
   expect(
     screen.queryByRole('button', { name: /close properties/i, hidden: true })
   ).not.toBeInTheDocument();
@@ -434,13 +398,13 @@ test('DigiCopilot auto-routing inside a cell is refused and never replaces the p
   render(<App />);
   await openDemoProject();
   drillIntoInverter();
-  await screen.findByText(/read-only cell view/i);
+  await screen.findByText(/ready-made cell: you can look/i);
 
   runCopilotAutoRoute();
 
   expect(confirm).not.toHaveBeenCalled();
-  expect(screen.getByRole('alert')).toHaveTextContent(/edits inside a cell are not saved/i);
-  expect(screen.getByText(/read-only cell view/i)).toBeInTheDocument();
+  expect(screen.getByRole('alert')).toHaveTextContent(/ready-made cell cannot be changed/i);
+  expect(screen.getByText(/ready-made cell: you can look/i)).toBeInTheDocument();
   await waitPastAutosave();
   for (const call of mockApi.update.mock.calls) {
     expect(savedIds(call)).toEqual(['101', '102']);
@@ -467,4 +431,93 @@ test('DigiCopilot auto-routing at the root re-arranges the project without askin
   );
   const last = mockApi.update.mock.calls[mockApi.update.mock.calls.length - 1];
   expect(savedIds(last)).toEqual(['101', '102']);
+});
+
+describe("the user's own elements", () => {
+  const OWN: CustomComponentDefinition = {
+    id: 'own',
+    name: 'Mine',
+    category: 'My Library',
+    pins: [
+      { id: 'a', label: 'A', type: 'INPUT', side: 'LEFT' },
+      { id: 'y', label: 'Y', type: 'OUTPUT', side: 'RIGHT' },
+    ],
+    subcircuit: {
+      nodes: [
+        { id: 'a', type: 'input', position: { x: 0, y: 0 }, data: { label: 'A', value: 0 } },
+        { id: 'g', type: 'notGate', position: { x: 100, y: 0 }, data: { label: 'G', value: 0 } },
+        { id: 'y', type: 'output', position: { x: 200, y: 0 }, data: { label: 'Y', value: 0 } },
+      ],
+      edges: [
+        { id: 'e1', source: 'a', target: 'g', targetHandle: 'a' },
+        { id: 'e2', source: 'g', target: 'y' },
+      ],
+    },
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  };
+  const PLACED: DigiNode = { id: '103', type: 'customComponent', position: { x: 0, y: 200 }, data: { label: 'Mine', value: {}, subcircuitRef: 'own' } };
+  const lastSaved = (): ProjectPatch['state'] => mockApi.update.mock.calls[mockApi.update.mock.calls.length - 1]?.[1].state;
+
+  /** Open the project with the element in it, in a browser that has never seen the element. */
+  const openWithElement = async (): Promise<void> => {
+    const folder = { id: 7, name: 'Demo', description: '', created_at: '', updated_at: '', revision: 1 };
+    mockApi.get.mockResolvedValue({ ...folder, state: { nodes: [...ROOT_NODES, PLACED], edges: [], elements: [OWN] } });
+    render(<App />);
+    await openDemoProject();
+  };
+
+  test('come along with a project, and are changed for every copy from the inside', async () => {
+    await openWithElement();
+    expect(readLibrary().map(({ name }) => name)).toEqual(['Mine']);
+
+    drillInto('own');
+    fireEvent.click(screen.getByRole('button', { name: /silicon primitives/i }));
+    fireEvent.click(screen.getByRole('button', { name: /add nmos transistor/i }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByText('3 Nodes')).toBeInTheDocument();
+    expect(findElement('own')?.subcircuit.nodes).toHaveLength(4);
+
+    await waitPastAutosave();
+    expect(lastSaved()?.nodes.map(({ id }) => id)).toEqual(['101', '102', '103']);
+    expect(lastSaved()?.elements?.[0].subcircuit.nodes).toHaveLength(4);
+  });
+
+  test('undo inside one stays inside, and outside it is as before', async () => {
+    await openWithElement();
+    fireEvent.click(screen.getByRole('button', { name: /silicon primitives/i }));
+    fireEvent.click(screen.getByRole('button', { name: /add nmos transistor/i }));
+    drillInto('own');
+    fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+    expect(screen.getByText('3 Nodes')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /add pmos transistor/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Main circuit' }));
+    expect(screen.getByText('4 Nodes')).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+    expect(screen.getByText('3 Nodes')).toBeInTheDocument();
+    expect(findElement('own')?.subcircuit.nodes).toHaveLength(4);
+  });
+
+  test('cannot be put inside themselves', async () => {
+    await openWithElement();
+    drillInto('own');
+    fireEvent.click(screen.getByRole('button', { name: /silicon primitives/i }));
+    fireEvent.click(screen.getByText('My Library'));
+    fireEvent.click(screen.getByRole('button', { name: 'Add Mine' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('An element cannot contain itself.');
+    expect(screen.getByText('3 Nodes')).toBeInTheDocument();
+  });
+
+  test('changes are kept when the tab closes while one is open', async () => {
+    await openWithElement();
+    drillInto('own');
+    fireEvent.click(screen.getByRole('button', { name: /silicon primitives/i }));
+    fireEvent.click(screen.getByRole('button', { name: /add nmos transistor/i }));
+    await act(async () => {
+      window.dispatchEvent(new Event('pagehide'));
+    });
+    expect(findElement('own')?.subcircuit.nodes).toHaveLength(4);
+    expect(lastSaved()?.elements?.[0].subcircuit.nodes).toHaveLength(4);
+  });
 });

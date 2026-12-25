@@ -5,6 +5,7 @@
  */
 
 import type { DigiNode } from '../../types';
+import { findElement } from '../library/personalLibrary';
 
 /** Node type of the dot where wires join. It is one point, not a part. */
 export const JUNCTION = 'junction';
@@ -38,7 +39,11 @@ export function pinRole(node: DigiNode, { handle, type }: Pick<Pin, 'handle' | '
   if (part === 'input') return 'out';
   if (part === 'output') return 'in';
   if (isGate(part)) return handle === 'a' || handle === 'b' || type === 'target' ? 'in' : 'out';
-  if (part === 'customComponent') return handle?.startsWith('t:') ? 'in' : 'out';
+  if (part === 'customComponent') {
+    const pin = findElement(node.data.subcircuitRef)?.pins.find(({ id }) => id === terminalOf(handle));
+    if (pin?.type === 'BIDIRECTIONAL') return 'both';
+    return handle?.startsWith('t:') ? 'in' : 'out';
+  }
   return 'both';
 }
 

@@ -17,6 +17,9 @@ type Library = readonly CustomComponentDefinition[];
 
 const EMPTY: Library = [];
 let storedText: string | null = null;
+/** Everything stored, with the deleted elements that circuits may still use. */
+let stored: Library = EMPTY;
+/** What the user sees. */
 let elements: Library = EMPTY;
 
 const shippedText = new Map(STANDARD_CELL_DEFS.map((cell) => [cell.id, JSON.stringify(cell)]));
@@ -24,22 +27,29 @@ const shippedText = new Map(STANDARD_CELL_DEFS.map((cell) => [cell.id, JSON.stri
 /** Whether an element is a ready-made gate exactly as it was shipped. One that was changed is the user's. */
 const isShipped = (element: CustomComponentDefinition): boolean => shippedText.get(element.id) === JSON.stringify(element);
 
-/** The user's elements. The same array until the library changes. */
-export function readLibrary(): Library {
+/** Read the stored elements, once per change. */
+function readStored(): Library {
   let text: string | null = null;
   try {
     text = localStorage.getItem(KEY);
   } catch {
     /* storage unavailable: the library is empty */
   }
-  if (text === storedText) return elements;
+  if (text === storedText) return stored;
   storedText = text;
   try {
     const parsed: unknown = JSON.parse(text ?? '[]');
-    elements = Array.isArray(parsed) ? parsed.filter((element) => !isShipped(element)) : EMPTY;
+    stored = Array.isArray(parsed) ? parsed.filter((element) => !isShipped(element)) : EMPTY;
   } catch {
-    elements = EMPTY;
+    stored = EMPTY;
   }
+  elements = stored.filter(({ deleted }) => !deleted);
+  return stored;
+}
+
+/** The user's elements. The same array until the library changes. */
+export function readLibrary(): Library {
+  readStored();
   return elements;
 }
 
@@ -64,7 +74,7 @@ function writeLibrary(next: Library): boolean {
  * @returns False when the browser could not store them
  */
 export function saveElements(added: Library): boolean {
-  return writeLibrary(Array.from(new Map([...readLibrary(), ...added].map((element) => [element.id, element])).values()));
+  return writeLibrary(Array.from(new Map([...readStored(), ...added].map((element) => [element.id, element])).values()));
 }
 
 /**
@@ -74,14 +84,61 @@ export function saveElements(added: Library): boolean {
  */
 export function findElement(id: string | undefined): CustomComponentDefinition | undefined {
   const isIt = (element: CustomComponentDefinition): boolean => element.id === id;
-  return readLibrary().find(isIt) ?? STANDARD_CELL_DEFS.find(isIt);
+  return readStored().find(isIt) ?? STANDARD_CELL_DEFS.find(isIt);
+}
+
+/** Whether the user may change an element. The ready-made gates of older circuits stay as they are. */
+export const isOwn = (id: string): boolean => readStored().some((element) => element.id === id);
+
+/**
+ * Take an element out of My Library. Circuits and elements that use it keep working.
+ * @param element - Element to delete
+ * @returns False when the browser could not store the change
+ */
+export const deleteElement = (element: CustomComponentDefinition): boolean =>
+  saveElements([{ ...element, deleted: true, updatedAt: new Date().toISOString() }]);
+
+/**
+ * Take over the elements that came with a circuit, as when a project is opened in another browser.
+ * What this browser already has stays, unless the circuit brings a newer version.
+ * @param brought - Elements stored with the circuit
+ */
+export function adoptElements(brought: Library): void {
+  const isNews = (element: CustomComponentDefinition): boolean => {
+    const own = readStored().find(({ id }) => id === element.id);
+    return !own || element.updatedAt > own.updatedAt;
+  };
+  const news = brought.filter(isNews);
+  if (news.length > 0) saveElements(news);
+}
+
+/**
+ * Remember an answer about each element until the library changes.
+ * @param compute - Works the answer out
+ * @param whileComputing - Answer for an element that is found inside itself
+ * @returns The remembering function
+ */
+export function perLibrary<T>(compute: (element: CustomComponentDefinition) => T, whileComputing: T): (element: CustomComponentDefinition) => T {
+  let library = stored;
+  let known = new Map<string, T>();
+  return (element) => {
+    if (library !== readStored()) {
+      library = readStored();
+      known = new Map();
+    }
+    if (!known.has(element.id)) {
+      known.set(element.id, whileComputing);
+      known.set(element.id, compute(element));
+    }
+    return known.get(element.id)!;
+  };
 }
 
 /** Take the ready-made gates out of a library that still holds them. Does nothing the second time. */
 export function removeShippedCells(): void {
   try {
     if (localStorage.getItem(OLD_SEED_KEY) === null) return;
-    if (writeLibrary(readLibrary())) localStorage.removeItem(OLD_SEED_KEY);
+    if (writeLibrary(readStored())) localStorage.removeItem(OLD_SEED_KEY);
   } catch {
     /* storage unavailable: nothing is stored either */
   }

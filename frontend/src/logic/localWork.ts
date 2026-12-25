@@ -5,6 +5,8 @@
  */
 
 import type { DigiEdge, DigiNode, ProjectState } from '../types';
+import { elementsIn } from './library/elements';
+import { isOwn } from './library/personalLibrary';
 
 const DRAFT_KEY = 'digisim.draft';
 const LAST_PROJECT_KEY = 'digisim.lastProject';
@@ -42,15 +44,18 @@ const isCircuit = (state: ProjectState | null | undefined): state is ProjectStat
 
 /**
  * Keep what defines a circuit and drop what the canvas adds while showing it, so
- * that clicking or opening a circuit does not count as changing it.
+ * that clicking or opening a circuit does not count as changing it. The user's own elements go
+ * along, so that the circuit also opens in a browser without them.
  * @param nodes - Canvas nodes
  * @param edges - Canvas edges
  * @returns The circuit to store
  */
 export function toStoredCircuit(nodes: DigiNode[], edges: DigiEdge[]): ProjectState {
+  const elements = elementsIn(nodes).filter(({ id }) => isOwn(id));
   return {
     nodes: nodes.map(({ selected, dragging, width, height, positionAbsolute, ...node }) => node),
     edges: edges.map(({ selected, ...edge }) => edge),
+    ...(elements.length > 0 && { elements }),
   };
 }
 

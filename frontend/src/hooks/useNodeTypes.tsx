@@ -24,6 +24,7 @@ import {
   GroundNode,
   InductorNode,
   LedNode,
+  PortNode,
   PotentiometerNode,
   ResistorNode,
   SupplyNode,
@@ -78,6 +79,7 @@ export function useNodeTypes(updateNodeData: UpdateNodeData, libraryApi: ReturnT
         <SupplyNode id={props.id} data={props.data} updateNodeData={updateNodeData} />
       ),
       ground: GroundNode,
+      port: PortNode,
       clockSource: (props: NodeProps<NodeData>) => (
         <ClockSourceNode id={props.id} data={props.data} updateNodeData={updateNodeData} />
       ),

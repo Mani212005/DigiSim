@@ -6,6 +6,8 @@
  * (src/logic/simulation/) so gate logic is never duplicated.
  */
 
+import { definitionOf } from './library/elements';
+import { terminalOf } from './wiring/pins';
 import { runSimulation } from './simulation';
 import { extract } from './wiring/editWires';
 import { electricalCircuit, electricalEdges } from './wiring/nets';
@@ -214,11 +216,23 @@ export function buildNetlist(
     }
   }
 
+  /** Net on each output of a part. An element can have several, told apart by their pin. */
+  const outputNets = (id: string): Map<string, string> => {
+    const name = netName.get(id) ?? '?';
+    const node = nodeById.get(id);
+    const pins = (node && definitionOf(node)?.pins.filter(({ type }) => type !== 'INPUT')) ?? [];
+    return new Map(pins.length > 1 ? pins.map((pin) => [pin.id, `${name}.${pin.label}`]) : [['', name]]);
+  };
+  const netFrom = ({ source, sourceHandle }: DigiEdge): string => {
+    const nets = outputNets(source);
+    return nets.get(terminalOf(sourceHandle)) ?? nets.get('') ?? '?';
+  };
+
   const incoming = (targetId: string): string[] =>
     localEdges
       .filter((e) => e.target === targetId)
       .sort((a, b) => (a.targetHandle ?? '').localeCompare(b.targetHandle ?? ''))
-      .map((e) => netName.get(e.source) ?? '?');
+      .map(netFrom);
 
   const components: NetlistComponent[] = [];
   let uCounter = 0;
@@ -236,9 +250,9 @@ export function buildNetlist(
     } else {
       components.push({
         ref: `U${(uCounter += 1)}`,
-        type: netlistType(node.type),
+        type: definitionOf(node)?.name ?? netlistType(node.type),
         inputs: incoming(id),
-        output: netName.get(id) ?? null,
+        output: netName.has(id) ? Array.from(outputNets(id).values()).join(', ') : null,
       });
     }
   }

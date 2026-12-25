@@ -1864,30 +1864,37 @@
 
 /* ---------- Showcase & Tour Quick Launch Navbar Buttons ---------- */
 
-.hierarchy-breadcrumbs {
-  position: absolute;
-  top: 10px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 10;
-  background: rgba(30, 30, 30, 0.8);
-  padding: 8px 16px;
-  border-radius: 20px;
+.element-path {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  backdrop-filter: blur(4px);
-  border: 1px solid #444;
-  color: #ccc;
-  font-size: 14px;
+  gap: 6px 12px;
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel-solid);
+  color: var(--muted);
+  font-size: 13px;
 }
-.breadcrumb {
+.element-path ol {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.element-path li + li::before {
+  content: '›';
+  margin: 0 8px;
+}
+.element-path strong {
+  color: var(--text);
+}
+.element-path button {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
   cursor: pointer;
-  color: #88c0d0;
-}
-.breadcrumb:hover {
-  text-decoration: underline;
-}
-.breadcrumb-separator {
-  color: #888;
 }

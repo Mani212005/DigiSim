@@ -21,6 +21,7 @@ export const ANALOG_TYPES: ReadonlySet<string> = new Set([
   'nmos',
   'pmos',
   'subckt',
+  'port',
 ]);
 
 /** One electrically independent sub-circuit of the canvas. */

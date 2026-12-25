@@ -39,6 +39,35 @@
   align-items: center;
   gap: 8px;
 }
+.library-element {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+.library-element .custom-chip {
+  width: 100%;
+  font: inherit;
+  text-align: left;
+}
+.library-element__actions {
+  display: flex;
+  gap: 4px;
+}
+.library-element__actions button {
+  flex: 1;
+  padding: 4px 0;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.library-element__actions button:hover {
+  color: var(--text);
+}
 .library-empty {
   color: var(--muted);
   font-size: 12px;

@@ -5,6 +5,7 @@
  */
 
 import type { DigiEdge, DigiNode } from '../../types';
+import { levelAt } from '../../logic/simulation/digital';
 import { isJunction } from '../../logic/wiring/pins';
 
 /**
@@ -17,8 +18,10 @@ import { isJunction } from '../../logic/wiring/pins';
 export function drawnWires(nodes: DigiNode[], edges: DigiEdge[], targetId?: string): DigiEdge[] {
   const byId = new Map(nodes.map((node) => [node.id, node]));
   return edges.map((edge) => {
-    const ends = [byId.get(edge.source), byId.get(edge.target)];
-    const isOn = (ends.find(isJunction) ?? ends[0])?.data.value === 1;
+    const [source, target] = [byId.get(edge.source), byId.get(edge.target)];
+    // A dot and an output show the level of their wire. Otherwise ask what drives it.
+    const reader = [source, target].find((node) => isJunction(node) || node?.type === 'output');
+    const isOn = (reader ? reader.data.value : source && levelAt(source, edge.sourceHandle)) === 1;
     return {
       ...edge,
       type: 'wire',

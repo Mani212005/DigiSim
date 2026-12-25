@@ -1,0 +1,76 @@
+.element-symbol {
+  position: relative;
+  color: #e2e8f0;
+}
+.element-symbol svg {
+  display: block;
+  overflow: visible;
+}
+.element-symbol path {
+  fill: #1e293b;
+  stroke: #94a3b8;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.selected .element-symbol path {
+  stroke: #38bdf8;
+}
+.element-symbol__name {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}
+/* The middle of a triangle is nearer to its flat side. */
+.element-symbol--triangle .element-symbol__name {
+  right: 32%;
+}
+.element-symbol__pin {
+  position: absolute;
+  font-size: 10px;
+  line-height: 1;
+  color: #cbd5e1;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.element-symbol__pin--left {
+  transform: translate(8px, -50%);
+}
+.element-symbol__pin--right {
+  transform: translate(calc(-100% - 8px), -50%);
+}
+.element-symbol__pin--top {
+  transform: translate(-50%, 8px);
+}
+.element-symbol__pin--bottom {
+  transform: translate(-50%, calc(-100% - 8px));
+}
+/* Beside the line to the pin, not on it. */
+.element-symbol--triangle .element-symbol__pin--right {
+  transform: translate(-100%, calc(-100% - 6px));
+}
+.element-symbol--triangle .element-symbol__pin--top {
+  transform: translate(6px, 0);
+}
+.element-symbol--triangle .element-symbol__pin--bottom {
+  transform: translate(6px, -100%);
+}
+.element-symbol__handle.react-flow__handle {
+  width: 10px;
+  height: 10px;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid #0f172a;
+  background: #94a3b8;
+}
+.element-missing {
+  padding: 12px;
+  border: 1.5px dashed #f87171;
+  color: #fca5a5;
+  font-size: 12px;
+}

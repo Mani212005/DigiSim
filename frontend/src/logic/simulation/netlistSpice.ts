@@ -7,6 +7,7 @@
  */
 
 import type { DigiEdge, DigiNode, NetlistSpiceOptions } from '../../types';
+import { openAll } from '../library/elements';
 import { electricalCircuit } from '../wiring/nets';
 import { isSupply, supplyName, supplyVolts } from '../wiring/supplies';
 import { terminalsOfNode } from './mna';
@@ -188,16 +189,17 @@ function bulkNet(node: DigiNode, nodes: DigiNode[], getNet: (nodeId: string, ter
 /**
  * Emit a standard SPICE (.cir) netlist representation of the circuit.
  *
- * @param nodes - Array of schematic nodes
- * @param edges - Array of schematic edges
+ * @param canvasNodes - Array of schematic nodes
+ * @param canvasEdges - Array of schematic edges
  * @param options - Netlist generation parameters (title, format, etc.)
  * @returns Multi-line SPICE .cir string
  */
 export function generateSpiceNetlist(
-  nodes: DigiNode[],
-  edges: DigiEdge[],
+  canvasNodes: DigiNode[],
+  canvasEdges: DigiEdge[],
   options: NetlistSpiceOptions = {}
 ): string {
+  const { nodes, edges } = openAll({ nodes: canvasNodes, edges: canvasEdges });
   const title = options.title ?? 'DigiSim Circuit SPICE Netlist';
   const netMap = buildNetMap(nodes, edges);
   const getNet = (nodeId: string, terminal: string): string =>
@@ -309,16 +311,17 @@ export function generateSpiceNetlist(
 /**
  * Emit a Cadence Spectre native syntax netlist representation of the circuit.
  *
- * @param nodes - Array of schematic nodes
- * @param edges - Array of schematic edges
+ * @param canvasNodes - Array of schematic nodes
+ * @param canvasEdges - Array of schematic edges
  * @param options - Netlist options
  * @returns Multi-line Spectre native netlist string
  */
 export function generateSpectreNetlist(
-  nodes: DigiNode[],
-  edges: DigiEdge[],
+  canvasNodes: DigiNode[],
+  canvasEdges: DigiEdge[],
   options: NetlistSpiceOptions = {}
 ): string {
+  const { nodes, edges } = openAll({ nodes: canvasNodes, edges: canvasEdges });
   const title = options.title ?? 'DigiSim Circuit Spectre Netlist';
   const netMap = buildNetMap(nodes, edges);
   const getNet = (nodeId: string, terminal: string): string =>

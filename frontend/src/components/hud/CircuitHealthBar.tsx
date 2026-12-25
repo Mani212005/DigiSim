@@ -6,6 +6,8 @@
  */
 
 import React, { useMemo, useState } from 'react';
+import { partName, pinNode } from '../../logic/library/elements';
+import { findElement } from '../../logic/library/personalLibrary';
 import { electricalCircuit, findNets } from '../../logic/wiring/nets';
 import { pinRole } from '../../logic/wiring/pins';
 import type {
@@ -96,6 +98,31 @@ export function detectCircuitIssues(canvasNodes: DigiNode[], canvasEdges: DigiEd
           type: 'floating_input',
           nodeId: node.id,
           message: `Floating input on ${node.data.label}`,
+        });
+      }
+    }
+
+    // An element needs every input, and its definition.
+    if (t === 'customComponent') {
+      const element = findElement(node.data.subcircuitRef);
+      if (!element) {
+        issues.push({
+          id: `missing-${node.id}`,
+          type: 'missing_element',
+          nodeId: node.id,
+          message: `${node.data.label} is not in this browser's library`,
+        });
+      }
+      const inputs = targetEdges.get(node.id) ?? new Set();
+      for (const { id, label, type } of element?.pins ?? []) {
+        const isRail = type === 'INPUT' && pinNode(element!, id)?.type !== 'input';
+        if (type !== 'INPUT' || isRail || inputs.has(`t:${id}`)) continue;
+        issues.push({
+          id: `float-in-${id}-${node.id}`,
+          type: 'floating_input',
+          nodeId: node.id,
+          handleId: `t:${id}`,
+          message: `Floating input pin ${label} on ${partName(node)}`,
         });
       }
     }
