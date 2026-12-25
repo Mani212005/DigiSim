@@ -1,6 +1,6 @@
 /**
  * @file useSignalHistory.ts
- * @description The history of every Input and Output on the canvas, for drawing signals over time.
+ * @description The history of the signals on the canvas, for drawing them over time.
  */
 
 import { useEffect, useState, useSyncExternalStore } from 'react';
@@ -27,3 +27,7 @@ export function useSignalHistory(isRunning: boolean, circuitKey: string): Signal
 /** The recorded signals, up to date. Only the component that asks for them draws again. */
 export const useSignals = (history: SignalHistory): ReturnType<SignalHistory['signals']> =>
   useSyncExternalStore(history.subscribe, history.signals);
+
+/** What the user picked to record, up to date. */
+export const useWatched = (history: SignalHistory): ReturnType<SignalHistory['watched']> =>
+  useSyncExternalStore(history.subscribe, history.watched);

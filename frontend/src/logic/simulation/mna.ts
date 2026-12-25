@@ -64,6 +64,7 @@ const TERMINALS: Record<string, string[]> = {
   ground: ['gnd'],
   port: ['port'],
   output: ['a'],
+  driver: ['out'],
   nmos: ['d', 'g', 's', 'b'],
   pmos: ['s', 'g', 'd', 'b'],
 };
@@ -86,6 +87,9 @@ export function terminalsOfNode(node: DigiNode): readonly string[] {
   }
   return TERMINALS[node.type ?? ''] ?? ['a', 'b'];
 }
+
+/** A gate, Input or clock as the analog side sees it: `param` volts to ground, like a board's pin. */
+export const DRIVER = 'driver';
 
 /** Net that supply symbols return to, whether or not a ground symbol is drawn. */
 const IMPLICIT_GROUND = 'ground';
@@ -224,7 +228,7 @@ export function solveAnalogIsland(
       parent.set(key, key);
     }
   }
-  if (nodes.some(isSupply)) parent.set(IMPLICIT_GROUND, IMPLICIT_GROUND);
+  if (nodes.some((node) => isSupply(node) || node.type === DRIVER)) parent.set(IMPLICIT_GROUND, IMPLICIT_GROUND);
   const find = (key: string): string => {
     let root = key;
     while (parent.get(root) !== root) root = parent.get(root)!;
@@ -267,11 +271,17 @@ export function solveAnalogIsland(
       }
     }
   }
+  // Without any ground, the first battery's negative side is ground, as it is for logic levels.
+  const battery = nodes.find(({ type }) => type === 'vsource');
+  if (battery && groundKeys.length === 1 && groundKeys[0] === IMPLICIT_GROUND && !nodes.some(isSupply)) groundKeys.push(`${battery.id}/neg`);
   for (let i = 1; i < groundKeys.length; i++) union(groundKeys[0], groundKeys[i]);
 
   // Board pin drives (power rails + configured GPIO), evaluated at sim time.
   const drives: { nodeId: string; terminal: string; drive: PinDrive }[] = [];
   for (const node of nodes) {
+    if (node.type === DRIVER) {
+      drives.push({ nodeId: node.id, terminal: 'out', drive: { volts: node.data.param ?? 0, ohms: GPIO_R, pwm: false, duty: 100 } });
+    }
     if (node.type !== 'hardware') continue;
     const logicVoltage = node.data.logicVoltage ?? DEFAULT_LOGIC_V;
     for (const pin of node.data.pins ?? []) {
@@ -552,7 +562,8 @@ export function solveAnalogIsland(
         // Symbols wired together share the current.
         out.current = Math.abs(voltages[netCount - 1 + index] ?? 0) / nodeIds.length;
         out.voltageDrop = volts;
-      } else if (type === 'hardware') {
+      } else if (type === 'hardware' || type === DRIVER) {
+        if (type === DRIVER) out.voltageDrop = voltageAt(node.id, 'out');
         // Board supply current: sum of what its driven pins push/sink.
         let total = 0;
         for (const { nodeId, terminal, drive } of drives) {
