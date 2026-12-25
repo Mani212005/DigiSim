@@ -36,7 +36,6 @@
   
   --font-ui: 'Inter', -apple-system, sans-serif;
   --font-mono: 'Fira Code', monospace;
-  --font-cursive: var(--font-ui); /* Removing old cursive font overrides */
 }
 
 * {
@@ -84,7 +83,7 @@ h1, h2, h3 {
   line-height: 1.5 !important;
 }
 
-.brand-name, .sidebar-view-title, .sidebar-head__title, .modal-title, .netlist-panel__title {
+.sidebar-view-title, .sidebar-head__title {
   font-family: var(--font-ui) !important;
   color: var(--text) !important;
   text-shadow: none !important;
@@ -92,20 +91,13 @@ h1, h2, h3 {
 }
 
 /* Clear all the old forced bright green backgrounds */
-.navbar, 
-.sidebar, 
-.sidebar-head, 
+.navbar,
+.sidebar,
+.sidebar-head,
 .sidebar-footer,
-.panel-resizer, 
+.panel-resizer,
 .terminal-panel,
-.projects-modal,
-.projects-modal__content,
-.inventory-modal,
-.inventory-modal__content,
-.camera-capture,
-.detection-review,
-.netlist-panel,
-.netlist-panel__content {
+.netlist-panel {
   background-color: var(--panel) !important;
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
@@ -114,18 +106,16 @@ h1, h2, h3 {
 }
 
 /* Undo slate-900 override */
-.navbar *, 
-.sidebar *, 
+.navbar *,
+.sidebar *,
 .terminal-panel *,
-.netlist-panel *,
-.projects-modal *,
-.inventory-modal * {
+.netlist-panel * {
   color: inherit !important;
 }
 
 /* Input Fields and Select lists styling inside contrast panels */
-input, 
-select, 
+input,
+select,
 textarea {
   background-color: rgba(0, 0, 0, 0.2) !important;
   color: var(--text) !important;
@@ -133,12 +123,12 @@ textarea {
   border-radius: 4px;
 }
 
-input::placeholder, 
+input::placeholder,
 textarea::placeholder {
   color: var(--muted) !important;
 }
 
-.brand-tag, .sidebar-menu-btn__sub, .palette-entry__hint {
+.brand-tag, .sidebar-menu-btn__sub {
   color: var(--muted) !important;
 }
 
@@ -148,16 +138,6 @@ textarea::placeholder {
 }
 .sidebar-menu-btn:hover, .sidebar-back-btn:hover {
   background-color: rgba(255, 255, 255, 0.05) !important;
-}
-
-.reactflow__controls-button {
-  background-color: var(--glass-bg) !important;
-  backdrop-filter: blur(8px);
-  fill: var(--text) !important;
-  border-color: var(--border) !important;
-}
-.reactflow__controls-button:hover {
-  background-color: rgba(255, 255, 255, 0.1) !important;
 }
 
 .reactflow-wrapper *,
@@ -234,50 +214,8 @@ textarea::placeholder {
   box-sizing: border-box;
 }
 
-/* Floating Toolbar */
-.selection-toolbar {
-  background: var(--glass-bg) !important;
-  backdrop-filter: blur(12px) !important;
-  border: 1px solid var(--glass-border) !important;
-  box-shadow: var(--glass-shadow) !important;
-  border-radius: 9999px !important;
-  padding: 0.5rem !important;
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-}
-.selection-toolbar__btn {
-  background: transparent !important;
-  border: none !important;
-  color: var(--text) !important;
-  cursor: pointer;
-}
-.selection-toolbar__btn:hover {
-  background: rgba(255, 255, 255, 0.1) !important;
-}
-
-/* Palette chip matching the design system */
-.palette-chip {
-  background: rgba(255, 255, 255, 0.03) !important;
-  border: 1px solid var(--border) !important;
-  border-radius: 8px !important;
-  padding: 0.75rem !important;
-  display: flex !important;
-  flex-direction: column !important;
-  align-items: center !important;
-  gap: 0.5rem !important;
-  cursor: grab !important;
-  transition: all 0.2s !important;
-}
-
-.palette-chip:hover {
-  background: rgba(255, 255, 255, 0.08) !important;
-  border-color: rgba(255, 255, 255, 0.2) !important;
-  transform: translateY(-2px) !important;
-}
-
 /* ---------- Cadence Virtuoso Pure Vector Schematic Nodes (No Card Box) ---------- */
-.gate-node, .io-node, .analog-node, .hardware-node, .cad-node, .node-card {
+.cad-node, .node-card {
   background: transparent !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
@@ -294,16 +232,12 @@ textarea::placeholder {
   outline: none !important;
 }
 
-.react-flow__node.selected .gate-node,
-.react-flow__node.selected .io-node,
-.react-flow__node.selected .analog-node,
-.react-flow__node.selected .hardware-node,
 .react-flow__node.selected .cad-node {
   outline: 1px dashed rgba(56, 189, 248, 0.45) !important;
   outline-offset: 4px !important;
 }
 
-.gate-node__label, .io-node__label, .analog-node__label, .node-header {
+.node-header {
   background: transparent !important;
   padding: 0 !important;
   font-size: 0.62rem !important;
@@ -339,15 +273,6 @@ textarea::placeholder {
   transform: scale(1.3) !important;
 }
 
-/* IO Node internal layout override */
-.io-node__body {
-  padding: 1rem;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  width: 100%;
-}
-
 .toggle {
   width: 40px;
   height: 20px;
@@ -358,19 +283,6 @@ textarea::placeholder {
   border: none;
   padding: 0;
 }
-.toggle-track { display: none; }
-.toggle-thumb {
-  width: 16px !important;
-  height: 16px !important;
-  background: white !important;
-  border-radius: 50% !important;
-  position: absolute !important;
-  top: 2px !important;
-  left: 2px !important;
-  transition: all 0.2s !important;
-}
-.io-node--on .toggle { background: var(--signal) !important; }
-.io-node--on .toggle-thumb { left: 22px !important; transform: none !important; }
 
 /* Output LED */
 .led {
@@ -380,11 +292,6 @@ textarea::placeholder {
   background: var(--stroke-idle) !important;
   border: 2px solid rgba(0,0,0,0.5) !important;
   margin: 1rem auto;
-}
-.io-node--on .led {
-  background: var(--danger) !important;
-  box-shadow: 0 0 15px var(--danger) !important;
-  border-color: rgba(255,255,255,0.2) !important;
 }
 
 /* Custom Edge Styles for Wires */
@@ -397,11 +304,6 @@ textarea::placeholder {
   stroke: #00F0FF !important;
   stroke-width: 3 !important;
   filter: drop-shadow(0 0 8px rgba(0, 240, 255, 0.5)) !important;
-}
-
-.edge-clock .react-flow__edge-path {
-  stroke: #FFB300 !important;
-  filter: drop-shadow(0 0 6px rgba(255, 179, 0, 0.5)) !important;
 }
 
 /* GateShell CAD Styles */
