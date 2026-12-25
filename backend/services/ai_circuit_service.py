@@ -28,13 +28,11 @@ def generate_subcircuit_from_photo(image_b64: str, prompt: str = "") -> Dict[str
         return _fallback_mock_response()
 
     genai.configure(api_key=api_key)
-    # Gemini 3.1 Pro (or fallback to 1.5 Pro)
-    model_name = "gemini-1.5-pro"  # Use available model
+    model_name = "gemini-1.5-pro"
 
     try:
         model = genai.GenerativeModel(model_name)
     except Exception:
-        # Fallback if model not available
         return _fallback_mock_response()
 
     image_bytes = base64.b64decode(image_b64)

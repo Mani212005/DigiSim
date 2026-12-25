@@ -18,4 +18,3 @@ SCHEMA = load_schema()
 TIER_A: tuple[str, ...] = tuple(c.name for c in SCHEMA.classes_up_to("A"))
 CLASS_ID: dict[str, int] = {c.name: c.id for c in SCHEMA.classes}
 NODE_TYPE: dict[str, str] = {c.name: c.node_type for c in SCHEMA.classes}
-TERMINALS: dict[str, tuple[str, ...]] = {c.name: c.terminals for c in SCHEMA.classes}
