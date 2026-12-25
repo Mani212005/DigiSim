@@ -18,7 +18,6 @@ REVIEW_DIR = DATA_ROOT / "review"
 
 # Committed artefacts (scripts, manifests, hashes, licences, our own labels). No images.
 MANIFEST_PATH = ML_DIR / "data_manifest.json"
-LICENSES_PATH = ML_DIR / "DATA_LICENSES.md"
 FET_POLARITY_PATH = ML_DIR / "real_data" / "labels" / "fet_polarity.json"
 SAMPLE_LABELS_PATH = ML_DIR / "real_data" / "labels" / "sample_labels.json"
 
