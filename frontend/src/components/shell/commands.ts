@@ -166,14 +166,21 @@ export function matchScore(typed: string, text: string): number {
   return found === query.length && closeness > 0.5 ? closeness * 50 : 0;
 }
 
+/** Adding a part is the most common wish, so a part wins from an action that fits about as well. */
+const PARTS_FIRST = 150;
+
 /** Commands that fit what was typed, best first. Everything, in its own order, when nothing was typed. */
 export function findCommands(commands: Command[], typed: string): Command[] {
   if (!typed.trim()) return commands;
-  const score = ({ title, description = '', keywords = '', group }: Command): number =>
-    matchScore(typed, title) * 3 +
-    Math.max(...keywords.split(' ').map((word) => matchScore(typed, word))) * 1.2 +
-    (description.toLowerCase().includes(typed.trim().toLowerCase()) ? 100 : 0) +
-    (group.toLowerCase().startsWith(typed.trim().toLowerCase()) ? 100 : 0);
+  const query = typed.trim().toLowerCase();
+  const score = ({ title, description = '', keywords = '', group }: Command): number => {
+    const fit =
+      matchScore(query, title) * 3 +
+      Math.max(...keywords.split(' ').map((word) => matchScore(query, word))) * 1.2 +
+      (description.toLowerCase().includes(query) ? 100 : 0) +
+      (group.toLowerCase().startsWith(query) ? 100 : 0);
+    return fit > 0 && group === 'Parts' ? fit + PARTS_FIRST : fit;
+  };
   return commands
     .map((command) => ({ command, fit: score(command) }))
     .filter(({ fit }) => fit > 0)
