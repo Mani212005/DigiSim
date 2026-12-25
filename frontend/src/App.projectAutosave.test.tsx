@@ -26,6 +26,9 @@ const ROOT_NODES: DigiNode[] = [
   },
 ];
 
+// No test here waits for real time, so this only leaves room for a slow machine to render.
+jest.setTimeout(20000);
+
 const mockApi: jest.Mocked<ProjectsApi> = {
   list: jest.fn(),
   create: jest.fn(),
@@ -50,10 +53,10 @@ jest.mock('./hooks/useAuth', () => ({
 const savedIds = (call: [number, ProjectPatch, boolean?]): string[] =>
   (call[1].state?.nodes ?? []).map((node) => node.id).sort();
 
-/** Wait real time so a pending 1.5 s autosave would have fired. */
+/** Move the clock so far that a pending 1.5 s autosave fires. */
 const waitPastAutosave = (): Promise<void> =>
   act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 2000));
+    jest.advanceTimersByTime(2000);
   });
 
 /** Open the "Demo" project through the File menu, as a user would. */
@@ -76,6 +79,9 @@ function drillIntoInverter(): void {
 }
 
 beforeEach(() => {
+  // A test that waits in real time can pass its time limit on a slow machine, and its
+  // unfinished wait then blocks rendering in every test after it.
+  jest.useFakeTimers();
   jest.clearAllMocks();
   localStorage.setItem('digisim_tour_completed', '1');
   const folder = { id: 7, name: 'Demo', description: '', created_at: '', updated_at: '' };
@@ -85,6 +91,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  jest.useRealTimers();
   jest.restoreAllMocks();
 });
 
@@ -300,7 +307,7 @@ test('simulation controls stay live inside a cell and are never saved', async ()
   for (const call of mockApi.update.mock.calls) {
     expect(savedIds(call)).toEqual(['101', '102']);
   }
-}, 10000);
+});
 
 test('undo after opening a project never restores the previous canvas', async () => {
   render(<App />);
