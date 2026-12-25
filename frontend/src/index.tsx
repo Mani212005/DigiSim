@@ -10,7 +10,6 @@ import './index.css';
 import App from './App';
 import AuthGate from './AuthGate';
 import { AuthProvider } from './hooks/useAuth';
-import reportWebVitals from './reportWebVitals';
 
 // "ResizeObserver loop completed with undelivered notifications." is a benign
 // browser notice (layout kept changing while observers ran — common with
@@ -35,8 +34,3 @@ root.render(
     </AuthProvider>
   </React.StrictMode>
 );
-
-// If you want to start measuring performance in your app, pass a function
-// to log results (for example: reportWebVitals(console.log))
-// or send to an analytics endpoint. Learn more: https://bit.ly/CRA-vitals
-reportWebVitals();

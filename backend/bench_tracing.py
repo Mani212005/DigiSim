@@ -46,8 +46,6 @@ from pipeline.net_tracer import NetTracer  # noqa: E402
 from pipeline.pin_assignment import CANONICAL_PINS, orient_vector  # noqa: E402
 from pipeline.trace_types import Orientation, TextBox  # noqa: E402
 
-CLEAN_MODES = ("cad", "textbook")
-HAND_MODES = ("hand", "photo")
 DOMAIN_RULES: tuple[tuple[str, str], ...] = (("cad_", "clean"), ("textbook_", "clean"), ("hand_", "hand_drawn"), ("photo_", "hand_drawn"))
 GATES = {"clean": {"net_f1": 0.90, "exact_match": 0.70}, "hand_drawn": {"net_f1": 0.90, "exact_match": 0.50}}
 RUNTIME_LIMIT_S = 2.0

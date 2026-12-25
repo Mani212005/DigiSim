@@ -32,7 +32,6 @@ describe('ComponentLibraryPanel', () => {
       />
     );
     
-    // Should see "Mock MUX" in the list
     expect(screen.getByText('Mock MUX')).toBeInTheDocument();
   });
 });

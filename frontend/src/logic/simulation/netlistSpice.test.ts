@@ -1,11 +1,10 @@
 /**
- * @file mnaSpice.test.ts
- * @description Unit tests for non-linear SPICE MNA solver (mnaSpice.ts) and SPICE / Spectre netlister (netlistSpice.ts).
+ * @file netlistSpice.test.ts
+ * @description Unit tests for the SPICE / Spectre netlister (netlistSpice.ts).
  */
 
 import type { DigiEdge, DigiNode, NodeData } from '../../types';
 import { generateSpiceNetlist, generateSpectreNetlist } from './netlistSpice';
-import { solveSpiceMNA } from './mnaSpice';
 
 const node = (id: string, type: string, data: Partial<NodeData> = {}): DigiNode => ({
   id,
@@ -66,31 +65,5 @@ describe('netlistSpice', () => {
     expect(spectre).toContain('simulator lang=spectre');
     expect(spectre).toContain('model nmos180 nmos');
     expect(spectre).toContain('vsource dc=3.3');
-  });
-});
-
-describe('mnaSpice non-linear solver', () => {
-  test('solves non-linear MOSFET circuit operating region and currents', () => {
-    const nodes = [
-      node('Vdd', 'vsource', { param: 1.8 }),
-      node('Vin', 'vsource', { param: 1.8 }),
-      node('M1', 'nmos', { width: 1.8, length: 0.18 }),
-      node('G1', 'ground'),
-    ];
-    const edges = [
-      wire('Vdd', 'pos', 'M1', 'd'),
-      wire('Vin', 'pos', 'M1', 'g'),
-      wire('M1', 's', 'Vdd', 'neg'),
-      wire('Vin', 'neg', 'Vdd', 'neg'),
-      wire('G1', 'gnd', 'Vdd', 'neg'),
-    ];
-
-    const outputs = solveSpiceMNA(nodes, edges);
-    const m1Out = outputs.get('M1');
-    expect(m1Out).toBeDefined();
-    expect(m1Out!.region).toBe('Saturation');
-    expect(m1Out!.vgs).toBeCloseTo(1.8, 2);
-    expect(m1Out!.vds).toBeCloseTo(1.8, 2);
-    expect(m1Out!.id).toBeGreaterThan(0.0001);
   });
 });

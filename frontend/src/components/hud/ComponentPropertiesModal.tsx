@@ -105,7 +105,6 @@ export function ComponentPropertiesModal({
         </div>
 
         <div className="prop-modal-body">
-          {/* Instance Name */}
           <div className="prop-field-group">
             <label className="prop-field-label">Instance Identifier</label>
             <input
@@ -119,7 +118,6 @@ export function ComponentPropertiesModal({
 
           {isMosfet && (
             <>
-              {/* PDK Technology Node Selection */}
               <div className="prop-field-group">
                 <label className="prop-field-label">Process Technology Kit (PDK)</label>
                 <div className="prop-pdk-grid">
@@ -141,7 +139,6 @@ export function ComponentPropertiesModal({
                 </div>
               </div>
 
-              {/* Transistor Geometry Sizing */}
               <div className="prop-section-title">Transistor Geometry (CDF Sizing)</div>
               <div className="prop-grid-3">
                 <div className="prop-field-group">
@@ -184,7 +181,6 @@ export function ComponentPropertiesModal({
                 </div>
               </div>
 
-              {/* Auto-Bulk Tie */}
               <div className="prop-field-group prop-toggle-row">
                 <div>
                   <div className="prop-field-label">Auto-Bulk Body Tie</div>
@@ -204,7 +200,6 @@ export function ComponentPropertiesModal({
                 </label>
               </div>
 
-              {/* Calculated CDF Parasitics Readout */}
               {cdf && (
                 <div className="prop-cdf-box">
                   <div className="prop-cdf-title">Calculated Layout Diffusion Parasitics</div>
@@ -229,7 +224,6 @@ export function ComponentPropertiesModal({
                 </div>
               )}
 
-              {/* Real-time SPICE Operating Point */}
               <div className="prop-section-title">SPICE DC Operating Point (Live)</div>
               <div className="prop-op-box">
                 <div className="prop-op-item">

@@ -51,9 +51,6 @@ const simulate = (gateType: string, inputValues: number[]): number => {
   return updated.find((n) => n.id === 'gate')!.data.value as number;
 };
 
-// ---------------------------------------------------------------------------
-// AND gate
-// ---------------------------------------------------------------------------
 describe('AND gate truth table', () => {
   test('0 AND 0 = 0', () => expect(simulate('andGate', [0, 0])).toBe(0));
   test('0 AND 1 = 0', () => expect(simulate('andGate', [0, 1])).toBe(0));
@@ -61,9 +58,6 @@ describe('AND gate truth table', () => {
   test('1 AND 1 = 1', () => expect(simulate('andGate', [1, 1])).toBe(1));
 });
 
-// ---------------------------------------------------------------------------
-// OR gate
-// ---------------------------------------------------------------------------
 describe('OR gate truth table', () => {
   test('0 OR 0 = 0', () => expect(simulate('orGate', [0, 0])).toBe(0));
   test('0 OR 1 = 1', () => expect(simulate('orGate', [0, 1])).toBe(1));
@@ -71,17 +65,11 @@ describe('OR gate truth table', () => {
   test('1 OR 1 = 1', () => expect(simulate('orGate', [1, 1])).toBe(1));
 });
 
-// ---------------------------------------------------------------------------
-// NOT gate
-// ---------------------------------------------------------------------------
 describe('NOT gate truth table', () => {
   test('NOT 0 = 1', () => expect(simulate('notGate', [0])).toBe(1));
   test('NOT 1 = 0', () => expect(simulate('notGate', [1])).toBe(0));
 });
 
-// ---------------------------------------------------------------------------
-// NAND gate
-// ---------------------------------------------------------------------------
 describe('NAND gate truth table', () => {
   test('0 NAND 0 = 1', () => expect(simulate('nandGate', [0, 0])).toBe(1));
   test('0 NAND 1 = 1', () => expect(simulate('nandGate', [0, 1])).toBe(1));
@@ -89,9 +77,6 @@ describe('NAND gate truth table', () => {
   test('1 NAND 1 = 0', () => expect(simulate('nandGate', [1, 1])).toBe(0));
 });
 
-// ---------------------------------------------------------------------------
-// NOR gate
-// ---------------------------------------------------------------------------
 describe('NOR gate truth table', () => {
   test('0 NOR 0 = 1', () => expect(simulate('norGate', [0, 0])).toBe(1));
   test('0 NOR 1 = 0', () => expect(simulate('norGate', [0, 1])).toBe(0));
@@ -99,9 +84,6 @@ describe('NOR gate truth table', () => {
   test('1 NOR 1 = 0', () => expect(simulate('norGate', [1, 1])).toBe(0));
 });
 
-// ---------------------------------------------------------------------------
-// XOR gate
-// ---------------------------------------------------------------------------
 describe('XOR gate truth table', () => {
   test('0 XOR 0 = 0', () => expect(simulate('xorGate', [0, 0])).toBe(0));
   test('0 XOR 1 = 1', () => expect(simulate('xorGate', [0, 1])).toBe(1));
@@ -109,9 +91,6 @@ describe('XOR gate truth table', () => {
   test('1 XOR 1 = 0', () => expect(simulate('xorGate', [1, 1])).toBe(0));
 });
 
-// ---------------------------------------------------------------------------
-// XNOR gate
-// ---------------------------------------------------------------------------
 describe('XNOR gate truth table', () => {
   test('0 XNOR 0 = 1', () => expect(simulate('xnorGate', [0, 0])).toBe(1));
   test('0 XNOR 1 = 0', () => expect(simulate('xnorGate', [0, 1])).toBe(0));
@@ -119,9 +98,6 @@ describe('XNOR gate truth table', () => {
   test('1 XNOR 1 = 1', () => expect(simulate('xnorGate', [1, 1])).toBe(1));
 });
 
-// ---------------------------------------------------------------------------
-// Kahn's algorithm edge cases
-// ---------------------------------------------------------------------------
 describe('simulateCircuit edge cases', () => {
   test('disconnected gate defaults to Z', () => {
     const { result } = renderHook(() => useLogicSimulation());
