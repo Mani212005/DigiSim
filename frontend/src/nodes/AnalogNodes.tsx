@@ -75,9 +75,9 @@ export function SupplyNode({ id, data, updateNodeData }: AnalogNodeProps): React
       data={data}
       terminals={[{ terminal: 'vdd', side: 'bottom' }]}
       glyph={
-        <svg width="30" height="16" viewBox="0 0 30 16" aria-hidden="true">
+        <svg width="30" height="20" viewBox="0 0 30 20" aria-hidden="true">
           <line x1="5" y1="1" x2="25" y2="1" />
-          <line x1="15" y1="1" x2="15" y2="16" />
+          <line x1="15" y1="1" x2="15" y2="20" />
         </svg>
       }
     >
