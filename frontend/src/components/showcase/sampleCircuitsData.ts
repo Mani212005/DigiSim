@@ -17,7 +17,6 @@ export const SAMPLE_CIRCUITS: SampleCircuit[] = [
     techNode: '180nm',
     category: 'cmos',
     difficulty: 'Beginner',
-    badgeColor: '#6366f1',
     icon: '⚡',
     stats: {
       nodes: 7,
@@ -102,11 +101,10 @@ export const SAMPLE_CIRCUITS: SampleCircuit[] = [
     title: '3-Stage CMOS Ring Oscillator',
     subtitle: 'Self-Sustaining Periodic Oscillation & Dynamic Falstad Signal Flow',
     description:
-      'Odd-numbered 3-stage CMOS inverter chain closed in an unstable negative-feedback loop. Drawn with animated Falstad green-dot current particle flow and phase-delayed node probes.',
+      'Odd-numbered 3-stage CMOS inverter chain closed in an unstable negative-feedback loop. The current moves along the wires, and probes show each stage a little later than the one before.',
     techNode: '180nm',
     category: 'cmos',
     difficulty: 'Intermediate',
-    badgeColor: '#10b981',
     icon: '🔄',
     stats: {
       nodes: 6,
@@ -114,7 +112,7 @@ export const SAMPLE_CIRCUITS: SampleCircuit[] = [
     },
     features: [
       '3-inverter propagation delay feedback loop',
-      'Dynamic Falstad green-dot current animation',
+      'Moving dots that show the current',
       '215 MHz clock waveform telemetry',
       '0°, 120°, 240° multi-phase tap inspection',
     ],
@@ -174,7 +172,6 @@ export const SAMPLE_CIRCUITS: SampleCircuit[] = [
     techNode: '180nm',
     category: 'analog',
     difficulty: 'Advanced',
-    badgeColor: '#ec4899',
     icon: '📈',
     stats: {
       nodes: 12,
@@ -284,7 +281,6 @@ export const SAMPLE_CIRCUITS: SampleCircuit[] = [
     techNode: 'CMOS Logic',
     category: 'digital',
     difficulty: 'Intermediate',
-    badgeColor: '#06b6d4',
     icon: '🧮',
     stats: {
       nodes: 14,
@@ -411,7 +407,6 @@ export const SAMPLE_CIRCUITS: SampleCircuit[] = [
     techNode: 'Analog IC / 5V',
     category: 'analog',
     difficulty: 'Intermediate',
-    badgeColor: '#f59e0b',
     icon: '⏱️',
     stats: {
       nodes: 9,
@@ -499,7 +494,6 @@ export const SAMPLE_CIRCUITS: SampleCircuit[] = [
     techNode: '28nm RF',
     category: 'rf',
     difficulty: 'Advanced',
-    badgeColor: '#8b5cf6',
     icon: '📡',
     stats: {
       nodes: 7,

@@ -19,9 +19,9 @@
   min-height: 38px;
   padding: 0.35rem 0.9rem;
   border-radius: 10px;
-  border: 1px solid var(--border-bright);
-  background: rgba(148, 163, 184, 0.08);
-  color: var(--text);
+  border: 1px solid var(--line-firm);
+  background: var(--surface-control);
+  color: var(--text-strong);
   font-size: 0.78rem;
   font-weight: 600;
   cursor: pointer;
@@ -29,14 +29,14 @@
 }
 
 .netlist-import-filebtn:hover {
-  color: var(--accent);
-  border-color: var(--accent);
+  color: var(--text-strong);
+  border-color: var(--text-strong);
 }
 
 .netlist-import-filename {
-  font-family: var(--font-mono);
+  font-family: var(--font-code);
   font-size: 0.72rem;
-  color: var(--muted);
+  color: var(--text-body);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -48,17 +48,17 @@
   resize: vertical;
   padding: 0.6rem 0.7rem;
   border-radius: 10px;
-  border: 1px solid var(--border);
-  background: var(--bg-canvas);
-  color: var(--text);
-  font-family: var(--font-mono);
+  border: 1px solid var(--line-soft);
+  background: var(--surface-control);
+  color: var(--text-strong);
+  font-family: var(--font-code);
   font-size: 0.74rem;
   line-height: 1.5;
 }
 
 .netlist-import-text:focus {
   outline: none;
-  border-color: var(--accent);
+  border-color: var(--text-strong);
 }
 
 .netlist-import-errors {
@@ -66,20 +66,20 @@
   padding: 0.6rem 0.8rem 0.6rem 1.6rem;
   max-height: 130px;
   overflow-y: auto;
-  border: 1px solid rgba(248, 113, 113, 0.4);
+  border: 1px solid var(--problem);
   border-radius: 10px;
-  background: rgba(248, 113, 113, 0.08);
-  color: #fca5a5;
-  font-family: var(--font-mono);
+  background: var(--surface-control);
+  color: var(--problem-text);
+  font-family: var(--font-code);
   font-size: 0.72rem;
   line-height: 1.6;
 }
 
 .netlist-import-summary {
   margin: 0.7rem 0 0;
-  font-family: var(--font-mono);
+  font-family: var(--font-code);
   font-size: 0.75rem;
-  color: var(--signal);
+  color: var(--text-strong);
 }
 
 .netlist-import-card .review-actions {

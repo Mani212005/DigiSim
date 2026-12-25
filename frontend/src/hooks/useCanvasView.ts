@@ -2,7 +2,7 @@
  * @file useCanvasView.ts
  * @description Canvas view-derived state: selection lists, lazy viewport tracking
  * (only re-rendering when a selection toolbar is active), cached styled edges for
- * ReactFlow, MiniMap node colors, and drag-move undo checkpoints.
+ * ReactFlow, and drag-move undo checkpoints.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -75,11 +75,6 @@ export function useCanvasView({
     [nodes, edges, guideEdgeId]
   );
 
-  const miniMapNodeColor = useCallback(
-    (n: DigiNode) => (n.data?.value === 1 ? '#4ade80' : '#334155'),
-    []
-  );
-
   /** Moving parts is one undo step, and picking one up without moving it is none. */
   const beforeDrag = useRef<ProjectState | null>(null);
   const onDragStart = useCallback(() => {
@@ -121,7 +116,6 @@ export function useCanvasView({
     deleteSelection,
     duplicateSelection,
     liveEdges,
-    miniMapNodeColor,
     onDragStart,
     onDragStop,
   };

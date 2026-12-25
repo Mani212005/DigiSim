@@ -708,13 +708,6 @@ export interface SpiceOutputs extends AnalogOutputs {
   powerMw?: number;
 }
 
-/** Props for the Falstad green-dot current flow canvas overlay. */
-export interface FalstadFlowOverlayProps {
-  nodes: DigiNode[];
-  edges: DigiEdge[];
-  simOutputs?: Map<string, AnalogOutputs | SpiceOutputs>;
-}
-
 // ---------------------------------------------------------------------------
 // DigiCopilot AI HUD & 3D PCB View (Checkpoint 4)
 // ---------------------------------------------------------------------------
@@ -783,7 +776,6 @@ export interface SampleCircuit {
   techNode: import('./pdk').TechNode | string;
   category: SampleCircuitCategory;
   difficulty: SampleCircuitDifficulty;
-  badgeColor: string;
   icon: string;
   stats: SampleCircuitStats;
   features: string[];

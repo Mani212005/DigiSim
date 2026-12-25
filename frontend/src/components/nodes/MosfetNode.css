@@ -1,54 +1,27 @@
 /**
  * @file MosfetNode.css
- * @description Cadence Virtuoso EDA Schematic Symbol styling.
- * Pure vector lines, red square pin terminals, and floating CAD engineering annotations.
- * No box, card, or container background.
+ * @description Drawn symbols of transistors and analog parts: lines only, with names and values beside them.
  */
 
 /* ---------- Virtuoso Schematic Symbol Base ---------- */
 .virtuoso-schematic-symbol {
   position: relative;
-  background: transparent !important;
-  border: none !important;
-  box-shadow: none !important;
-  padding: 0 !important;
   width: 90px;
   height: 64px;
   cursor: pointer;
   user-select: none;
-  font-family: var(--font-mono, 'JetBrains Mono', 'Fira Code', monospace);
-}
-
-/* Hover / Selection Subtle Luminous Glow */
-.virtuoso-schematic-symbol:hover .virtuoso-symbol-svg {
-  filter: drop-shadow(0 0 4px rgba(34, 197, 94, 0.7));
-}
-
-.react-flow__node.selected .virtuoso-schematic-symbol .virtuoso-symbol-svg {
-  filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.9));
+  font-family: var(--font-interface);
 }
 
 .react-flow__node.selected .virtuoso-schematic-symbol {
-  outline: 1px dashed rgba(56, 189, 248, 0.4) !important;
-  outline-offset: 4px !important;
+  outline: 1.5px solid var(--selection);
+  outline-offset: 6px;
+  border-radius: 6px;
 }
 
-/* ---------- Cadence Virtuoso Red Square Pin Terminal Handles ---------- */
-.virtuoso-pin {
-  width: 6px !important;
-  height: 6px !important;
-  background: #ef4444 !important;
-  border: 1px solid #b91c1c !important;
-  border-radius: 0px !important;
-  transform: translate(-50%, -50%) !important;
-  z-index: 20 !important;
-  transition: all 0.12s ease !important;
-}
-
-.virtuoso-pin:hover {
-  background: #f87171 !important;
-  box-shadow: 0 0 6px #ef4444 !important;
-  transform: translate(-50%, -50%) scale(1.3) !important;
+/* ---------- Pins ---------- */
+.react-flow__handle.virtuoso-pin {
+  transform: translate(-50%, -50%);
 }
 
 /* ---------- Vector Schematic Glyphs ---------- */
@@ -59,7 +32,7 @@
   width: 68px;
   height: 54px;
   overflow: visible;
-  color: #22c55e; /* Classic EDA schematic green */
+  color: var(--text-strong); /* Classic EDA schematic green */
 }
 
 .symbol-wire {
@@ -101,75 +74,36 @@
 
 .virtuoso-annotation--top-left {
   top: -14px;
-  left: 4px;
+  left: -10px;
 }
 
 .virtuoso-annotation--top-right {
-  top: -14px;
-  left: 40px;
+  top: -8px;
+  left: 52px;
 }
 
 .virtuoso-annotation--bottom-right {
-  top: 26px;
-  left: 44px;
+  top: 30px;
+  left: 52px;
 }
 
-/* Cell type: Yellow/Gold (e.g. nmos, pmos) */
-.virtuoso-cell-type {
-  font-size: 0.62rem;
-  font-weight: 700;
-  color: #fbbf24;
-  letter-spacing: 0.02em;
-}
-
-/* Instance Name: Coral Red (e.g. NM0, PM0) */
+/* Names, then values, in one quiet style. */
+.virtuoso-cell-type,
 .virtuoso-instance-name {
-  font-size: 0.62rem;
-  font-weight: 700;
-  color: #f87171;
-}
-
-/* Model string: Coral Red (e.g. "nmos1") */
-.virtuoso-model-name {
-  font-size: 0.52rem;
-  color: #f87171;
-  opacity: 0.9;
-}
-
-/* CDF Parameter text: Coral Red (e.g. w:1.2u, l:180n, m:1) */
-.virtuoso-cdf-param {
-  font-size: 0.52rem;
+  color: var(--text-strong);
+  font-size: 11px;
   font-weight: 600;
-  color: #f87171;
-  letter-spacing: -0.02em;
 }
 
-/* Operating Region indicator badge */
+.virtuoso-model-name,
+.virtuoso-cdf-param,
 .virtuoso-region-tag {
-  font-size: 0.48rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  padding: 1px 3px;
-  border-radius: 2px;
-  margin-top: 1px;
-  display: inline-block;
+  color: var(--text-body);
+  font-size: 9.5px;
+  font-weight: 500;
+}
+
+/* How the transistor works right now. */
+.virtuoso-region-tag {
   width: fit-content;
-}
-
-.virtuoso-region--saturation {
-  background: rgba(34, 197, 94, 0.2);
-  color: #4ade80;
-  border: 1px solid rgba(34, 197, 94, 0.4);
-}
-
-.virtuoso-region--triode {
-  background: rgba(245, 158, 11, 0.2);
-  color: #fbbf24;
-  border: 1px solid rgba(245, 158, 11, 0.4);
-}
-
-.virtuoso-region--cutoff {
-  background: rgba(239, 68, 68, 0.2);
-  color: #f87171;
-  border: 1px solid rgba(239, 68, 68, 0.4);
 }

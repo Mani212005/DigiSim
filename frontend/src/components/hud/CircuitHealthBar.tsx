@@ -280,7 +280,7 @@ export function autoFixCircuit(
  * Circuit Health & Convergence Diagnostic Ribbon Component.
  *
  * @param props - Schematic nodes, edges, auto-fix handler, and simulator metadata
- * @returns Glassmorphic status ribbon
+ * @returns The status line
  */
 export function CircuitHealthBar({
   nodes,
@@ -350,10 +350,10 @@ export function CircuitHealthBar({
             data-testid="health-simulation"
           >
             {paused
-              ? '🟡 Paused'
+              ? 'Paused'
               : notSimulated
-                ? `🔴 ${notSimulated} part${notSimulated === 1 ? '' : 's'} not simulated`
-                : '🟢 Simulated'}
+                ? `${notSimulated} part${notSimulated === 1 ? '' : 's'} not simulated`
+                : 'Simulated'}
           </span>
         )}
 
@@ -370,7 +370,6 @@ export function CircuitHealthBar({
         <HighVoltsControl nodes={nodes} onChange={(changed) => onAutoFix?.(changed, edges)} />
 
         <span className="transistor-region-summary" data-testid="health-transistor-regions">
-          <span className="transistor-icon">▦</span>
           {regions.summaryText}
         </span>
       </div>
@@ -379,7 +378,7 @@ export function CircuitHealthBar({
       <div className="health-section-right">
         {fixedCount > 0 ? (
           <span className="autofix-btn autofix-btn--success" data-testid="health-fixed-badge">
-            ✓ Auto-Fixed {fixedCount}
+            Fixed {fixedCount}
           </span>
         ) : fixable.length > 0 ? (
           <button
@@ -388,7 +387,7 @@ export function CircuitHealthBar({
             data-testid="health-autofix-btn"
             title={`${fixable.length} issue(s) can be fixed: ${fixable.map((i) => i.message).join(', ')}`}
           >
-            ⚡ Auto-Fix Issues ({fixable.length})
+            Fix {fixable.length} issue{fixable.length === 1 ? '' : 's'}
           </button>
         ) : issues.length > 0 ? (
           <span
@@ -396,12 +395,11 @@ export function CircuitHealthBar({
             data-testid="health-issues"
             title={issues.map((i) => i.message).join(', ')}
           >
-            ⚠ {issues.length} issue{issues.length === 1 ? '' : 's'}
+            {issues.length} issue{issues.length === 1 ? '' : 's'}
           </span>
         ) : (
           <span className="health-status-ok" data-testid="health-clean-badge">
-            <span className="pulse-indicator" />
-            ✓ 0 Floating Nodes | Clean
+            No problems
           </span>
         )}
       </div>

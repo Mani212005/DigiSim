@@ -3,9 +3,7 @@
 .cmd-palette-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(3, 7, 18, 0.72);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: var(--scrim);
   display: flex;
   align-items: flex-start;
   justify-content: center;
@@ -26,9 +24,9 @@
 .cmd-palette-modal {
   width: 90%;
   max-width: 640px;
-  background: rgba(15, 23, 42, 0.94);
-  border: 1px solid rgba(99, 102, 241, 0.35);
-  box-shadow: 0 24px 64px -12px rgba(0, 0, 0, 0.8), 0 0 32px rgba(99, 102, 241, 0.2);
+  background: var(--surface-raised);
+  border: 1px solid var(--line-firm);
+  box-shadow: var(--shadow-panel);
   border-radius: 12px;
   display: flex;
   flex-direction: column;
@@ -52,13 +50,13 @@
   display: flex;
   align-items: center;
   padding: 14px 18px;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
-  background: rgba(30, 41, 59, 0.5);
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--surface-control);
   gap: 12px;
 }
 
 .cmd-palette-icon {
-  color: #818cf8;
+  color: var(--text-strong);
   flex-shrink: 0;
 }
 
@@ -66,7 +64,7 @@
   flex: 1;
   background: transparent;
   border: none;
-  color: #f8fafc;
+  color: var(--text-strong);
   font-size: 15px;
   font-weight: 500;
   outline: none;
@@ -74,14 +72,14 @@
 }
 
 .cmd-palette-input::placeholder {
-  color: #64748b;
+  color: var(--text-quiet);
   font-weight: 400;
 }
 
 .cmd-palette-clear-btn {
-  background: rgba(148, 163, 184, 0.15);
+  background: var(--surface-control);
   border: none;
-  color: #94a3b8;
+  color: var(--text-body);
   width: 22px;
   height: 22px;
   border-radius: 50%;
@@ -94,15 +92,15 @@
 }
 
 .cmd-palette-clear-btn:hover {
-  background: rgba(239, 68, 68, 0.25);
-  color: #ef4444;
+  background: var(--surface-hover);
+  color: var(--problem-text);
 }
 
 .cmd-palette-badge {
   font-size: 10px;
-  color: #94a3b8;
-  background: rgba(148, 163, 184, 0.1);
-  border: 1px solid rgba(148, 163, 184, 0.18);
+  color: var(--text-body);
+  background: var(--surface-control);
+  border: 1px solid var(--line-firm);
   padding: 3px 7px;
   border-radius: 4px;
   text-transform: uppercase;
@@ -130,18 +128,18 @@
 }
 
 .cmd-palette-list::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.2);
+  background: var(--surface-control);
   border-radius: 3px;
 }
 
 .cmd-palette-list::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.35);
+  background: var(--surface-hover);
 }
 
 .cmd-palette-empty {
   padding: 36px 20px;
   text-align: center;
-  color: #94a3b8;
+  color: var(--text-body);
 }
 
 .cmd-empty-icon {
@@ -154,13 +152,13 @@
 .cmd-palette-empty p {
   margin: 0 0 6px;
   font-size: 14px;
-  color: #cbd5e1;
+  color: var(--text-strong);
   font-weight: 500;
 }
 
 .cmd-empty-sub {
   font-size: 12px;
-  color: #64748b;
+  color: var(--text-quiet);
 }
 
 /* Command Item */
@@ -179,12 +177,12 @@
 
 .cmd-item:hover,
 .cmd-item--selected {
-  background: rgba(99, 102, 241, 0.16);
-  border-color: rgba(129, 140, 248, 0.4);
+  background: var(--surface-control);
+  border-color: var(--text-strong);
 }
 
 .cmd-item--selected .cmd-item-title {
-  color: #ffffff;
+  color: var(--text-strong);
 }
 
 .cmd-item-main {
@@ -204,7 +202,7 @@
 .cmd-item-title {
   font-size: 13.5px;
   font-weight: 600;
-  color: #e2e8f0;
+  color: var(--text-strong);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -221,56 +219,56 @@
 
 /* Category Colors */
 .cmd-cat--components {
-  background: rgba(56, 189, 248, 0.15);
-  color: #38bdf8;
-  border: 1px solid rgba(56, 189, 248, 0.25);
+  background: var(--surface-control);
+  color: var(--text-strong);
+  border: 1px solid var(--line-firm);
 }
 
 .cmd-cat--pdkprocessnodes {
-  background: rgba(244, 63, 94, 0.15);
-  color: #fb7185;
-  border: 1px solid rgba(244, 63, 94, 0.25);
+  background: var(--surface-control);
+  color: var(--problem-text);
+  border: 1px solid var(--problem);
 }
 
 .cmd-cat--simulation {
-  background: rgba(74, 222, 128, 0.15);
-  color: #4ade80;
-  border: 1px solid rgba(74, 222, 128, 0.25);
+  background: var(--surface-control);
+  color: var(--text-strong);
+  border: 1px solid var(--line-firm);
 }
 
 .cmd-cat--toolsviews {
-  background: rgba(168, 85, 247, 0.15);
-  color: #c084fc;
-  border: 1px solid rgba(168, 85, 247, 0.25);
+  background: var(--surface-control);
+  color: var(--text-strong);
+  border: 1px solid var(--line-firm);
 }
 
 .cmd-cat--canvastools {
-  background: rgba(251, 191, 36, 0.15);
-  color: #fbbf24;
-  border: 1px solid rgba(251, 191, 36, 0.25);
+  background: var(--surface-control);
+  color: var(--text-strong);
+  border: 1px solid var(--line-firm);
 }
 
 .cmd-cat--exportfiles {
-  background: rgba(45, 212, 191, 0.15);
-  color: #2dd4bf;
-  border: 1px solid rgba(45, 212, 191, 0.25);
+  background: var(--surface-control);
+  color: var(--text-strong);
+  border: 1px solid var(--line-firm);
 }
 
 .cmd-cat--hierarchy {
-  background: rgba(129, 140, 248, 0.15);
-  color: #a5b4fc;
-  border: 1px solid rgba(129, 140, 248, 0.25);
+  background: var(--surface-control);
+  color: var(--text-strong);
+  border: 1px solid var(--line-firm);
 }
 
 .cmd-cat--help {
-  background: rgba(148, 163, 184, 0.15);
-  color: #cbd5e1;
-  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: var(--surface-control);
+  color: var(--text-strong);
+  border: 1px solid var(--line-firm);
 }
 
 .cmd-item-desc {
   font-size: 11.5px;
-  color: #94a3b8;
+  color: var(--text-body);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -284,12 +282,12 @@
 .cmd-kbd {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 11px;
-  background: rgba(15, 23, 42, 0.8);
-  border: 1px solid rgba(148, 163, 184, 0.25);
-  color: #c7d2fe;
+  background: var(--surface-raised);
+  border: 1px solid var(--line-firm);
+  color: var(--text-strong);
   padding: 3px 7px;
   border-radius: 4px;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--shadow-sheet);
 }
 
 /* Palette Footer */
@@ -297,11 +295,11 @@
   display: flex;
   align-items: center;
   padding: 10px 18px;
-  border-top: 1px solid rgba(148, 163, 184, 0.12);
-  background: rgba(15, 23, 42, 0.6);
+  border-top: 1px solid var(--line-soft);
+  background: var(--surface-raised);
   gap: 14px;
   font-size: 11px;
-  color: #64748b;
+  color: var(--text-quiet);
 }
 
 .cmd-footer-hint {
@@ -313,9 +311,9 @@
 .cmd-kbd-mini {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 10px;
-  background: rgba(30, 41, 59, 0.8);
-  border: 1px solid rgba(148, 163, 184, 0.2);
-  color: #94a3b8;
+  background: var(--surface-control);
+  border: 1px solid var(--line-firm);
+  color: var(--text-body);
   padding: 1px 5px;
   border-radius: 3px;
 }
@@ -323,5 +321,5 @@
 .cmd-footer-count {
   margin-left: auto;
   font-weight: 500;
-  color: #818cf8;
+  color: var(--text-strong);
 }

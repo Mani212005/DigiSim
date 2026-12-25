@@ -1,19 +1,21 @@
 .element-symbol {
   position: relative;
-  color: #e2e8f0;
+  color: var(--text-strong);
 }
 .element-symbol svg {
   display: block;
   overflow: visible;
 }
 .element-symbol path {
-  fill: #1e293b;
-  stroke: #94a3b8;
-  stroke-width: 1.6;
+  fill: var(--surface-raised);
+  stroke: var(--text-strong);
+  stroke-width: 1.8;
   stroke-linejoin: round;
 }
-.selected .element-symbol path {
-  stroke: #38bdf8;
+.selected .element-symbol {
+  outline: 1.5px solid var(--selection);
+  outline-offset: 6px;
+  border-radius: 6px;
 }
 .element-symbol__name {
   position: absolute;
@@ -34,7 +36,7 @@
   position: absolute;
   font-size: 10px;
   line-height: 1;
-  color: #cbd5e1;
+  color: var(--text-strong);
   white-space: nowrap;
   pointer-events: none;
 }
@@ -61,16 +63,12 @@
   transform: translate(6px, -100%);
 }
 .element-symbol__handle.react-flow__handle {
-  width: 10px;
-  height: 10px;
   min-width: 0;
   min-height: 0;
-  border: 1px solid #0f172a;
-  background: #94a3b8;
 }
 .element-missing {
   padding: 12px;
-  border: 1.5px dashed #f87171;
-  color: #fca5a5;
+  border: 1.5px dashed var(--problem);
+  color: var(--problem-text);
   font-size: 12px;
 }

@@ -1,0 +1,243 @@
+/**
+ * @file canvas.css
+ * @description Parts, pins and wires on the canvas. Only a live 1 is orange.
+ */
+
+/* ---------- Parts ---------- */
+
+.reactflow-wrapper * {
+  font-family: inherit;
+}
+
+.node-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.node-header {
+  margin-bottom: 2px;
+  color: var(--text-strong);
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.node-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.node-gate {
+  display: block;
+  width: 60px;
+  height: 40px;
+  color: var(--text-strong);
+}
+
+.react-flow__node.selected .node-card {
+  outline: 1.5px solid var(--selection);
+  outline-offset: 5px;
+  border-radius: 6px;
+}
+
+.cad-header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+}
+
+.cad-badge {
+  color: var(--text-body);
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.port-indicator {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--signal-off);
+  transform: translateY(-50%);
+  z-index: 1;
+}
+
+.port-out-high,
+.port-in-high {
+  background: var(--signal-high);
+}
+
+.switch-toggle {
+  position: relative;
+  width: 40px;
+  height: 22px;
+  border-radius: 11px;
+  background: var(--signal-low);
+  cursor: pointer;
+  transition: background var(--motion-move);
+}
+
+.switch-toggle::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--surface-canvas);
+  transition: transform var(--motion-move) var(--ease-spring);
+}
+
+.node-input.active .switch-toggle {
+  background: var(--signal-high);
+}
+
+.node-input.active .switch-toggle::after {
+  transform: translateX(18px);
+}
+
+.led-indicator {
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--signal-low);
+  border-radius: 50%;
+  background: var(--surface-canvas);
+  transition: background var(--motion-quick), border-color var(--motion-quick);
+}
+
+.node-output.active .led-indicator {
+  background: var(--signal-high);
+  border-color: var(--signal-high);
+}
+
+/* ---------- Pins ---------- */
+
+.react-flow__handle {
+  z-index: 25;
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid var(--text-strong);
+  border-radius: 50%;
+  background: var(--surface-canvas);
+  transition: background var(--motion-quick);
+}
+
+.react-flow__handle:hover {
+  background: var(--text-strong);
+}
+
+@media (pointer: coarse) {
+  .react-flow__handle {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+/* ---------- Wires ---------- */
+
+.react-flow__edge .react-flow__edge-path {
+  stroke: var(--signal-low);
+  stroke-width: 2.4;
+}
+
+.react-flow__edge.edge-on .react-flow__edge-path {
+  stroke: var(--signal-high);
+}
+
+/* One dash and one gap are 24 long, so the movement repeats without a jump. */
+.wire-flow {
+  fill: none;
+  stroke: var(--surface-canvas);
+  stroke-opacity: 0.75;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-dasharray: 4 20;
+  animation: wire-flow 1s linear infinite;
+  pointer-events: none;
+}
+
+.edge-on .wire-flow {
+  stroke: var(--signal-high-flow);
+  stroke-opacity: 1;
+}
+
+@keyframes wire-flow {
+  from {
+    stroke-dashoffset: 24;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wire-flow {
+    animation: none;
+  }
+}
+
+.react-flow__edge.selected .react-flow__edge-interaction {
+  stroke: var(--selection);
+  stroke-opacity: 0.16;
+  stroke-width: 14;
+}
+
+/* ---------- Map, zoom and selection ---------- */
+
+.react-flow__minimap {
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-sheet);
+}
+
+.react-flow__minimap-mask {
+  fill: var(--surface-control);
+  fill-opacity: 0.75;
+}
+
+.react-flow__minimap-node {
+  fill: var(--signal-low);
+}
+
+.react-flow__minimap-node.is-high {
+  fill: var(--signal-high);
+}
+
+.react-flow__controls {
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--surface-canvas);
+  box-shadow: none;
+}
+
+.react-flow__controls-button {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  background: var(--surface-canvas);
+  fill: var(--text-strong);
+  transition: background var(--motion-quick);
+}
+
+.react-flow__controls-button:hover {
+  background: var(--surface-control);
+}
+
+.react-flow__controls-button:disabled {
+  opacity: 0.35;
+}
+
+.react-flow__background circle {
+  fill: var(--canvas-dot);
+}
+
+.react-flow__selection,
+.react-flow__nodesselection-rect {
+  border: 1.5px dashed var(--selection);
+  background: transparent;
+}

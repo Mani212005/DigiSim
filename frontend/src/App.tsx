@@ -27,6 +27,7 @@ import type {
 
 import 'reactflow/dist/style.css';
 import './App.css';
+import './components/canvas/canvas.css';
 
 import SelectionToolbar from './components/SelectionToolbar';
 import InspectorPanel from './components/InspectorPanel';
@@ -61,7 +62,6 @@ import NetlistImportDialog from './components/NetlistImportDialog';
 import ProjectsModal from './components/ProjectsModal';
 import InventoryModal from './components/InventoryModal';
 import Sidebar from './components/Sidebar';
-import FalstadFlowOverlay from './components/canvas/FalstadFlowOverlay';
 import InteractiveProbeTooltip from './components/canvas/InteractiveProbeTooltip';
 import CircuitHealthBar from './components/hud/CircuitHealthBar';
 import DigiCopilotPanel from './components/hud/DigiCopilotPanel';
@@ -904,7 +904,7 @@ function App(): React.ReactElement {
   const {
     viewport, handleViewportMove, selectedNodes, selectedParts,
     selectionAnchorNodes, deleteSelection, duplicateSelection, liveEdges,
-    miniMapNodeColor, onDragStart, onDragStop,
+    onDragStart, onDragStop,
   } = useCanvasView({ nodes, edges, guideEdgeId: guide?.edgeId, canvasCircuit, checkpoint, editCircuit });
 
   const handleNodeDoubleClick = useCallback((_: unknown, node: DigiNode) => {
@@ -1642,7 +1642,6 @@ function App(): React.ReactElement {
           onTouchEnd={isTouch ? cancelLongPress : undefined}
           style={{ position: 'relative' }}
         >
-          <FalstadFlowOverlay nodes={nodes} edges={edges} />
           <InteractiveProbeTooltip nodes={nodes} edges={edges} visible={!guide} />
           <DigiCopilotPanel
             open={copilotOpen}
@@ -1768,8 +1767,7 @@ function App(): React.ReactElement {
             <MiniMap
               pannable
               zoomable
-              nodeColor={miniMapNodeColor}
-              maskColor="rgba(8, 12, 22, 0.72)"
+              nodeClassName={(n) => (n.data?.value === 1 ? 'is-high' : '')}
             />
             <Controls>
               <ControlButton onClick={undo} disabled={!canUndo} title="Undo" aria-label="Undo">
@@ -1780,7 +1778,7 @@ function App(): React.ReactElement {
               </ControlButton>
             </Controls>
             <WireGuide guide={guide} />
-            <Background variant={BackgroundVariant.Dots} gap={24} size={1.5} color="rgba(255, 255, 255, 0.2)" />
+            <Background variant={BackgroundVariant.Dots} gap={24} size={1.5} />
           </ReactFlow>
         </div>
         <ComponentPropertiesModal

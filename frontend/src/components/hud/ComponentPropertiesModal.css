@@ -10,9 +10,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(4, 7, 14, 0.75);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: var(--scrim);
   animation: propFadeIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -33,14 +31,11 @@
   max-height: 88vh;
   display: flex;
   flex-direction: column;
-  background: rgba(15, 23, 42, 0.95);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: var(--surface-raised);
+  border: 1px solid var(--line-soft);
   border-radius: 16px;
-  box-shadow:
-    0 24px 64px -12px rgba(0, 0, 0, 0.85),
-    0 0 0 1px rgba(255, 255, 255, 0.05),
-    0 0 40px rgba(59, 130, 246, 0.15);
-  color: #f8fafc;
+  box-shadow: var(--shadow-panel);
+  color: var(--text-strong);
   overflow: hidden;
 }
 
@@ -49,8 +44,8 @@
   align-items: center;
   justify-content: space-between;
   padding: 16px 20px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(30, 41, 59, 0.4);
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--surface-control);
 }
 
 .prop-modal-title-wrap {
@@ -60,11 +55,11 @@
 }
 
 .prop-modal-tag {
-  font-family: var(--font-mono, monospace);
+  font-family: var(--font-interface);
   font-size: 0.65rem;
   font-weight: 700;
   letter-spacing: 0.12em;
-  color: #38bdf8;
+  color: var(--text-strong);
   text-transform: uppercase;
 }
 
@@ -72,20 +67,20 @@
   margin: 0;
   font-size: 1.15rem;
   font-weight: 600;
-  color: #f1f5f9;
+  color: var(--text-strong);
   letter-spacing: -0.01em;
 }
 
 .prop-modal-type {
   font-size: 0.85rem;
   font-weight: 400;
-  color: #94a3b8;
+  color: var(--text-body);
 }
 
 .prop-modal-close {
   background: transparent;
   border: none;
-  color: #94a3b8;
+  color: var(--text-body);
   font-size: 1.1rem;
   cursor: pointer;
   padding: 6px 10px;
@@ -94,8 +89,8 @@
 }
 
 .prop-modal-close:hover {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.1);
+  color: var(--text-strong);
+  background: var(--surface-control);
 }
 
 .prop-modal-body {
@@ -111,9 +106,9 @@
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #94a3b8;
+  color: var(--text-body);
   margin-top: 6px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid var(--line-soft);
   padding-bottom: 4px;
 }
 
@@ -126,30 +121,30 @@
 .prop-field-label {
   font-size: 0.78rem;
   font-weight: 500;
-  color: #cbd5e1;
+  color: var(--text-strong);
 }
 
 .prop-field-hint {
   font-size: 0.72rem;
-  color: #64748b;
+  color: var(--text-quiet);
 }
 
 .prop-input {
   width: 100%;
   padding: 9px 12px;
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(2, 6, 23, 0.6);
-  color: #f8fafc;
-  font-family: var(--font-mono, monospace);
+  border: 1px solid var(--line-soft);
+  background: var(--surface-raised);
+  color: var(--text-strong);
+  font-family: var(--font-interface);
   font-size: 0.88rem;
   outline: none;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .prop-input:focus {
-  border-color: #38bdf8;
-  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
+  border-color: var(--text-strong);
+  box-shadow: 0 0 0 2px var(--focus);
 }
 
 .prop-input-addon {
@@ -166,9 +161,9 @@
   position: absolute;
   right: 12px;
   font-size: 0.78rem;
-  color: #64748b;
+  color: var(--text-quiet);
   pointer-events: none;
-  font-family: var(--font-mono, monospace);
+  font-family: var(--font-interface);
 }
 
 .prop-pdk-grid {
@@ -184,24 +179,23 @@
   justify-content: center;
   padding: 10px 6px;
   border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(30, 41, 59, 0.4);
-  color: #94a3b8;
+  border: 1px solid var(--line-soft);
+  background: var(--surface-control);
+  color: var(--text-body);
   cursor: pointer;
   transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .prop-pdk-btn:hover {
-  background: rgba(59, 130, 246, 0.1);
-  border-color: rgba(59, 130, 246, 0.4);
-  color: #ffffff;
+  background: var(--surface-hover);
+  border-color: var(--line-firm);
+  color: var(--text-strong);
 }
 
 .prop-pdk-btn--active {
-  background: linear-gradient(135deg, rgba(59, 130, 246, 0.25), rgba(37, 99, 235, 0.35));
-  border-color: #38bdf8;
-  color: #ffffff;
-  box-shadow: 0 0 16px rgba(56, 189, 248, 0.3);
+  background: var(--surface-control);
+  border-color: var(--text-strong);
+  color: var(--text-strong);
 }
 
 .prop-pdk-name {
@@ -211,7 +205,7 @@
 
 .prop-pdk-vdd {
   font-size: 0.68rem;
-  color: #94a3b8;
+  color: var(--text-body);
   margin-top: 2px;
 }
 
@@ -226,9 +220,9 @@
   align-items: center;
   justify-content: space-between;
   padding: 8px 12px;
-  background: rgba(30, 41, 59, 0.3);
+  background: var(--surface-control);
   border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--line-soft);
 }
 
 .prop-switch {
@@ -248,7 +242,7 @@
   position: absolute;
   cursor: pointer;
   inset: 0;
-  background: #334155;
+  background: var(--surface-control);
   transition: 0.2s ease;
   border-radius: 24px;
 }
@@ -260,13 +254,13 @@
   width: 18px;
   left: 3px;
   bottom: 3px;
-  background: white;
+  background: var(--action);
   transition: 0.2s ease;
   border-radius: 50%;
 }
 
 .prop-switch input:checked + .prop-slider {
-  background: #10b981;
+  background: var(--action);
 }
 
 .prop-switch input:checked + .prop-slider:before {
@@ -275,15 +269,15 @@
 
 .prop-cdf-box {
   padding: 10px 14px;
-  background: rgba(15, 23, 42, 0.6);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--surface-raised);
+  border: 1px solid var(--line-soft);
   border-radius: 10px;
 }
 
 .prop-cdf-title {
   font-size: 0.7rem;
   font-weight: 600;
-  color: #94a3b8;
+  color: var(--text-body);
   margin-bottom: 6px;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -293,16 +287,16 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 6px;
-  font-family: var(--font-mono, monospace);
+  font-family: var(--font-interface);
   font-size: 0.78rem;
 }
 
 .prop-cdf-lbl {
-  color: #64748b;
+  color: var(--text-quiet);
 }
 
 .prop-cdf-val {
-  color: #38bdf8;
+  color: var(--text-strong);
   margin-left: 4px;
   font-weight: 500;
 }
@@ -312,8 +306,8 @@
   align-items: center;
   justify-content: space-between;
   padding: 10px 14px;
-  background: rgba(15, 23, 42, 0.7);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--surface-raised);
+  border: 1px solid var(--line-soft);
   border-radius: 10px;
 }
 
@@ -325,15 +319,15 @@
 
 .prop-op-lbl {
   font-size: 0.68rem;
-  color: #64748b;
+  color: var(--text-quiet);
   text-transform: uppercase;
 }
 
 .prop-op-val {
-  font-family: var(--font-mono, monospace);
+  font-family: var(--font-interface);
   font-size: 0.85rem;
   font-weight: 600;
-  color: #4ade80;
+  color: var(--text-strong);
 }
 
 .prop-region-badge {
@@ -347,21 +341,21 @@
 }
 
 .prop-region-badge--saturation {
-  background: rgba(16, 185, 129, 0.2);
-  color: #34d399;
-  border: 1px solid rgba(16, 185, 129, 0.4);
+  background: var(--surface-control);
+  color: var(--text-strong);
+  border: 1px solid var(--line-firm);
 }
 
 .prop-region-badge--triode {
-  background: rgba(245, 158, 11, 0.2);
-  color: #fbbf24;
-  border: 1px solid rgba(245, 158, 11, 0.4);
+  background: var(--surface-control);
+  color: var(--text-strong);
+  border: 1px solid var(--line-firm);
 }
 
 .prop-region-badge--cutoff {
-  background: rgba(239, 68, 68, 0.2);
-  color: #f87171;
-  border: 1px solid rgba(239, 68, 68, 0.4);
+  background: var(--surface-control);
+  color: var(--problem-text);
+  border: 1px solid var(--problem);
 }
 
 .prop-modal-footer {
@@ -370,8 +364,8 @@
   justify-content: flex-end;
   gap: 10px;
   padding: 14px 20px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(30, 41, 59, 0.3);
+  border-top: 1px solid var(--line-soft);
+  background: var(--surface-control);
 }
 
 .prop-btn {
@@ -385,23 +379,21 @@
 }
 
 .prop-btn-secondary {
-  background: rgba(255, 255, 255, 0.06);
-  color: #cbd5e1;
-  border-color: rgba(255, 255, 255, 0.1);
+  background: var(--surface-control);
+  color: var(--text-strong);
+  border-color: var(--line-soft);
 }
 
 .prop-btn-secondary:hover {
-  background: rgba(255, 255, 255, 0.12);
-  color: #ffffff;
+  background: var(--surface-hover);
+  color: var(--text-strong);
 }
 
 .prop-btn-primary {
-  background: linear-gradient(135deg, #3b82f6, #2563eb);
-  color: #ffffff;
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
+  background: var(--action);
+  color: var(--action-text);
 }
 
 .prop-btn-primary:hover {
-  background: linear-gradient(135deg, #60a5fa, #3b82f6);
-  box-shadow: 0 4px 16px rgba(37, 99, 235, 0.5);
+  background: var(--action);
 }

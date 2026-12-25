@@ -26,7 +26,7 @@ export const COMPONENT_TOOLTIP_DATA: Record<string, ComponentTooltipInfo> = {
   output: {
     name: 'Logic Output Probe',
     category: 'DIGITAL I/O',
-    description: 'Digital logic state monitor with real-time green glowing active LED indicator.',
+    description: 'Digital logic state monitor with a lamp that lights up for a 1.',
     pins: '1 Pin: [In A]',
     formula: 'Probe State = Input Logic Level',
     hint: 'Connect wire to observe signal',

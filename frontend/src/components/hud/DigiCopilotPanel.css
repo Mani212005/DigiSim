@@ -12,12 +12,11 @@
   z-index: 100;
   display: flex;
   flex-direction: column;
-  background: rgba(12, 18, 32, 0.92);
-  backdrop-filter: blur(16px);
-  border: 1px solid rgba(74, 222, 128, 0.3);
+  background: var(--surface-raised);
+  border: 1px solid var(--line-firm);
   border-radius: 12px;
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.6);
-  color: #f1f5f9;
+  box-shadow: var(--shadow-panel);
+  color: var(--text-strong);
   font-family: inherit;
   overflow: hidden;
 }
@@ -27,8 +26,8 @@
   align-items: center;
   justify-content: space-between;
   padding: 12px 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.03);
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--surface-control);
 }
 
 .digicopilot-title {
@@ -37,25 +36,25 @@
   gap: 8px;
   font-weight: 600;
   font-size: 0.95rem;
-  color: #4ade80;
+  color: var(--text-strong);
 }
 
 .digicopilot-close {
   background: transparent;
   border: none;
-  color: #94a3b8;
+  color: var(--text-body);
   font-size: 1.1rem;
   cursor: pointer;
 }
 
 .digicopilot-close:hover {
-  color: #f87171;
+  color: var(--problem-text);
 }
 
 .digicopilot-tabs {
   display: flex;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(0, 0, 0, 0.2);
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--surface-control);
 }
 
 .digicopilot-tab {
@@ -63,7 +62,7 @@
   padding: 10px 4px;
   background: transparent;
   border: none;
-  color: #94a3b8;
+  color: var(--text-body);
   font-size: 0.8rem;
   cursor: pointer;
   border-bottom: 2px solid transparent;
@@ -71,9 +70,9 @@
 }
 
 .digicopilot-tab.active {
-  color: #4ade80;
-  border-bottom-color: #4ade80;
-  background: rgba(74, 222, 128, 0.08);
+  color: var(--text-strong);
+  border-bottom-color: var(--text-strong);
+  background: var(--surface-control);
 }
 
 .digicopilot-body {
@@ -89,7 +88,7 @@
   flex-direction: column;
   gap: 4px;
   font-size: 0.82rem;
-  color: #cbd5e1;
+  color: var(--text-strong);
 }
 
 .digicopilot-prompt-row {
@@ -102,17 +101,17 @@
 .digicopilot-select {
   flex: 1;
   padding: 8px 10px;
-  background: rgba(15, 23, 42, 0.8);
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: var(--surface-raised);
+  border: 1px solid var(--line-soft);
   border-radius: 6px;
-  color: #fff;
+  color: var(--text-strong);
   font-size: 0.85rem;
 }
 
 .digicopilot-input:focus,
 .digicopilot-select:focus {
   outline: none;
-  border-color: #4ade80;
+  border-color: var(--text-strong);
 }
 
 .digicopilot-presets {
@@ -124,23 +123,23 @@
 
 .digicopilot-preset-chip {
   padding: 3px 8px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--surface-control);
+  border: 1px solid var(--line-soft);
   border-radius: 12px;
   font-size: 0.75rem;
-  color: #94a3b8;
+  color: var(--text-body);
   cursor: pointer;
 }
 
 .digicopilot-preset-chip:hover {
-  background: rgba(74, 222, 128, 0.15);
-  color: #4ade80;
-  border-color: #4ade80;
+  background: var(--surface-hover);
+  color: var(--text-strong);
+  border-color: var(--line-firm);
 }
 
 .digicopilot-desc {
   font-size: 0.82rem;
-  color: #94a3b8;
+  color: var(--text-body);
   line-height: 1.4;
 }
 
@@ -154,8 +153,8 @@
 .digicopilot-results {
   margin-top: 12px;
   padding: 12px;
-  background: rgba(74, 222, 128, 0.06);
-  border: 1px solid rgba(74, 222, 128, 0.2);
+  background: var(--surface-control);
+  border: 1px solid var(--line-firm);
   border-radius: 8px;
 }
 
@@ -168,10 +167,10 @@
 
 .digicopilot-status {
   padding: 8px 12px;
-  background: rgba(59, 130, 246, 0.1);
-  border-left: 3px solid #3b82f6;
+  background: var(--surface-control);
+  border-left: 3px solid var(--line-firm);
   border-radius: 4px;
   font-size: 0.8rem;
-  color: #60a5fa;
+  color: var(--text-strong);
   margin-top: 8px;
 }

@@ -24,7 +24,7 @@
 .projects-head h2 {
   margin: 0;
   font-size: 1.05rem;
-  color: var(--text);
+  color: var(--text-strong);
 }
 
 .projects-head__actions {
@@ -37,32 +37,28 @@
   min-height: 36px;
   padding: 0.35rem 0.9rem;
   border-radius: 10px;
-  border: 1px solid var(--border-bright);
-  background: var(--accent-dim);
-  color: var(--accent);
+  border: 1px solid var(--line-firm);
+  background: var(--surface-control);
+  color: var(--text-strong);
   font-size: 0.78rem;
   font-weight: 700;
   cursor: pointer;
   transition: box-shadow 0.15s ease;
 }
 
-.projects-new-btn:hover {
-  box-shadow: 0 0 14px rgba(34, 211, 238, 0.3);
-}
-
 .projects-close {
   width: 32px;
   height: 32px;
   border-radius: 9px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--line-soft);
   background: transparent;
-  color: var(--muted);
+  color: var(--text-body);
   cursor: pointer;
 }
 
 .projects-close:hover {
-  color: var(--text);
-  border-color: var(--border-bright);
+  color: var(--text-strong);
+  border-color: var(--line-firm);
 }
 
 /* Create form */
@@ -72,9 +68,9 @@
   gap: 0.55rem;
   padding: 0.8rem;
   margin-bottom: 0.9rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--line-soft);
   border-radius: 12px;
-  background: rgba(30, 41, 59, 0.45);
+  background: var(--surface-control);
 }
 
 .projects-create__name,
@@ -82,9 +78,9 @@
   width: 100%;
   padding: 0.55rem 0.7rem;
   border-radius: 10px;
-  border: 1px solid var(--border);
-  background: var(--bg-canvas);
-  color: var(--text);
+  border: 1px solid var(--line-soft);
+  background: var(--surface-control);
+  color: var(--text-strong);
   font-size: 0.84rem;
   font-family: inherit;
 }
@@ -97,7 +93,7 @@
 .projects-create__name:focus,
 .projects-create__desc:focus {
   outline: none;
-  border-color: var(--accent);
+  border-color: var(--text-strong);
 }
 
 .projects-create__keep {
@@ -105,12 +101,12 @@
   align-items: center;
   gap: 0.5rem;
   font-size: 0.8rem;
-  color: var(--text);
+  color: var(--text-strong);
   cursor: pointer;
 }
 
 .projects-create__keep input {
-  accent-color: var(--accent);
+  accent-color: var(--text-strong);
 }
 
 .projects-create .review-confirm {
@@ -120,10 +116,10 @@
 .projects-error {
   margin: 0 0 0.7rem;
   padding: 0.5rem 0.7rem;
-  border: 1px solid rgba(248, 113, 113, 0.4);
+  border: 1px solid var(--problem);
   border-radius: 10px;
-  background: rgba(248, 113, 113, 0.08);
-  color: #fca5a5;
+  background: var(--surface-control);
+  color: var(--problem-text);
   font-size: 0.76rem;
 }
 
@@ -140,7 +136,7 @@
   grid-column: 1 / -1;
   margin: 0.5rem 0;
   font-size: 0.8rem;
-  color: var(--muted);
+  color: var(--text-body);
   line-height: 1.5;
 }
 
@@ -148,20 +144,19 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--border);
+  border: 1px solid var(--line-soft);
   border-radius: 12px;
-  background: rgba(15, 23, 42, 0.55);
+  background: var(--surface-raised);
   overflow: hidden;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .project-card:hover {
-  border-color: var(--border-bright);
-  box-shadow: 0 0 16px rgba(34, 211, 238, 0.12);
+  border-color: var(--line-firm);
 }
 
 .project-card--active {
-  border-color: var(--accent);
+  border-color: var(--text-strong);
 }
 
 .project-card__main {
@@ -179,12 +174,12 @@
 .project-card__name {
   font-size: 0.88rem;
   font-weight: 700;
-  color: var(--text);
+  color: var(--text-strong);
 }
 
 .project-card__desc {
   font-size: 0.74rem;
-  color: var(--muted);
+  color: var(--text-body);
   line-height: 1.4;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -193,9 +188,9 @@
 }
 
 .project-card__meta {
-  font-family: var(--font-mono);
+  font-family: var(--font-interface);
   font-size: 0.66rem;
-  color: var(--muted);
+  color: var(--text-body);
   opacity: 0.8;
 }
 
@@ -203,9 +198,9 @@
   margin: 0.6rem 0.7rem;
   padding: 0.45rem 0.6rem;
   border-radius: 8px;
-  border: 1px solid var(--accent);
-  background: var(--bg-canvas);
-  color: var(--text);
+  border: 1px solid var(--text-strong);
+  background: var(--surface-control);
+  color: var(--text-strong);
   font-size: 0.84rem;
 }
 
@@ -220,16 +215,16 @@
   width: 30px;
   height: 30px;
   border-radius: 8px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--line-soft);
   background: transparent;
-  color: var(--muted);
+  color: var(--text-body);
   font-size: 0.8rem;
   cursor: pointer;
 }
 
 .project-card__actions button:hover {
-  color: var(--accent);
-  border-color: var(--border-bright);
+  color: var(--text-strong);
+  border-color: var(--line-firm);
 }
 
 .project-card__confirm {
@@ -237,10 +232,10 @@
   flex-direction: column;
   gap: 0.5rem;
   padding: 0.6rem 0.85rem 0.7rem;
-  border-top: 1px solid rgba(248, 113, 113, 0.35);
-  background: rgba(248, 113, 113, 0.07);
+  border-top: 1px solid var(--problem);
+  background: var(--surface-control);
   font-size: 0.74rem;
-  color: var(--text);
+  color: var(--text-strong);
   line-height: 1.4;
 }
 
@@ -254,19 +249,19 @@
   min-height: 32px;
   padding: 0.25rem 0.8rem;
   border-radius: 8px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--line-soft);
   background: transparent;
-  color: var(--muted);
+  color: var(--text-body);
   font-size: 0.74rem;
   font-weight: 600;
   cursor: pointer;
 }
 
 .project-card__confirm-delete {
-  border-color: rgba(248, 113, 113, 0.6) !important;
-  color: #fca5a5 !important;
+  border-color: var(--problem) !important;
+  color: var(--problem-text) !important;
 }
 
 .project-card__confirm-delete:hover {
-  background: rgba(248, 113, 113, 0.15) !important;
+  background: var(--surface-control) !important;
 }

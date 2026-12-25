@@ -10,9 +10,9 @@
 }
 
 /* The wire that the one being drawn would join. */
-.wire--target .react-flow__edge-path {
-  stroke: #facc15 !important;
-  stroke-width: 4 !important;
+.react-flow__edge.wire--target .react-flow__edge-path {
+  stroke: var(--selection);
+  stroke-width: 4;
 }
 
 /* ReactFlow's own line; WireGuide draws the real route instead. */
@@ -31,13 +31,13 @@
 
 .wire-guide__path {
   fill: none;
-  stroke: #facc15;
+  stroke: var(--text-strong);
   stroke-width: 2;
   stroke-dasharray: 6 4;
 }
 
 .wire-guide__dot {
-  fill: #facc15;
+  fill: var(--text-strong);
 }
 
 /* ---------- Junction ---------- */
@@ -59,16 +59,16 @@
 }
 
 .junction--joined {
-  background: var(--stroke-idle);
+  background: var(--signal-low);
 }
 
 .junction--joined.junction--on {
-  background: #00f0ff;
+  background: var(--signal-high);
 }
 
 .react-flow__node-junction:hover .junction,
 .react-flow__node-junction.selected .junction {
-  background: #facc15;
+  background: var(--action);
 }
 
 /* Wires meet at the handle's right edge, which is the middle of the dot. */
