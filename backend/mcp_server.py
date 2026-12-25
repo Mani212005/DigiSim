@@ -7,6 +7,7 @@ and SPICE netlist export over JSON-RPC 2.0 stdio protocol.
 
 import base64
 import binascii
+import contextlib
 import json
 import os
 import shutil
@@ -223,7 +224,7 @@ def digisim_detect_circuit_photo(image_b64: str, confidence: float = 0.35) -> Di
         try:
             result = read_circuit(detector, picture)
         except Exception as exc:
-            return {"status": "error", "error": f"Photo detection failed: {exc}"}
+            return {"status": "error", "error": f"Photo detection failed: {type(exc).__name__}: {exc}"}
 
     if not result["components"]:
         return {"status": "no_parts_found", "message": "No circuit parts were found in this picture."}
@@ -387,7 +388,9 @@ def main() -> None:
             continue
         try:
             request_data = json.loads(line)
-            response = handle_rpc_request(request_data)
+            # Standard output carries the protocol; vision libraries print their progress there.
+            with contextlib.redirect_stdout(sys.stderr):
+                response = handle_rpc_request(request_data)
             if response is not None:
                 sys.stdout.write(json.dumps(response) + "\n")
                 sys.stdout.flush()

@@ -4,6 +4,7 @@ Purpose: Verify DigiSim's MCP tool calls and JSON-RPC responses.
 """
 
 import base64
+import io
 import json
 from pathlib import Path
 
@@ -198,6 +199,22 @@ def test_photo_detection_failure(monkeypatch: pytest.MonkeyPatch) -> None:
     assert res["status"] == "error"
     assert "out of memory" in res["error"]
     _assert_no_parts(res)
+
+
+def test_library_output_stays_out_of_the_protocol(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    """Write only JSON-RPC to standard output, whatever a vision library prints while it works."""
+
+    def chatty(_: float) -> _Detector:
+        print("Loading model...")
+        return _Detector([])
+
+    monkeypatch.setattr(mcp_server, "load_detector", chatty)
+    request = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "digisim_detect_circuit_photo", "arguments": {"image_b64": _photo()}}}
+    monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(request) + "\n"))
+    mcp_server.main()
+    out, err = capsys.readouterr()
+    assert [json.loads(line)["id"] for line in out.splitlines()] == [1]
+    assert "Loading model" in err
 
 
 def test_photo_without_a_model(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
