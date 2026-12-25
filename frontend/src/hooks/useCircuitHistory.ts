@@ -6,6 +6,7 @@
 
 import { useCallback, useRef, useState } from 'react';
 import type { MutableRefObject } from 'react';
+import { keepRunning } from '../logic/simulation/liveState';
 import type { ProjectState } from '../types';
 
 const MAX_STEPS = 50;
@@ -73,7 +74,7 @@ export function useCircuitHistory(
       if (!circuit) return;
       to.current.push(current.current);
       lastGroup.current = undefined;
-      show(circuit);
+      show(keepRunning(circuit, current.current.nodes));
       report();
     },
     [current, show, report]

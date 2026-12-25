@@ -409,11 +409,11 @@ export function ClockSourceNode({ id, data, updateNodeData }: AnalogNodeProps): 
         { terminal: 'clk', side: 'right' },
         { terminal: 'gnd', side: 'left' },
       ]}
-      readout={`${freq} MHz`}
       glyph={
         <svg width="48" height="30" viewBox="0 0 48 30" aria-hidden="true">
           <circle cx="24" cy="15" r="12" fill="none" />
           <path d="M16 19 L16 11 L24 11 L24 19 L32 19 L32 11" fill="none" strokeWidth="1.6" />
+          <line x1="0" y1="15" x2="12" y2="15" />
           <line x1="36" y1="15" x2="48" y2="15" />
         </svg>
       }

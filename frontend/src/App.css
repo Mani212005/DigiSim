@@ -704,6 +704,22 @@
   width: 40px;
 }
 
+/* Clock: the pins are at the ends of the symbol's line, clear of the frequency below it. */
+.react-flow__node-clockSource .analog-symbol {
+  width: 48px;
+  height: 30px;
+}
+
+.react-flow__node-clockSource .virtuoso-annotation--top-right {
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.react-flow__node-clockSource .virtuoso-annotation--bottom-right {
+  top: 34px;
+  left: 0;
+}
+
 .analog-symbol--warn {
   filter: drop-shadow(0 0 6px rgba(248, 113, 113, 0.6));
 }

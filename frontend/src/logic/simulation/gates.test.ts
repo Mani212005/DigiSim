@@ -1,18 +1,14 @@
 /**
- * @file useLogicSimulation.test.ts
+ * @file gates.test.ts
  * @description Truth-table tests for all 7 gate types and Kahn's algorithm edge cases
- * in the useLogicSimulation hook.
+ * in the solver.
  */
 
-import { renderHook } from '@testing-library/react';
-import { useLogicSimulation } from './useLogicSimulation';
-import type { DigiEdge, DigiNode } from '../types';
+import { simulate as simulateCircuit } from '.';
+import type { DigiEdge, DigiNode } from '../../types';
 
 /** Build a minimal node/edge setup and return the computed gate output value. */
 const simulate = (gateType: string, inputValues: number[]): number => {
-  const { result } = renderHook(() => useLogicSimulation());
-  const { simulateCircuit } = result.current;
-
   const inputNodes: DigiNode[] = inputValues.map((val, i) => ({
     id: `in${i}`,
     type: 'input',
@@ -100,9 +96,6 @@ describe('XNOR gate truth table', () => {
 
 describe('simulateCircuit edge cases', () => {
   test('disconnected gate defaults to Z', () => {
-    const { result } = renderHook(() => useLogicSimulation());
-    const { simulateCircuit } = result.current;
-
     const nodes: DigiNode[] = [
       { id: 'a', type: 'andGate', data: { label: 'A', value: 0 }, position: { x: 0, y: 0 } },
     ];
@@ -111,9 +104,6 @@ describe('simulateCircuit edge cases', () => {
   });
 
   test('chained gates: AND → NOT propagates correctly', () => {
-    const { result } = renderHook(() => useLogicSimulation());
-    const { simulateCircuit } = result.current;
-
     const nodes: DigiNode[] = [
       { id: 'in0', type: 'input', data: { label: 'A', value: 1 }, position: { x: 0, y: 0 } },
       { id: 'in1', type: 'input', data: { label: 'B', value: 1 }, position: { x: 0, y: 100 } },
@@ -131,9 +121,6 @@ describe('simulateCircuit edge cases', () => {
   });
 
   test('output node takes value from its source', () => {
-    const { result } = renderHook(() => useLogicSimulation());
-    const { simulateCircuit } = result.current;
-
     const nodes: DigiNode[] = [
       { id: 'in', type: 'input', data: { label: 'A', value: 1 }, position: { x: 0, y: 0 } },
       { id: 'out', type: 'output', data: { label: 'Out', value: 0 }, position: { x: 200, y: 0 } },

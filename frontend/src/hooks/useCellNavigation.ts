@@ -11,7 +11,7 @@ import type { DigiNode, ProjectState } from '../types';
 import { CellRegistry } from '../logic/hierarchy/CellRegistry';
 import { dropLostWires, elementsIn, withContents } from '../logic/library/elements';
 import { findElement, isOwn, saveElements } from '../logic/library/personalLibrary';
-import { toStoredCircuit } from '../logic/localWork';
+import { textOf, toStoredCircuit } from '../logic/localWork';
 import type { CircuitHistory, HistorySteps } from './useCircuitHistory';
 
 /** Quiet time before changes inside an element are stored. */
@@ -79,7 +79,7 @@ export function useCellNavigation({ circuit, history, show, onProblem }: Options
       const element = findElement(elementId);
       if (!element) return;
       const { nodes, edges } = toStoredCircuit(contents.nodes, contents.edges);
-      if (JSON.stringify(element.subcircuit) === JSON.stringify({ nodes, edges })) return;
+      if (textOf(element.subcircuit) === textOf({ nodes, edges })) return;
       if (!saveElements([withContents(element, { nodes, edges })])) {
         onProblem('This browser could not store the element. Free some space and try again.');
       }
@@ -149,10 +149,14 @@ export function useCellNavigation({ circuit, history, show, onProblem }: Options
   const contents = circuit.current;
   const { nodes, edges } = contents;
   const isOpen = levels.length > 0;
+  /** A steady timer: a clock changes the canvas too often to wait for quiet. */
+  const storeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
-    if (!isOpen) return undefined;
-    const timer = setTimeout(store, STORE_MS);
-    return () => clearTimeout(timer);
+    if (!isOpen || storeTimer.current) return;
+    storeTimer.current = setTimeout(() => {
+      storeTimer.current = null;
+      store();
+    }, STORE_MS);
   }, [nodes, edges, isOpen, store]);
 
   const wouldContainItself = useCallback((part: DigiNode): boolean => {

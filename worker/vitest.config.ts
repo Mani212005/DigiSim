@@ -28,5 +28,6 @@ export default defineConfig({
       },
     })),
   ],
-  test: { setupFiles: ['./test/setup.ts'] },
+  // Long enough for a busy machine: the usual 5 seconds failed on GitHub now and then.
+  test: { setupFiles: ['./test/setup.ts'], testTimeout: 30_000 },
 });

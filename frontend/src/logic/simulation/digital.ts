@@ -7,9 +7,11 @@
  * transistor gates simulate to the correct truth table.
  */
 
-import type { CustomComponentDefinition, DigiEdge, DigiNode, ElementMemory } from '../../types';
+import type { CustomComponentDefinition, DigiEdge, DigiNode, ElementMemory, NodeData } from '../../types';
 import { ELEMENT, innerId, isLogic, openElements, pinNode, pinNodes } from '../library/elements';
 import { findElement, perLibrary } from '../library/personalLibrary';
+import { clockLevel, isClock, isOnAt, START, timersOf } from './clocks';
+import type { SimulationTime } from './clocks';
 import { evaluateGate } from './evaluateGate';
 import { electricalEdges, findNets } from '../wiring/nets';
 import { isJunction, pinRole, terminalOf } from '../wiring/pins';
@@ -21,7 +23,7 @@ import type { SwitchValue } from './switchLevel';
 export type SimulateCircuit = (
   currentNodes: DigiNode[],
   currentEdges: DigiEdge[],
-  timeSeconds?: number
+  time?: SimulationTime
 ) => DigiNode[];
 
 type Level = number | string;
@@ -50,16 +52,6 @@ const isGate = (node: DigiNode): boolean => node.type?.endsWith('Gate') ?? false
 /** Results of elements for the same inputs. Circuits with many copies run each one many times. */
 const resultsOf = perLibrary(() => new Map<string, ElementResult>(), new Map());
 const MAX_RESULTS = 2000;
-
-/** Whether an element holds a clock, directly or nested. */
-const usesClock: (element: CustomComponentDefinition) => boolean = perLibrary(
-  ({ subcircuit }) =>
-    subcircuit.nodes.some(({ type, data }) => {
-      const inner = type === ELEMENT ? findElement(data.subcircuitRef) : undefined;
-      return inner ? usesClock(inner) : type === 'clock' || type === 'clockSource';
-    }),
-  false
-);
 
 /** Whether an element has state: something inside listens, over any path, to its own output. */
 const hasMemory: (element: CustomComponentDefinition) => boolean = perLibrary(({ subcircuit: { nodes, edges } }) => {
@@ -116,23 +108,23 @@ export const levelAt = (node: DigiNode, handle: string | null | undefined): Leve
  * Simulate circuit logic values across nodes and edges using relaxation evaluation.
  * @param currentNodes - Array of circuit nodes to evaluate
  * @param currentEdges - Array of circuit edges defining connections
- * @param timeSeconds - Simulation elapsed time in seconds
+ * @param time - How long the simulation has run
  * @returns Array of evaluated nodes with updated states
  */
-export const runSimulation: SimulateCircuit = (currentNodes, currentEdges, timeSeconds = 0) =>
-  runCircuit(currentNodes, currentEdges, timeSeconds, []);
+export const runSimulation: SimulateCircuit = (currentNodes, currentEdges, time = START) =>
+  runCircuit(currentNodes, currentEdges, time, []);
 
 /**
  * Run a circuit, with the elements that are not plain logic opened up into their parts.
  * @param nodes - Parts
  * @param edges - Wires
- * @param timeSeconds - Simulation time
+ * @param time - How long the simulation has run
  * @param inside - Ids of the elements around this circuit, against one that contains itself
  * @returns The parts with their new levels, in the same order
  */
-function runCircuit(nodes: DigiNode[], edges: DigiEdge[], timeSeconds: number, inside: string[]): DigiNode[] {
+function runCircuit(nodes: DigiNode[], edges: DigiEdge[], time: SimulationTime, inside: string[]): DigiNode[] {
   const opened = openElements({ nodes, edges }, (element) => !isLogic(element), inside);
-  const result = settle(opened.nodes, opened.edges, timeSeconds, inside);
+  const result = settle(opened.nodes, opened.edges, time, inside);
   if (opened.ownerOf.size === 0) return result;
   const byId = new Map(result.map((node) => [node.id, node]));
   return nodes.map((node) => {
@@ -148,17 +140,17 @@ function runCircuit(nodes: DigiNode[], edges: DigiEdge[], timeSeconds: number, i
  * Run one element for the levels on its pins.
  * @param node - Placed element
  * @param levels - Level per wired pin
- * @param timeSeconds - Simulation time
+ * @param time - How long the simulation has run
  * @param inside - Ids of the elements around it
  * @returns Its outputs and new state; nothing when this browser does not have the element
  */
-function runElement(node: DigiNode, levels: Map<string, Level>, timeSeconds: number, inside: string[]): ElementResult {
+function runElement(node: DigiNode, levels: Map<string, Level>, time: SimulationTime, inside: string[]): ElementResult {
   const element = findElement(node.data.subcircuitRef);
   if (!element) return { outputs: {} };
   if (inside.includes(element.id)) return { outputs: (node.data.value as Record<string, Level>) || {} };
 
   const memory = hasMemory(element) ? node.data.memory ?? {} : undefined;
-  const key = JSON.stringify([inside, usesClock(element) ? timeSeconds : null, Array.from(levels), memory]);
+  const key = JSON.stringify([inside, timersOf(element).clocks.map((rate) => isOnAt(time.micros, rate)), Array.from(levels), memory]);
   const results = resultsOf(element);
   const known = results.get(key);
   if (known) return known;
@@ -178,7 +170,7 @@ function runElement(node: DigiNode, levels: Map<string, Level>, timeSeconds: num
     return driven.get(part.id) ?? (kept ? { ...part, data: { ...part.data, ...kept } } : part);
   });
   const after = new Map(
-    runCircuit(contents, element.subcircuit.edges, timeSeconds, [...inside, element.id]).map((part) => [part.id, part])
+    runCircuit(contents, element.subcircuit.edges, time, [...inside, element.id]).map((part) => [part.id, part])
   );
 
   const outputs: ElementResult['outputs'] = {};
@@ -225,11 +217,11 @@ const isSame = (a: unknown, b: unknown): boolean => a === b || JSON.stringify(a)
  * Pass levels from part to part until nothing changes any more.
  * @param currentNodes - Parts
  * @param currentEdges - Wires
- * @param timeSeconds - Simulation time
+ * @param time - How long the simulation has run
  * @param inside - Ids of the elements around this circuit
  * @returns Copies of the parts with their levels
  */
-function settle(currentNodes: DigiNode[], currentEdges: DigiEdge[], timeSeconds: number, inside: string[]): DigiNode[] {
+function settle(currentNodes: DigiNode[], currentEdges: DigiEdge[], time: SimulationTime, inside: string[]): DigiNode[] {
   const newNodes: DigiNode[] = currentNodes.map((node) => ({ ...node, data: { ...node.data } }));
   const nodeMap = new Map<string, DigiNode>(newNodes.map((node) => [node.id, node]));
 
@@ -247,14 +239,7 @@ function settle(currentNodes: DigiNode[], currentEdges: DigiEdge[], timeSeconds:
     list.sort((e1, e2) => (e1.targetHandle || '').localeCompare(e2.targetHandle || ''));
   });
 
-  // Initialize clock nodes (legacy 'clock' and current 'clockSource').
-  for (const node of newNodes) {
-    if (node.type === 'clock' || node.type === 'clockSource') {
-      const freq = Number(node.data.param) || 1;
-      const period = 1 / freq;
-      node.data.value = (timeSeconds % period) < (period / 2) ? 1 : 0;
-    }
-  }
+  for (const node of newNodes) if (isClock(node)) node.data.value = clockLevel(node, time);
 
   /** Level on a part's terminal: what it drives, or for a transistor the level of the net. */
   const levelFrom = (nets: Nets, nodeId: string, handle: string | null | undefined): Level => {
@@ -263,52 +248,84 @@ function settle(currentNodes: DigiNode[], currentEdges: DigiEdge[], timeSeconds:
     return ON_NETS.has(node.type ?? '') ? nets.get(`${nodeId}/${normalizeTerminal(handle)}`) ?? 'Z' : levelAt(node, handle);
   };
 
-  /** Compute gates, elements and outputs from their inputs, over and over, until all agree. */
+  /** Levels on the inputs of a part. Wires without a pin name each count as their own input. */
+  const inputsOf = (node: DigiNode, nets: Nets): Map<string | DigiEdge, Level> => {
+    const levels = new Map<string | DigiEdge, Level[]>();
+    for (const edge of incomingByTarget.get(node.id) ?? NO_EDGES) {
+      const pin = node.type === 'output' ? '' : edge.targetHandle ?? edge;
+      levels.set(pin, [...(levels.get(pin) ?? []), levelFrom(nets, edge.source, edge.sourceHandle)]);
+    }
+    return new Map(Array.from(levels, ([pin, all]) => [pin, joinLevels(all)]));
+  };
+
+  /** Compute a gate, element or output from its inputs. Gives nothing when it stays as it is. */
+  const compute = (node: DigiNode, nets: Nets): Pick<NodeData, 'value' | 'memory'> | undefined => {
+    const inputs = inputsOf(node, nets);
+    if (node.type === ELEMENT) {
+      const levels = new Map<string, Level>();
+      inputs.forEach((level, pin) => {
+        if (typeof pin === 'string') levels.set(terminalOf(pin), level);
+      });
+      const { outputs, memory } = runElement(node, levels, time, inside);
+      if (isSame(outputs, node.data.value) && isSame(memory, node.data.memory)) return undefined;
+      return { value: outputs, ...(memory && { memory }) };
+    }
+    const all = Array.from(inputs.values());
+    const value =
+      node.type === 'output' || node.type === 'led'
+        ? all[0] ?? 'Z'
+        : evaluateGate(node.type, all, node.data.value as Level | undefined);
+    return value === node.data.value ? undefined : { value };
+  };
+
+  const computed = newNodes.filter(({ type }) => !NOT_COMPUTED.has(type ?? ''));
+  const listeners = new Map<string, DigiNode[]>();
+  for (const node of computed) {
+    for (const { source } of incomingByTarget.get(node.id) ?? NO_EDGES) {
+      const list = listeners.get(source);
+      if (list) list.push(node);
+      else listeners.set(source, [node]);
+    }
+  }
+
+  /**
+   * Let levels travel until all parts agree. Every part takes the same time: all of them look at
+   * their inputs first, and then change together. So a clock edge reaches every flip-flop before any
+   * of them has changed, in whatever order the parts were placed.
+   */
   const relax = (nets: Nets): void => {
-    let changed = true;
-    for (let pass = 0; changed && pass < MAX_PASSES; pass++) {
-      changed = false;
-      for (const node of newNodes) {
-        if (NOT_COMPUTED.has(node.type ?? '')) continue;
-        const incomingEdges = incomingByTarget.get(node.id) ?? NO_EDGES;
+    const before = new Map(computed.map((node) => [node, { value: node.data.value, memory: node.data.memory }]));
+    const longest = computed.length + MAX_PASSES;
+    const restless = new Set<DigiNode>();
+    let due = computed;
+    for (let moment = 0; due.length > 0 && moment < 2 * longest; moment++) {
+      const changes = due.flatMap((node) => {
+        const change = compute(node, nets);
+        return change ? [{ node, change }] : [];
+      });
+      for (const { node, change } of changes) Object.assign(node.data, change);
+      if (moment >= longest) for (const { node } of changes) restless.add(node);
+      due = Array.from(new Set(changes.flatMap(({ node }) => listeners.get(node.id) ?? [])));
+    }
+    if (due.length === 0) return;
 
-        // One level per input pin. Wires without a pin name each count as their own input.
-        const levelsByPin = new Map<string | DigiEdge, Level[]>();
-        for (const edge of incomingEdges) {
-          const pin = node.type === 'output' ? '' : edge.targetHandle ?? edge;
-          levelsByPin.set(pin, [...(levelsByPin.get(pin) ?? []), levelFrom(nets, edge.source, edge.sourceHandle)]);
-        }
-
-        if (node.type === ELEMENT) {
-          const levels = new Map<string, Level>();
-          levelsByPin.forEach((all, pin) => {
-            if (typeof pin === 'string') levels.set(terminalOf(pin), joinLevels(all));
-          });
-          const { outputs, memory } = runElement(node, levels, timeSeconds, inside);
-          if (isSame(outputs, node.data.value) && isSame(memory, node.data.memory)) continue;
-          node.data.value = outputs;
-          if (memory) node.data.memory = memory;
-          changed = true;
-          continue;
-        }
-
-        // Input port indicators for the gate symbols
-        const levelOn = (edge: DigiEdge | undefined): 0 | 1 =>
-          edge && levelFrom(nets, edge.source, edge.sourceHandle) === 1 ? 1 : 0;
-        const a = levelOn(incomingEdges.find((e) => e.targetHandle === 'a') || incomingEdges[0]);
-        const b = levelOn(incomingEdges.find((e) => e.targetHandle === 'b') || incomingEdges[1]);
-        Object.assign(node.data, { inputA: a, a, inputB: b, b });
-
-        const inputs = Array.from(levelsByPin.values(), joinLevels);
-        const value =
-          node.type === 'output' || node.type === 'led'
-            ? inputs[0] ?? 'Z'
-            : evaluateGate(node.type, inputs, node.data.value as Level | undefined);
-        if (value !== node.data.value) {
-          node.data.value = value;
-          changed = true;
-        }
+    // What still changes goes round in circles: the two gates of a latch that was just placed, which
+    // flip together, or a ring of inverters. Now one goes first. That settles a latch. A ring never
+    // settles, so it stops where it began: otherwise the canvas would be solved again without end.
+    const turning = computed.filter((node) => restless.has(node));
+    for (const node of turning) Object.assign(node.data, before.get(node));
+    for (let pass = 0; pass < MAX_PASSES; pass++) {
+      let isSettled = true;
+      for (const node of turning) {
+        const change = compute(node, nets);
+        if (!change) continue;
+        Object.assign(node.data, change);
+        isSettled = false;
       }
+      const isWhereItBegan = turning.every(
+        (node) => isSame(node.data.value, before.get(node)!.value) && isSame(node.data.memory, before.get(node)!.memory)
+      );
+      if (isSettled || isWhereItBegan) return;
     }
   };
 
@@ -323,6 +340,17 @@ function settle(currentNodes: DigiNode[], currentEdges: DigiEdge[], timeSeconds:
     const before = nets;
     nets = solveSwitchNets(newNodes, wires, nodeMap);
     if (Array.from(nets).every(([key, level]) => before.get(key) === level)) break;
+  }
+
+  // Input port indicators for the gate symbols
+  for (const node of computed) {
+    if (node.type === ELEMENT) continue;
+    const edges = incomingByTarget.get(node.id) ?? NO_EDGES;
+    const levelOn = (edge: DigiEdge | undefined): 0 | 1 =>
+      edge && levelFrom(nets, edge.source, edge.sourceHandle) === 1 ? 1 : 0;
+    const a = levelOn(edges.find((e) => e.targetHandle === 'a') || edges[0]);
+    const b = levelOn(edges.find((e) => e.targetHandle === 'b') || edges[1]);
+    Object.assign(node.data, { inputA: a, a, inputB: b, b });
   }
 
   for (const node of newNodes) {
