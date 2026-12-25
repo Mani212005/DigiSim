@@ -62,6 +62,7 @@ const TERMINALS: Record<string, string[]> = {
   potentiometer: ['a', 'b'],
   ground: ['gnd'],
   port: ['port'],
+  output: ['a'],
   nmos: ['d', 'g', 's', 'b'],
   pmos: ['s', 'g', 'd', 'b'],
 };

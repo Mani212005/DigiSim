@@ -24,12 +24,16 @@ export const ANALOG_TYPES: ReadonlySet<string> = new Set([
   'port',
 ]);
 
+/** Parts whose nets have voltages in between, which only the analog solver can find. */
+const NEEDS_VOLTAGES: ReadonlySet<string> = new Set(['resistor', 'led', 'analogSwitch', 'potentiometer', 'hardware']);
+
 /** One electrically independent sub-circuit of the canvas. */
 export interface SimulationIsland {
   nodes: DigiNode[];
   edges: DigiEdge[];
   /** 'analog' when every node is an analog part or a hardware board (the MNA
-   *  solver handles both since S3 pin stubs); 'digital' otherwise. */
+   *  solver handles both since S3 pin stubs), or an Output that measures among
+   *  them; 'digital' otherwise. */
   kind: 'digital' | 'analog';
   /** True when the island mixes analog parts with gates/IO (unsupported). */
   mixed: boolean;
@@ -79,15 +83,18 @@ export function partitionIslands(
 
   return Array.from(groups.values()).map((group) => {
     const analogCount = group.nodes.filter((n) => ANALOG_TYPES.has(n.type ?? '')).length;
+    // An Output only listens, so it can measure a voltage. Among transistors and
+    // supplies alone it shows a logic level instead.
+    const canMeasure = group.nodes.some((n) => NEEDS_VOLTAGES.has(n.type ?? ''));
     const solvableCount = group.nodes.filter(
-      (n) => ANALOG_TYPES.has(n.type ?? '') || n.type === 'hardware'
+      (n) => ANALOG_TYPES.has(n.type ?? '') || n.type === 'hardware' || (canMeasure && n.type === 'output')
     ).length;
     return {
       ...group,
       // Boards bridge into the analog domain via pin stubs (S3); only islands
       // that also contain gates/IO fall back to digital semantics.
       kind:
-        solvableCount === group.nodes.length && analogCount > 0
+        solvableCount === group.nodes.length && (analogCount > 0 || group.nodes.some((n) => n.type === 'output'))
           ? ('analog' as const)
           : ('digital' as const),
       mixed: analogCount > 0 && solvableCount < group.nodes.length,

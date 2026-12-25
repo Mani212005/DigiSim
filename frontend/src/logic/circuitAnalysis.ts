@@ -2,13 +2,13 @@
  * @file circuitAnalysis.ts
  * @description Pure circuit-analysis helpers that turn the canvas nodes/edges into
  * inspectable artifacts: independent circuits (connected components), truth tables,
- * netlists, and clean/raw JSON. Gate evaluation is delegated to runSimulation
- * (src/logic/simulation/) so gate logic is never duplicated.
+ * netlists, and clean/raw JSON. Solving is delegated to
+ * src/logic/simulation/ so gate logic is never duplicated.
  */
 
 import { definitionOf } from './library/elements';
 import { terminalOf } from './wiring/pins';
-import { runSimulation } from './simulation';
+import { solveFor } from './simulation/readings';
 import { extract } from './wiring/editWires';
 import { electricalCircuit, electricalEdges } from './wiring/nets';
 import type {
@@ -122,8 +122,8 @@ function buildColumns(ids: string[], nodes: DigiNode[]): TruthTableColumn[] {
 }
 
 /**
- * Enumerate a circuit's truth table by driving every input combination through
- * the shared simulation evaluator.
+ * Enumerate a circuit's truth table by solving it for every input combination.
+ * An output without a plain 0 or 1 says so, see `Reading`.
  *
  * @param circuit - The circuit to evaluate.
  * @param nodes - All canvas nodes.
@@ -143,23 +143,14 @@ export function generateTruthTable(
     return { inputs, outputs, rows: [], truncated: true };
   }
 
+  const alone = extract({ nodes, edges }, new Set(circuit.nodeIds));
   const rows: TruthTableRow[] = [];
   const combos = 1 << inputs.length;
   for (let mask = 0; mask < combos; mask++) {
     // Bit i (MSB-first) drives input column i.
-    const assignment = inputs.map((_, i) => (mask >> (inputs.length - 1 - i)) & 1);
-    const overrides = new Map(inputs.map((col, i) => [col.id, assignment[i]]));
-    const driven = nodes.map((n) =>
-      overrides.has(n.id)
-        ? { ...n, data: { ...n.data, value: overrides.get(n.id)! } }
-        : n
-    );
-    const result = runSimulation(driven, edges);
-    const valueById = new Map(result.map((n) => [n.id, n.data.value]));
-    rows.push({
-      inputs: assignment,
-      outputs: outputs.map((col) => (valueById.get(col.id) ?? 0) as number),
-    });
+    const assignment = inputs.map((_, i) => ((mask >> (inputs.length - 1 - i)) & 1) as 0 | 1);
+    const readings = solveFor(alone, new Map(inputs.map(({ id }, i) => [id, assignment[i]])));
+    rows.push({ inputs: assignment, outputs: outputs.map(({ id }) => readings.get(id)!) });
   }
   return { inputs, outputs, rows, truncated: false };
 }

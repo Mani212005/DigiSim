@@ -216,7 +216,7 @@ export function solveCircuit(canvasNodes: DigiNode[], canvasEdges: DigiEdge[]): 
         solveAnalogIsland(island.nodes, island.edges).forEach((out, id) => {
           if (out.unsolved) throw new NotSupported(out.unsolved);
           voltages[id] = out.voltages ?? {};
-          if (byId.get(id)!.type !== 'ground') currents[id] = out.current;
+          if (!['ground', 'output'].includes(byId.get(id)!.type!)) currents[id] = out.current;
           if (out.simWarning) warnings.push(`${id}: ${out.simWarning}`);
         });
       } else if (island.nodes.every((node) => isGate(node) || node.type === 'input' || node.type === 'output')) {
