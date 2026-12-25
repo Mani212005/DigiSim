@@ -9,7 +9,7 @@ import type { DigiEdge, DigiNode, Reading } from '../../types';
 import { sameCircuitInputs } from '../circuitCompare';
 import type { Pin } from '../wiring/pins';
 import { isClock } from './clocks';
-import { isSameReading, pinsOnWire, readPin, readWire } from './readings';
+import { isSameReading, pinsOnWire, readPin, wireReader } from './readings';
 
 /** A reading, or the size of a current. */
 export type Measurement = Reading | { kind: 'current'; amps: number };
@@ -123,6 +123,8 @@ export function createSignalHistory(maxSamples = MAX_SAMPLES, clock: () => numbe
       return type ? [{ id: node.id, type, label: node.data.label, read: () => readPin(node) }] : [];
     });
     const partOf = new Map(wanted.length > 0 ? nodes.map((node) => [node.id, node]) : []);
+    const isWire = ({ what }: Watched): boolean => what !== 'current';
+    const readWire = wanted.some(isWire) ? wireReader(nodes, edges) : undefined;
     const picked = wanted.flatMap((pick): Source[] => {
       const { id, label, nodeId, what } = pick;
       const node = partOf.get(nodeId);
@@ -130,7 +132,7 @@ export function createSignalHistory(maxSamples = MAX_SAMPLES, clock: () => numbe
       if (what === 'current') return [{ id, label, type: 'current', read: () => readCurrent(node) }];
       const pins = onWire.get(pick) ?? pinsOnWire(nodes, edges, { nodeId, handle: what.handle });
       onWire.set(pick, pins);
-      return [{ id, label, type: 'pin', read: () => readWire(nodes, edges, pins) }];
+      return [{ id, label, type: 'pin', read: () => readWire!(pins) }];
     });
     return [...own, ...picked];
   };
