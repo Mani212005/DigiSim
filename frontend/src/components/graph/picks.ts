@@ -44,12 +44,15 @@ export const isOnNet = (net: Net, target: string | Pick<Pin, 'nodeId' | 'handle'
     ? net.edges.some(({ id }) => id === target)
     : net.junctions.includes(target.nodeId) || net.pins.some((pin) => isSamePin(pin, target.nodeId, target.handle));
 
+/** What a pin is called, such as "drain". Empty for the only pin of a part. */
+export const pinWord = (type: string | undefined, terminal: string): string => WORDS_BY_TYPE[type ?? '']?.[terminal] ?? PIN_WORDS[terminal] ?? terminal;
+
 /** The name of a pick, such as "M1 drain". */
 export function pickName({ what }: Pick<Watched, 'what'>, { type = '', data }: DigiNode): string {
   if (what === 'current') return `${data.label} current`;
   const terminal = terminalOf(what.handle);
   if (ONE_PIN.has(type) || !terminal) return data.label;
-  return `${data.label} ${WORDS_BY_TYPE[type]?.[terminal] ?? PIN_WORDS[terminal] ?? terminal}`;
+  return `${data.label} ${pinWord(type, terminal)}`;
 }
 
 const pick = (node: DigiNode, what: Watched['what']): Watched => ({

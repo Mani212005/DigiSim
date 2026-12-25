@@ -8,14 +8,13 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { Graph } from '../../hooks/useGraph';
 import { useSignals, useWatched } from '../../hooks/useSignalHistory';
 import { SHOWN_CYCLES_PER_SECOND } from '../../logic/simulation/clocks';
-import { describeReading } from '../../logic/simulation/readings';
-import type { Measurement, Signal, SignalHistory } from '../../logic/simulation/signalHistory';
+import type { Signal, SignalHistory } from '../../logic/simulation/signalHistory';
 import type { DigiNode } from '../../types';
 import { Icon } from '../../ui/Icon';
 import { lineThrough, piecesOf, rangesOf, readingAt, SHOWN_SECONDS, shownTime } from './drawSignal';
 import type { Range } from './drawSignal';
 import { pickName } from './picks';
-import { withUnit } from './withUnit';
+import { withUnit, wordsFor } from './withUnit';
 
 /** Height of one line's drawing, and the room above and below its highest and lowest value. */
 const HEIGHT = 40;
@@ -24,15 +23,6 @@ const ROOM = 4;
 const FRAME = 32;
 const CALM_FRAME = 500;
 const TICKS = 2;
-
-const NO_VALUE = { floating: 'Not driven', undefined: 'Undefined', notSimulated: 'Not simulated' };
-
-function wordsFor(reading: Measurement): { text: string; explanation?: string } {
-  if (reading.kind === 'voltage') return { text: withUnit(reading.volts, 'V') };
-  if (reading.kind === 'current') return { text: withUnit(reading.amps, 'A') };
-  if (reading.kind === 'level') return { text: `${reading.level}` };
-  return { text: NO_VALUE[reading.why], explanation: describeReading(reading).explanation };
-}
 
 /** Seconds of the history, moving while time runs and `isHeld` is false. */
 function useNow(history: SignalHistory, isMoving: boolean, signals: readonly Signal[]): number {
