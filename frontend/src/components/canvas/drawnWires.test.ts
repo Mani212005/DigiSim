@@ -60,7 +60,7 @@ describe('drawing again', () => {
 
   test('happens only for the wire whose level changed', () => {
     const { cache, first } = start();
-    const next = drawAfter(change('y1', { value: 1 }), cache);
+    const next = drawAfter(change('a1', { value: 1 }), cache);
     expect(next[0].className).toContain('wire--high');
     expect(next[1]).toBe(first[1]);
   });
