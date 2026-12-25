@@ -9,7 +9,8 @@ import type { ShellActions } from './shellActions';
 const base = {
   isRunning: true,
   boardParts: [],
-  elements: [{ id: 'half', name: 'Half adder' }],
+  elements: [{ id: 'half', name: 'Half adder', pins: ['A', 'B', 'S', 'C'] }],
+  placed: [{ id: '7', name: 'Input', kind: 'Input' }, { id: '8', name: 'Enable', kind: 'Input' }],
   process: '180nm',
   theme: 'light',
 } as Partial<ShellActions>;
@@ -37,13 +38,22 @@ test.each([
   expect(titles(typed)[0]).toBe(first);
 });
 
+test('finds a part on the canvas by its name, but adding one comes first', () => {
+  const goTo = jest.fn();
+  const enable = findCommands(listCommands(actionsWith({ goTo })), 'enab')[0];
+  expect(enable).toMatchObject({ title: 'Enable', group: 'In this circuit' });
+  enable.run();
+  expect(goTo).toHaveBeenCalledWith('8');
+  expect(findCommands(listCommands(actionsWith()), 'input')[0].group).toBe('Parts');
+});
+
 test('nothing typed lists everything, nonsense lists nothing', () => {
   expect(titles('').length).toBeGreaterThan(40);
   expect(titles('xyz123nonexistent')).toEqual([]);
 });
 
 test('what cannot be done now is not offered', () => {
-  const nothing = { undo: undefined, redo: undefined, openInventory: undefined, closeProject: undefined, openSelected: undefined, leaveElement: undefined };
+  const nothing = { undo: undefined, redo: undefined, openInventory: undefined, closeProject: undefined, openSelected: undefined, combine: undefined, leaveElement: undefined };
   expect(titles('', nothing)).not.toEqual(expect.arrayContaining(['Undo']));
   expect(titles('', nothing)).not.toEqual(expect.arrayContaining(['Close project']));
   expect(titles('')).toEqual(expect.arrayContaining(['Undo', 'Close project']));

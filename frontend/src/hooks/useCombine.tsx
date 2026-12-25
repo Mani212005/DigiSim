@@ -17,8 +17,6 @@ interface Options {
   /** The circuit on the canvas. */
   circuit: MutableRefObject<ProjectState>;
   onEdit: (circuit: ProjectState) => void;
-  /** Called when the new element is in My Library. */
-  onStored: () => void;
   onProblem: (message: string) => void;
 }
 
@@ -27,7 +25,7 @@ interface Options {
  * @param options - The canvas and what to do with the result
  * @returns A function that starts it for some parts, and the window while it is open
  */
-export function useCombine({ circuit, onEdit, onStored, onProblem }: Options): {
+export function useCombine({ circuit, onEdit, onProblem }: Options): {
   combine: (ids: ReadonlySet<string>) => void;
   dialog: React.ReactElement | null;
 } {
@@ -51,7 +49,6 @@ export function useCombine({ circuit, onEdit, onStored, onProblem }: Options): {
       return;
     }
     onEdit(replaceByElement(circuit.current, chosen.ids, element, newId));
-    onStored();
   };
 
   return {

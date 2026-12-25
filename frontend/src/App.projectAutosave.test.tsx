@@ -70,7 +70,9 @@ async function openDemoProject(): Promise<void> {
 
 /** Pick an action from the command bar, as a user would. */
 function runCommand(name: string): void {
-  fireEvent.focus(screen.getByRole('combobox', { name: 'Add a part or run a command' }));
+  const bar = screen.getByRole('combobox', { name: 'Add a part or run a command' });
+  fireEvent.focus(bar);
+  fireEvent.change(bar, { target: { value: name.replace('Add ', '') } });
   fireEvent.click(screen.getByRole('option', { name }));
 }
 
@@ -124,7 +126,7 @@ test('tab close inside a cell flushes the root circuit, not the cell', async () 
   // A root edit starts the autosave countdown, then the user enters a cell
   // and closes the tab before the countdown ends.
   fireEvent.click(screen.getByRole('button', { name: /silicon primitives/i }));
-  fireEvent.click(screen.getByRole('button', { name: /add pmos transistor/i }));
+  runCommand('Add PMOS transistor');
   drillIntoInverter();
   await act(async () => {
     window.dispatchEvent(new Event('pagehide'));
@@ -153,9 +155,8 @@ test('a canvas that never goes quiet is still saved', async () => {
   try {
     const { unmount } = render(<App />);
     await openDemoProject();
-    fireEvent.click(screen.getByRole('button', { name: /silicon primitives/i }));
     for (let second = 0; second < 11; second += 1) {
-      fireEvent.click(screen.getByRole('button', { name: /add nmos transistor/i }));
+      runCommand('Add NMOS transistor');
       await act(async () => {
         jest.advanceTimersByTime(1000);
       });
@@ -174,7 +175,7 @@ test('edits inside a cell are refused with a visible message', async () => {
   await screen.findByText(/ready-made cell: you can look/i);
 
   fireEvent.click(screen.getByRole('button', { name: /silicon primitives/i }));
-  fireEvent.click(screen.getByRole('button', { name: /add nmos transistor/i }));
+  runCommand('Add NMOS transistor');
   expect(screen.getByRole('alert')).toHaveTextContent(/ready-made cell cannot be changed/i);
 
   // Back at the top level the root circuit is exactly what was opened.
@@ -299,7 +300,7 @@ test('simulation controls stay live inside a cell and are never saved', async ()
 
   // Structural edits in the same cell are still refused.
   fireEvent.click(screen.getByRole('button', { name: /silicon primitives/i }));
-  fireEvent.click(screen.getByRole('button', { name: /add nmos transistor/i }));
+  runCommand('Add NMOS transistor');
   expect(screen.getByRole('alert')).toHaveTextContent(/ready-made cell cannot be changed/i);
   expect(screen.getByText('6 parts')).toBeInTheDocument();
 
@@ -328,7 +329,7 @@ test('a value edited inside a cell is refused and never reaches undo', async () 
 test('undo after opening a project never restores the previous canvas', async () => {
   render(<App />);
   fireEvent.click(screen.getByRole('button', { name: /silicon primitives/i }));
-  fireEvent.click(screen.getByRole('button', { name: /add nmos transistor/i }));
+  runCommand('Add NMOS transistor');
   await openDemoProject();
   expect(screen.getByText('2 parts')).toBeInTheDocument();
 
@@ -346,7 +347,7 @@ test('undo after Clear Canvas never reuses an existing node id', async () => {
   await openDemoProject();
 
   const addNmos = (): void => {
-    fireEvent.click(screen.getByRole('button', { name: /add nmos transistor/i }));
+    runCommand('Add NMOS transistor');
   };
   const clearCanvas = (): void => {
     fireEvent.click(screen.getByRole('button', { name: /^clear canvas$/i }));
@@ -478,8 +479,7 @@ describe("the user's own elements", () => {
     expect(readLibrary().map(({ name }) => name)).toEqual(['Mine']);
 
     drillInto('own');
-    fireEvent.click(screen.getByRole('button', { name: /silicon primitives/i }));
-    fireEvent.click(screen.getByRole('button', { name: /add nmos transistor/i }));
+    runCommand('Add NMOS transistor');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(screen.getByText('3 parts')).toBeInTheDocument();
@@ -492,12 +492,11 @@ describe("the user's own elements", () => {
 
   test('undo inside one stays inside, and outside it is as before', async () => {
     await openWithElement();
-    fireEvent.click(screen.getByRole('button', { name: /silicon primitives/i }));
-    fireEvent.click(screen.getByRole('button', { name: /add nmos transistor/i }));
+    runCommand('Add NMOS transistor');
     drillInto('own');
     fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
     expect(screen.getByText('3 parts')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /add pmos transistor/i }));
+    runCommand('Add PMOS transistor');
     fireEvent.click(screen.getByRole('button', { name: 'Main circuit' }));
     expect(screen.getByText('4 parts')).toBeInTheDocument();
     fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
@@ -508,9 +507,7 @@ describe("the user's own elements", () => {
   test('cannot be put inside themselves', async () => {
     await openWithElement();
     drillInto('own');
-    fireEvent.click(screen.getByRole('button', { name: /silicon primitives/i }));
-    fireEvent.click(screen.getByText('My Library'));
-    fireEvent.click(screen.getByRole('button', { name: 'Add Mine' }));
+    runCommand('Add Mine');
     expect(screen.getByRole('alert')).toHaveTextContent('An element cannot contain itself.');
     expect(screen.getByText('3 parts')).toBeInTheDocument();
   });
@@ -518,8 +515,7 @@ describe("the user's own elements", () => {
   test('changes are kept when the tab closes while one is open', async () => {
     await openWithElement();
     drillInto('own');
-    fireEvent.click(screen.getByRole('button', { name: /silicon primitives/i }));
-    fireEvent.click(screen.getByRole('button', { name: /add nmos transistor/i }));
+    runCommand('Add NMOS transistor');
     await act(async () => {
       window.dispatchEvent(new Event('pagehide'));
     });

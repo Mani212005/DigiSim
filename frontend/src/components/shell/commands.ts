@@ -4,50 +4,41 @@
  */
 
 import { ELEMENT } from '../../logic/library/elements';
-import type { TechNode } from '../../types';
+import type { CanvasDropPayload, TechNode } from '../../types';
+import { PART_GROUPS } from './parts';
 import type { ShellActions } from './shellActions';
+
+/** How a part shows in the tray. */
+export interface Tile {
+  /** Heading it stands under. */
+  section: string;
+  /** Node type, for the drawing. */
+  type: string;
+  name: string;
+  pins?: { length: number };
+  /** Set for a chip the user made: its id in My Library. */
+  ownId?: string;
+  /** What the canvas gets when it is dropped there. */
+  drop: CanvasDropPayload;
+}
 
 export interface Command {
   id: string;
   title: string;
-  group: 'Parts' | 'Simulation' | 'File' | 'View' | 'Canvas' | 'Transistor process' | 'Help';
+  group: 'Parts' | 'In this circuit' | 'Simulation' | 'File' | 'View' | 'Canvas' | 'Transistor process' | 'Help';
   description?: string;
   shortcut?: string;
   /** Other words people may type for it. */
   keywords?: string;
+  /** Only for parts to add. */
+  tile?: Tile;
   run: () => void;
 }
 
-/** Type, name, what it is, and other words for it. */
-const PARTS: [type: string, title: string, description: string, keywords: string][] = [
-  ['input', 'Input', 'A switch that gives 0 or 1', 'switch logic digital bit toggle source'],
-  ['output', 'Output', 'A lamp that shows 0 or 1', 'lamp probe led logic digital state'],
-  ['nmos', 'NMOS transistor', 'Conducts when its gate is high', 'nmos fet mosfet switch silicon'],
-  ['pmos', 'PMOS transistor', 'Conducts when its gate is low', 'pmos fet mosfet pullup silicon'],
-  ['vdd', 'VDD', 'Supply with one pin, 5 V to ground', 'vcc power rail supply'],
-  ['ground', 'Ground', 'The 0 V of the circuit', 'gnd 0v vss reference earth zero'],
-  ['vsource', 'Voltage source', 'DC source, 5 V', 'dc battery supply power 5v'],
-  ['clockSource', 'Clock', 'Square wave, 10 MHz', 'clk pulse oscillator generator frequency'],
-  ['resistor', 'Resistor', '220 Ω', 'r ohm passive load divider'],
-  ['capacitor', 'Capacitor', '10 pF', 'cap c farad filter passive'],
-  ['inductor', 'Inductor', '100 nH', 'coil l henry choke rf passive'],
-  ['potentiometer', 'Potentiometer', '10 kΩ, adjustable', 'pot variable resistor wiper 10k'],
-  ['led', 'LED', 'Lights up when current flows', 'diode light indicator'],
-  ['analogSwitch', 'Switch', 'Opens and closes a wire', 'spst toggle contact button'],
-  ['bjtNpn', 'NPN transistor', 'Bipolar transistor', 'bjt npn bipolar mirror'],
-  ['bjtPnp', 'PNP transistor', 'Bipolar transistor', 'bjt pnp bipolar mirror'],
-  ['subckt', 'Ready-made cell', 'A block with a circuit inside', 'sub-circuit block subckt hierarchy module'],
-];
+export const MY_CHIPS = 'My chips';
 
-/** Names given to a new part on the canvas, where they are shorter than the title. */
-const PART_LABELS: Record<string, string> = {
-  nmos: 'NMOS',
-  pmos: 'PMOS',
-  bjtNpn: 'NPN BJT',
-  bjtPnp: 'PNP BJT',
-  vsource: 'Voltage Source',
-  subckt: 'Sub-Circuit Block',
-};
+/** The few commands to show under the parts before anything is typed. */
+export const USUAL_COMMANDS = ['Combine parts', 'Select all', 'Fit to screen', 'Set inputs to 0', 'Examples', 'Clear canvas'];
 
 /** Processes a transistor can be made in, with their usual supply. */
 const PROCESSES: [TechNode, string][] = [
@@ -74,29 +65,47 @@ export function listCommands(actions: ShellActions): Command[] {
   ): Command[] => (run ? [{ id: `${group}-${title}`, group, title, run, keywords, ...more }] : []);
 
   return [
-    ...PARTS.map(([type, title, description, keywords]): Command => ({
-      id: `part-${type}`,
-      group: 'Parts',
-      title,
-      description,
-      keywords,
-      run: () => addPart(type, PART_LABELS[type] ?? title, silicon.has(type) ? { techNode: process } : undefined),
-    })),
-    ...actions.elements.map(({ id, name }): Command => ({
-      id: `element-${id}`,
-      group: 'Parts',
-      title: name,
-      description: 'From your library',
-      keywords: 'my library element own',
-      run: () => addPart(ELEMENT, name, { subcircuitRef: id }),
-    })),
+    ...actions.elements.map(({ id, name, pins }): Command => {
+      const data = { subcircuitRef: id };
+      return {
+        id: `element-${id}`,
+        group: 'Parts',
+        title: name,
+        description: `Your own chip, with ${pins.length} ${pins.length === 1 ? 'pin' : 'pins'}.`,
+        keywords: 'my library element chip own',
+        tile: { section: MY_CHIPS, type: ELEMENT, name, pins, ownId: id, drop: { kind: 'palette', type: ELEMENT, label: name, data } },
+        run: () => addPart(ELEMENT, name, data),
+      };
+    }),
+    ...PART_GROUPS.flatMap(({ title: section, parts }) =>
+      parts.map(({ type, name, title, label = title, about, keywords }): Command => {
+        const data = silicon.has(type) ? { techNode: process } : undefined;
+        return {
+          id: `part-${type}`,
+          group: 'Parts',
+          title,
+          description: about,
+          keywords: `${keywords} ${section}`,
+          tile: { section, type, name, drop: { kind: 'palette', type, label, data } },
+          run: () => addPart(type, label, data),
+        };
+      })
+    ),
     ...actions.boardParts.map((part): Command => ({
       id: `board-${part.id}`,
       group: 'Parts',
       title: part.canonical_name,
-      description: `Board part with ${part.pin_map.pins.length} pins`,
-      keywords: `hardware ic ${part.aliases.join(' ')} ${part.category ?? ''}`,
+      description: `Board part with ${part.pin_map.pins.length} pins.`,
+      keywords: `hardware ic board ${part.aliases.join(' ')} ${part.category ?? ''}`,
+      tile: { section: 'Board parts', type: 'hardware', name: part.canonical_name, pins: part.pin_map.pins, drop: { kind: 'library', component: part } },
       run: () => actions.addBoardPart(part),
+    })),
+    ...actions.placed.map(({ id, name, kind }): Command => ({
+      id: `placed-${id}`,
+      group: 'In this circuit',
+      title: name,
+      description: kind,
+      run: () => actions.goTo(id),
     })),
 
     ...command('Simulation', actions.isRunning ? 'Pause' : 'Run', actions.toggleRun, 'run pause start stop play simulation', { shortcut: 'Space' }),
@@ -118,10 +127,13 @@ export function listCommands(actions: ShellActions): Command[] {
     ...command('View', 'DigiCopilot', actions.toggleAssistant, 'ai assistant copilot arrange generate', { description: 'Build or arrange a circuit from words' }),
     ...command('View', '3D board', actions.toggleBoardView, 'pcb view layout'),
     ...command('View', actions.theme === 'dark' ? 'Light colours' : 'Dark colours', actions.toggleTheme, 'theme light dark mode night'),
-    ...command('View', 'Fit to screen', actions.fitView, 'zoom center view all'),
+    ...command('View', 'Fit to screen', actions.fitView, 'zoom center view all', { shortcut: '0' }),
 
     ...command('Canvas', 'Undo', actions.undo, 'back', { shortcut: `${COMMAND_KEY} Z` }),
     ...command('Canvas', 'Redo', actions.redo, 'again', { shortcut: `${COMMAND_KEY} Shift Z` }),
+    ...command('Canvas', 'Combine parts', actions.combine, 'chip element package group make own', { shortcut: `${COMMAND_KEY} G` }),
+    ...command('Canvas', 'Select all', actions.selectAll, 'everything', { shortcut: `${COMMAND_KEY} A` }),
+    ...command('Canvas', 'Set inputs to 0', actions.clearInputs, 'zero low off'),
     ...command('Canvas', 'Wire mode', actions.toggleWireMode, 'connect draw line', { shortcut: 'W' }),
     ...command('Canvas', 'Probe mode', actions.toggleProbeMode, 'measure voltage current meter', { shortcut: 'P' }),
     ...command('Canvas', 'Open the selected cell', actions.openSelected, 'drill down inside enter'),
@@ -175,6 +187,9 @@ export function matchScore(typed: string, text: string): number {
 /** Adding a part is the most common wish, so a part wins from an action that fits about as well. */
 const PARTS_FIRST = 150;
 
+/** Someone who types "input" wants to add one more often than to find one. */
+const PLACED_LAST = 0.1;
+
 /** Commands that fit what was typed, best first. Everything, in its own order, when nothing was typed. */
 export function findCommands(commands: Command[], typed: string): Command[] {
   if (!typed.trim()) return commands;
@@ -184,6 +199,7 @@ export function findCommands(commands: Command[], typed: string): Command[] {
       Math.max(matchScore(query, title) * 3, ...keywords.split(' ').map((word) => matchScore(query, word) * 1.2)) +
       (query.length > 2 && description.toLowerCase().includes(query) ? 100 : 0) +
       (group.toLowerCase().startsWith(query) ? 100 : 0);
+    if (group === 'In this circuit') return fit * PLACED_LAST;
     return fit > 0 && group === 'Parts' ? fit + PARTS_FIRST : fit;
   };
   return commands

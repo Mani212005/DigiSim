@@ -1,74 +1,60 @@
 /**
  * @file CommandBar.tsx
- * @description The black bar under the canvas: type to add a part or to run any action. The list
- * opens above it. Cmd K or Ctrl K jumps to it from anywhere.
+ * @description The black bar under the canvas: type to add a part or to run any action. The tray
+ * with the parts opens above it. Cmd K or Ctrl K jumps to it from anywhere.
  */
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../../ui/Icon';
-import { COMMAND_KEY, findCommands, listCommands } from './commands';
+import { useOwnChips } from '../../hooks/useOwnChips';
+import { COMMAND_KEY, findCommands, listCommands, USUAL_COMMANDS } from './commands';
 import type { Command } from './commands';
+import { nextOption } from './nextOption';
+import type { ArrowKey } from './nextOption';
+import { optionId, PartsTray, TRAY_ID } from './PartsTray';
 import type { ShellActions } from './shellActions';
 import './CommandBar.css';
 
-const LIST_ID = 'command-list';
-const optionId = (index: number): string => `${LIST_ID}-${index}`;
-
-/** The list, only there while the bar is in use. */
-function CommandList({ found, current, onPoint, onRun }: {
-  found: Command[];
-  current: number;
-  onPoint: (index: number) => void;
-  onRun: (command: Command) => void;
-}): React.ReactElement {
-  const list = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    // Not in every browser and not in tests.
-    list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest' });
-  }, [current]);
-
-  return (
-    // Keeps the caret in the field, so that a click here does not close the list first.
-    <div className="command-list" id={LIST_ID} role="listbox" aria-label="Parts and commands" ref={list} onMouseDown={(event) => event.preventDefault()}>
-      {found.length === 0 && <p className="command-list__none">Nothing fits that. Try the name of a part, like NMOS, or an action, like export.</p>}
-      {found.map((command, index) => (
-        <React.Fragment key={command.id}>
-          {command.group !== found[index - 1]?.group && <div className="command-list__group" role="presentation">{command.group}</div>}
-          <div
-            className="command-list__item"
-            id={optionId(index)}
-            role="option"
-            aria-selected={index === current}
-            aria-label={command.title}
-            onMouseMove={() => index !== current && onPoint(index)}
-            onClick={() => onRun(command)}
-          >
-            <span className="command-list__title">{command.title}</span>
-            {command.description && <span className="command-list__about">{command.description}</span>}
-            {command.shortcut && <kbd>{command.shortcut}</kbd>}
-          </div>
-        </React.Fragment>
-      ))}
-    </div>
-  );
+/**
+ * What the tray shows, in reading order, and which of it fits best.
+ * @param commands - Everything there is
+ * @param typed - What was typed
+ * @param isAll - Every command was asked for
+ */
+function choose(commands: Command[], typed: string, isAll: boolean): { shown: Command[]; best: number } {
+  if (typed.trim()) {
+    const found = findCommands(commands, typed);
+    const shown = [...found.filter(({ tile }) => tile), ...found.filter(({ tile }) => !tile)];
+    return { shown, best: shown.indexOf(found[0]) };
+  }
+  const shown = isAll
+    ? commands.filter(({ tile, group }) => !tile && group !== 'In this circuit')
+    : [
+        ...commands.filter(({ tile }) => tile),
+        ...USUAL_COMMANDS.flatMap((title) => commands.filter((command) => command.title === title && command.group !== 'In this circuit' && !command.tile)),
+      ];
+  return { shown, best: -1 };
 }
 
 /**
  * The command bar.
  * @param props - What the app can do now, and a handle on the field for others that point to it
- * @returns The bar, with its list while in use
+ * @returns The bar, with the tray while in use
  */
 export function CommandBar({ actions, field }: { actions: ShellActions; field: React.RefObject<HTMLInputElement | null> }): React.ReactElement {
+  const root = useRef<HTMLDivElement>(null);
   const [isOpen, setIsOpen] = useState(false);
+  const [isAll, setIsAll] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
   const [typed, setTyped] = useState('');
-  const [current, setCurrent] = useState(0);
-  const found = useMemo(() => {
-    if (!isOpen) return [];
-    const best = findCommands(listCommands(actions), typed);
-    // Keep the groups whole, in the order of their best match.
-    const groups = Array.from(new Set(best.map(({ group }) => group)));
-    return groups.flatMap((group) => best.filter((command) => command.group === group));
-  }, [isOpen, typed, actions]);
+  /** Where the arrow keys or the pointer went. Until then the best fit counts. */
+  const [pointed, setPointed] = useState<number | null>(null);
+  const chips = useOwnChips(actions.report);
+  const { shown, best } = useMemo(
+    () => (isOpen ? choose(listCommands(actions), typed, isAll) : { shown: [], best: -1 }),
+    [isOpen, typed, isAll, actions]
+  );
+  const current = Math.min(pointed ?? best, shown.length - 1);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
@@ -82,54 +68,108 @@ export function CommandBar({ actions, field }: { actions: ShellActions; field: R
   }, [field]);
 
   const close = (): void => {
+    if (root.current?.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
     setIsOpen(false);
+    setIsAll(false);
+    setIsDragging(false);
     setTyped('');
-    setCurrent(0);
+    setPointed(null);
   };
 
   const run = (command: Command): void => {
-    field.current?.blur();
     close();
     command.run();
   };
 
   const onKeyDown = (event: React.KeyboardEvent): void => {
-    if (event.key === 'Escape') field.current?.blur();
-    else if (event.key === 'Enter' && found[current]) run(found[current]);
-    else if (event.key === 'ArrowDown') setCurrent((current + 1) % Math.max(1, found.length));
-    else if (event.key === 'ArrowUp') setCurrent((current + found.length - 1) % Math.max(1, found.length));
-    else return;
+    if (!isOpen) return;
+    if (event.key === 'Escape') close();
+    // A button in the tray keeps its own keys.
+    else if ((event.target as HTMLElement).closest('button')) return;
+    else if (event.key === 'Enter' && shown[current]) run(shown[current]);
+    else if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || (!typed && (event.key === 'ArrowLeft' || event.key === 'ArrowRight'))) {
+      const options = root.current?.querySelectorAll('[role="option"]') ?? [];
+      setPointed(nextOption(Array.from(options, (option) => option.getBoundingClientRect()), current, event.key as ArrowKey));
+    } else return;
     event.preventDefault();
     event.stopPropagation();
   };
 
   return (
-    <div className="command-bar">
-      {isOpen && <CommandList found={found} current={current} onPoint={setCurrent} onRun={run} />}
-      <label className="command-bar__field">
-        <Icon name="search" size={18} />
-        <input
-          ref={field}
-          role="combobox"
-          aria-label="Add a part or run a command"
-          aria-expanded={isOpen}
-          aria-controls={LIST_ID}
-          aria-activedescendant={isOpen && found.length > 0 ? optionId(current) : undefined}
-          aria-autocomplete="list"
-          autoComplete="off"
-          spellCheck={false}
-          placeholder="Add a part or run a command"
-          value={typed}
-          onFocus={() => setIsOpen(true)}
-          onBlur={close}
-          onChange={(event) => {
-            setTyped(event.target.value);
-            setCurrent(0);
+    <div
+      ref={root}
+      className={`command${isDragging ? ' command--dragging' : ''}`}
+      // A click on the tray moves the focus there, so that it stays open.
+      tabIndex={-1}
+      onKeyDown={onKeyDown}
+      onBlur={({ relatedTarget }) => {
+        if (!root.current?.contains(relatedTarget)) close();
+      }}
+    >
+      {isOpen && (
+        <PartsTray
+          shown={shown}
+          current={current}
+          onPoint={setPointed}
+          onRun={run}
+          onDrag={(isStarting) => {
+            // The browser first takes its picture of the part, and only then may the tray go.
+            if (isStarting) setTimeout(() => setIsDragging(true));
+            else close();
           }}
-          onKeyDown={onKeyDown}
+          isSearch={typed.trim() !== ''}
+          onShowAll={typed.trim() || isAll ? undefined : () => {
+            setIsAll(true);
+            setPointed(null);
+            field.current?.focus();
+          }}
+          chips={chips}
+          onClose={close}
         />
-        <kbd>{COMMAND_KEY} K</kbd>
-      </label>
+      )}
+      <div className="command-bar">
+        <label className="command-bar__field">
+          <Icon name="search" size={18} />
+          <input
+            ref={field}
+            role="combobox"
+            aria-label="Add a part or run a command"
+            aria-expanded={isOpen}
+            aria-controls={TRAY_ID}
+            aria-activedescendant={current >= 0 ? optionId(current) : undefined}
+            aria-autocomplete="list"
+            autoComplete="off"
+            spellCheck={false}
+            placeholder="Add a part or run a command"
+            value={typed}
+            onFocus={() => setIsOpen(true)}
+            onChange={(event) => {
+              setTyped(event.target.value);
+              setPointed(null);
+            }}
+          />
+          <kbd>{COMMAND_KEY} K</kbd>
+        </label>
+        {/* On a phone: the parts without the keyboard, which would cover them. */}
+        <button
+          type="button"
+          className="command-bar__parts"
+          aria-label="Parts"
+          aria-expanded={isOpen}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => {
+            if (isOpen) {
+              close();
+              return;
+            }
+            setIsOpen(true);
+            root.current?.focus();
+          }}
+        >
+          <Icon name="parts" size={20} />
+        </button>
+      </div>
+      {chips.extras}
     </div>
   );
 }

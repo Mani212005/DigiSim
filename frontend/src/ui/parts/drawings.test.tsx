@@ -9,10 +9,12 @@ import { render, screen } from '@testing-library/react';
 import { Icon, ICON_NAMES } from '../Icon';
 import { PartSymbol } from './PartSymbol';
 import { REAL_PART_TYPES, RealPart, capacitorCode, resistorBands } from './RealPart';
-import { COMPONENT_TOOLTIP_DATA } from '../../components/palette/componentTooltipData';
+import { PART_GROUPS } from '../../components/shell/parts';
 
-const PART_TYPES = [...Object.keys(COMPONENT_TOOLTIP_DATA), 'port'];
-const DRAWN_AS_CHIPS = ['andGate', 'nandGate', 'norGate', 'notGate', 'orGate', 'subckt', 'xnorGate', 'xorGate'];
+/** No longer offered, but old circuits hold them. */
+const GATES = ['andGate', 'nandGate', 'norGate', 'notGate', 'orGate', 'xnorGate', 'xorGate'];
+const PART_TYPES = [...PART_GROUPS.flatMap(({ parts }) => parts.map(({ type }) => type)), ...GATES, 'port'];
+const DRAWN_AS_CHIPS = [...GATES, 'subckt'].sort();
 
 test('every icon has its own drawing', () => {
   const drawings = ICON_NAMES.map((name) => renderToStaticMarkup(<Icon name={name} />));

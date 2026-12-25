@@ -22,7 +22,7 @@ const GOLD = '#cfae4e';
 const SILVER = '#b9bec6';
 
 /** The values a drawing can show. */
-type PartValues = Pick<NodeData, 'param' | 'closed' | 'percent' | 'label' | 'pins'>;
+type PartValues = Pick<NodeData, 'param' | 'closed' | 'percent' | 'label'> & { pins?: { length: number } };
 
 /**
  * Split a value into the two digits and the power of ten that a maker prints on a part.

@@ -168,15 +168,9 @@ export type GlyphType =
   | 'xor'
   | 'xnor';
 
-/** Which page the toolbox sidebar is showing (menu = section picker). */
-export type SidebarView = 'menu' | 'library';
-
-/** Tabs of the parts list in the sidebar. */
-export type PartsTab = 'silicon' | 'passives' | 'logic' | 'custom';
-
-/** Drag payload carried from a sidebar chip to the canvas drop handler. */
+/** Drag payload carried from the parts tray to the canvas drop handler. */
 export type CanvasDropPayload =
-  | { kind: 'palette'; type: string; label: string; subcircuitRef?: string }
+  | { kind: 'palette'; type: string; label: string; data?: Record<string, unknown> }
   | { kind: 'library'; component: LibraryComponent };
 
 /** Merge new fields into a node's data, keyed by node id. */
