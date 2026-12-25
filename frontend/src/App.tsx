@@ -131,6 +131,9 @@ const CELL_READ_ONLY_MESSAGE =
 /** One level of cell navigation: the canvas that was showing before entering the cell. */
 type HierarchyLevel = { label: string; cellName: string; nodes: DigiNode[]; edges: DigiEdge[] };
 
+/** Values that change by using a circuit, not by editing it: they work inside a cell and are not undone. */
+const USED_NOT_EDITED: ReadonlySet<string> = new Set(['value', 'closed', 'percent', 'imageId']);
+
 /** Canvas changes that only reflect selection or measured size, never an edit. */
 const isViewOnlyChange = (change: NodeChange | EdgeChange): boolean =>
   change.type === 'select' || change.type === 'dimensions';
@@ -583,10 +586,12 @@ function App(): React.ReactElement {
   }, [libraryApi]);
 
   const updateNodeData = useCallback<UpdateNodeData>((nodeId, newData) => {
-    // Flipping an input is using the circuit, and a loaded picture is no edit: neither is undone.
-    if (!('value' in newData || 'imageId' in newData)) checkpoint(undefined, `${nodeId} ${Object.keys(newData)}`);
+    if (!Object.keys(newData).every((key) => USED_NOT_EDITED.has(key))) {
+      if (refuseCellEdit()) return;
+      checkpoint(undefined, `${nodeId} ${Object.keys(newData)}`);
+    }
     setCanvasNodes((nds) => changePart(nds, nodeId, newData));
-  }, [setCanvasNodes, checkpoint]);
+  }, [setCanvasNodes, refuseCellEdit, checkpoint]);
 
   const nodeTypes = useNodeTypes(updateNodeData, libraryApi);
 
