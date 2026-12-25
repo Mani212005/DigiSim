@@ -1,0 +1,118 @@
+/**
+ * @file theme.css
+ * @description Names for every colour, size and movement the interface uses, in light and dark.
+ * Rules use these names and never raw values. rules.test.ts checks that.
+ */
+
+@font-face {
+  font-family: 'Instrument Sans';
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('./fonts/instrument-sans.woff2') format('woff2');
+}
+
+/* The font draws its micro sign slanted and has no ohm sign, so both come from a system font. */
+@font-face {
+  font-family: 'Unit Signs';
+  src: local('Helvetica Neue'), local('Arial');
+  unicode-range: U+B5, U+3A9, U+3BC;
+}
+
+:root {
+  --surface-canvas: #ffffff;
+  --surface-raised: #ffffff;
+  --surface-control: #f2f2f2;
+  --canvas-dot: #dedede;
+
+  /* The command bar is dark in both themes. */
+  --bar: #0e0e0e;
+  --bar-text: #ffffff;
+  --bar-text-quiet: #a8a8a8;
+  --bar-hover: #333333;
+  --bar-leg: #bdc1c7;
+
+  --text-strong: #0b0b0b;
+  --text-body: #5b5b5b;
+  --text-quiet: #707070;
+
+  --line-soft: #e8e8e8;
+  --line-firm: #d0d0d0;
+
+  /* The one main action on a surface, and what is selected. */
+  --action: #0b0b0b;
+  --action-text: #ffffff;
+  --selection: #0b0b0b;
+  --focus: #1e7bff;
+
+  /* What a wire or pin carries. The colour of a 1 means a live 1 and is used for nothing else. */
+  --signal-high: #f04a00;
+  --signal-high-text: #bd3700;
+  --signal-high-on: #1a0700;
+  --signal-high-flow: #ffd9c4;
+  --signal-low: #9b9b9b;
+  --signal-off: #c9c9c9;
+  --signal-voltage: #5f6b7a;
+
+  --problem: #d10a4c;
+  --problem-text: #b80642;
+
+  --font-interface: 'Unit Signs', 'Instrument Sans', sans-serif;
+  --type-small: 13px;
+  --type-body: 14.5px;
+  --type-title: 18px;
+
+  --radius-control: 9px;
+  --radius-panel: 16px;
+  --radius-bar: 18px;
+
+  --shadow-sheet: 0 0 0 1px rgb(0 0 0 / 7%), 0 12px 40px -10px rgb(0 0 0 / 18%);
+  --shadow-panel: 0 0 0 1px rgb(0 0 0 / 10%), 0 24px 64px -12px rgb(0 0 0 / 30%);
+  --shadow-part: rgb(0 0 0 / 12%);
+
+  --motion-quick: 120ms;
+  --motion-move: 180ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+
+:root[data-theme='dark'] {
+  --surface-canvas: #0a0a0a;
+  --surface-raised: #181818;
+  --surface-control: #262626;
+  --canvas-dot: #2b2b2b;
+
+  --bar: #1d1d1d;
+  --bar-leg: #55595f;
+
+  --text-strong: #fafafa;
+  --text-body: #b0b0b0;
+  --text-quiet: #999999;
+
+  --line-soft: #262626;
+  --line-firm: #424242;
+
+  --action: #fafafa;
+  --action-text: #0b0b0b;
+  --selection: #fafafa;
+
+  --signal-high: #ff6b1f;
+  --signal-high-text: #ff7d3a;
+  --signal-high-on: #1c0a00;
+  --signal-high-flow: #ffe3d1;
+  --signal-low: #737373;
+  --signal-off: #525252;
+  --signal-voltage: #9aa7b8;
+
+  --problem: #ff4f86;
+  --problem-text: #ff86ab;
+
+  --shadow-sheet: 0 0 0 1px rgb(255 255 255 / 11%), 0 12px 40px rgb(0 0 0);
+  --shadow-panel: 0 0 0 1px rgb(255 255 255 / 14%), 0 24px 64px rgb(0 0 0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-quick: 0ms;
+    --motion-move: 0ms;
+  }
+}
