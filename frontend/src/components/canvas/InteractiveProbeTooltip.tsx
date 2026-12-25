@@ -155,7 +155,14 @@ export function InteractiveProbeTooltip({
   const [pos, setPos] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [isVisible, setIsVisible] = useState(false);
 
-  const vdd = Math.max(0, ...nodes.map((n) => (n.type === 'vsource' || n.type === 'vdd' ? n.data.param ?? 0 : 0))) || defaultVdd;
+  let maxSupply = 0;
+  for (const n of nodes) {
+    if (n.type === 'vsource' || n.type === 'vdd') {
+      const p = n.data.param ?? 0;
+      if (p > maxSupply) maxSupply = p;
+    }
+  }
+  const vdd = maxSupply || defaultVdd;
 
   // History buffer for sparkline waveforms keyed by target ID
   const historyMapRef = useRef<Map<string, number[]>>(new Map());
@@ -541,4 +548,4 @@ export function InteractiveProbeTooltip({
   );
 }
 
-export default InteractiveProbeTooltip;
+export default React.memo(InteractiveProbeTooltip);

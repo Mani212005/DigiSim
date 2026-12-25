@@ -9,7 +9,7 @@ import type { DigiNode, ProjectState, Reading } from '../../types';
 import { terminalOf } from '../wiring/pins';
 import { isLogic, openElements } from '../library/elements';
 import { forgetState, levelAt } from './digital';
-import { readingsDiffer, simulate } from './index';
+import { createSimulationSession, readingsDiffer } from './index';
 import { terminalsOfNode } from './mna';
 
 type UnknownReason = Extract<Reading, { kind: 'unknown' }>['why'];
@@ -79,11 +79,12 @@ export function solveFor(circuit: ProjectState, inputs: ReadonlyMap<string, 0 | 
     node.type === 'input' && inputs.has(node.id) ? { ...node, data: { ...node.data, value: inputs.get(node.id) } } : node
   );
   const { edges, nodes } = openElements({ ...circuit, nodes: driven }, (element) => !isLogic(element));
+  const solve = createSimulationSession();
   let before = forgetState(nodes);
-  let solved = simulate(before, edges);
+  let solved = solve(before, edges);
   for (let run = 1; run < MAX_RUNS && isUnsettled(before, solved); run++) {
     before = solved;
-    solved = simulate(before, edges);
+    solved = solve(before, edges);
   }
   const byId = new Map(solved.map((node) => [node.id, node]));
   return new Map(circuit.nodes.filter(({ type }) => type === 'output').map(({ id }) => [id, readPin(byId.get(id)!)]));

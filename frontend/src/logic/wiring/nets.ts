@@ -6,7 +6,8 @@
  * every wire runs from what drives the net to what listens to it.
  */
 
-import type { DigiEdge, DigiNode } from '../../types';
+import type { CustomComponentDefinition, DigiEdge, DigiNode } from '../../types';
+import { getElementLookup } from '../library/personalLibrary';
 import { handleAs, isJunction, pinRole, terminalOf } from './pins';
 import type { Pin } from './pins';
 
@@ -30,8 +31,13 @@ export const pinsOf = (edge: DigiEdge): [Pin, Pin] => [sourcePin(edge), targetPi
  * @param edges - Canvas wires
  * @returns The nets, in the order of their first wire
  */
-export function findNets(nodes: DigiNode[], edges: DigiEdge[]): Net[] {
-  const byId = new Map(nodes.map((node) => [node.id, node]));
+export function findNets(
+  nodes: DigiNode[],
+  edges: DigiEdge[],
+  lookupElement: (id: string | undefined) => CustomComponentDefinition | undefined = getElementLookup()
+): Net[] {
+  const byId = new Map<string, DigiNode>();
+  for (const node of nodes) byId.set(node.id, node);
   const parent = new Map<string, string>();
   const find = (key: string): string => {
     let root = key;
@@ -40,32 +46,49 @@ export function findNets(nodes: DigiNode[], edges: DigiEdge[]): Net[] {
     return root;
   };
   /** One key per electrical point. An unnamed source and target handle of a part are two points. */
-  const keyOf = (pin: Pin): string => {
-    const node = byId.get(pin.nodeId)!;
+  const keyOf = (node: DigiNode, pin: Pin): string => {
     if (isJunction(node)) return pin.nodeId;
-    const side = pinRole(node, pin) === 'both' ? '' : pinRole(node, pin);
+    const role = pinRole(node, pin, lookupElement);
+    const side = role === 'both' ? '' : role;
     return `${pin.nodeId}/${terminalOf(pin.handle)}/${side}`;
   };
 
-  const wires = edges.filter(({ source, target }) => byId.has(source) && byId.has(target));
-  for (const wire of wires) {
-    const [a, b] = pinsOf(wire).map((pin) => find(keyOf(pin)));
+  const wires: DigiEdge[] = [];
+  for (const wire of edges) {
+    const src = byId.get(wire.source);
+    const tgt = byId.get(wire.target);
+    if (!src || !tgt) continue;
+    wires.push(wire);
+    const a = find(keyOf(src, sourcePin(wire)));
+    const b = find(keyOf(tgt, targetPin(wire)));
     if (a !== b) parent.set(a, b);
   }
 
   const nets = new Map<string, Net>();
   const seen = new Set<string>();
   for (const wire of wires) {
-    const root = find(keyOf(sourcePin(wire)));
-    const net = nets.get(root) ?? { pins: [], junctions: [], edges: [] };
-    nets.set(root, net);
+    const src = byId.get(wire.source)!;
+    const tgt = byId.get(wire.target)!;
+    const sPin = sourcePin(wire);
+    const tPin = targetPin(wire);
+    const sKey = keyOf(src, sPin);
+    const root = find(sKey);
+    let net = nets.get(root);
+    if (!net) {
+      net = { pins: [], junctions: [], edges: [] };
+      nets.set(root, net);
+    }
     net.edges.push(wire);
-    for (const pin of pinsOf(wire)) {
-      const key = keyOf(pin);
-      if (seen.has(key)) continue;
-      seen.add(key);
-      if (isJunction(byId.get(pin.nodeId))) net.junctions.push(pin.nodeId);
-      else net.pins.push(pin);
+    if (!seen.has(sKey)) {
+      seen.add(sKey);
+      if (isJunction(src)) net.junctions.push(sPin.nodeId);
+      else net.pins.push(sPin);
+    }
+    const tKey = keyOf(tgt, tPin);
+    if (!seen.has(tKey)) {
+      seen.add(tKey);
+      if (isJunction(tgt)) net.junctions.push(tPin.nodeId);
+      else net.pins.push(tPin);
     }
   }
   return Array.from(nets.values());
@@ -75,25 +98,43 @@ export function findNets(nodes: DigiNode[], edges: DigiEdge[]): Net[] {
  * Wire a net's parts to each other directly, from what drives it to everything else.
  * @param net - A net
  * @param byId - Parts by id
+ * @param lookupElement - Snapshot element lookup
  * @returns Wires without junctions
  */
-function directWires(net: Net, byId: Map<string, DigiNode>): DigiEdge[] {
-  const withRole = (role: string): Pin[] => net.pins.filter((pin) => pinRole(byId.get(pin.nodeId)!, pin) === role);
-  const terminals = withRole('both');
-  const drivers = withRole('out');
+function directWires(
+  net: Net,
+  byId: Map<string, DigiNode>,
+  lookupElement: (id: string | undefined) => CustomComponentDefinition | undefined
+): DigiEdge[] {
+  const terminals: Pin[] = [];
+  const drivers: Pin[] = [];
+  const listeners: Pin[] = [];
+  for (const pin of net.pins) {
+    const role = pinRole(byId.get(pin.nodeId)!, pin, lookupElement);
+    if (role === 'both') terminals.push(pin);
+    else if (role === 'out') drivers.push(pin);
+    else listeners.push(pin);
+  }
   // Without a driver, one electrical terminal stands for the net.
   const from = drivers.length > 0 ? drivers : terminals.splice(0, 1);
-  const to = [...terminals, ...withRole('in')];
-  const handle = (pin: Pin, type: Pin['type']): string | null => handleAs(byId.get(pin.nodeId)!, pin, type) ?? pin.handle;
-  return from.flatMap((a) =>
-    to.map((b) => ({
-      id: `net:${a.nodeId}/${terminalOf(a.handle)}>${b.nodeId}/${terminalOf(b.handle)}`,
-      source: a.nodeId,
-      sourceHandle: handle(a, 'source'),
-      target: b.nodeId,
-      targetHandle: handle(b, 'target'),
-    }))
-  );
+  const to = [...terminals, ...listeners];
+  const handle = (pin: Pin, type: Pin['type']): string | null =>
+    handleAs(byId.get(pin.nodeId)!, pin, type, lookupElement) ?? pin.handle;
+  const out: DigiEdge[] = [];
+  for (const a of from) {
+    const aTerm = terminalOf(a.handle);
+    const aHandle = handle(a, 'source');
+    for (const b of to) {
+      out.push({
+        id: `net:${a.nodeId}/${aTerm}>${b.nodeId}/${terminalOf(b.handle)}`,
+        source: a.nodeId,
+        sourceHandle: aHandle,
+        target: b.nodeId,
+        targetHandle: handle(b, 'target'),
+      });
+    }
+  }
+  return out;
 }
 
 /**
@@ -104,16 +145,25 @@ function directWires(net: Net, byId: Map<string, DigiNode>): DigiEdge[] {
  * @returns Wires between parts only
  */
 export function electricalEdges(nodes: DigiNode[], edges: DigiEdge[]): DigiEdge[] {
-  const byId = new Map(nodes.map((node) => [node.id, node]));
+  const lookup = getElementLookup();
+  const byId = new Map<string, DigiNode>();
+  let hasJunction = false;
+  for (const node of nodes) {
+    byId.set(node.id, node);
+    if (isJunction(node)) hasJunction = true;
+  }
   /** A wire that starts at a listener, as when two inputs are wired together. */
   const isBackwards = (edge: DigiEdge): boolean => {
     const node = byId.get(edge.source);
-    return node !== undefined && pinRole(node, sourcePin(edge)) === 'in';
+    return node !== undefined && pinRole(node, sourcePin(edge), lookup) === 'in';
   };
-  if (!nodes.some(isJunction) && !edges.some(isBackwards)) return edges;
-  return findNets(nodes, edges).flatMap((net) =>
-    net.junctions.length > 0 || net.edges.some(isBackwards) ? directWires(net, byId) : net.edges
-  );
+  if (!hasJunction && !edges.some(isBackwards)) return edges;
+  const out: DigiEdge[] = [];
+  for (const net of findNets(nodes, edges, lookup)) {
+    const items = net.junctions.length > 0 || net.edges.some(isBackwards) ? directWires(net, byId, lookup) : net.edges;
+    for (const edge of items) out.push(edge);
+  }
+  return out;
 }
 
 /**

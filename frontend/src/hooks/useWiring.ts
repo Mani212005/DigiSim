@@ -71,6 +71,36 @@ const pointOf = (event: MouseEvent | TouchEvent): Point => {
 };
 
 /**
+ * Check whether any straight segment of a wire intersects an axis-aligned bounding box.
+ * @param corners - Wire corner points in flow coordinates
+ * @param bounds - Visible viewport bounds with margin
+ * @returns True when the wire crosses or lies inside the bounds
+ */
+function wireIntersectsBounds(
+  corners: Point[],
+  bounds: { minX: number; maxX: number; minY: number; maxY: number }
+): boolean {
+  if (corners.length === 0) return false;
+  if (corners.length === 1) {
+    const p = corners[0];
+    return p.x >= bounds.minX && p.x <= bounds.maxX && p.y >= bounds.minY && p.y <= bounds.maxY;
+  }
+  for (let i = 1; i < corners.length; i++) {
+    const a = corners[i - 1];
+    const b = corners[i];
+    if (
+      Math.max(a.x, b.x) >= bounds.minX &&
+      Math.min(a.x, b.x) <= bounds.maxX &&
+      Math.max(a.y, b.y) >= bounds.minY &&
+      Math.min(a.y, b.y) <= bounds.maxY
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
  * Wire drawing for the canvas.
  * @param options - The canvas and how to change its circuit
  * @returns Handlers for ReactFlow and the canvas, and the wire being drawn
@@ -79,30 +109,77 @@ export function useWiring({ canvas, flow, circuit, enabled, onEdit }: WiringOpti
   const drawing = useRef<Drawing | null>(null);
   const [guide, setGuide] = useState<WireGuide | null>(null);
   const cancelPress = useRef<(() => void) | null>(null);
+  const guideRaf = useRef<number | null>(null);
+  const pendingGuide = useRef<WireGuide | null>(null);
 
-  /** Measure the terminals and wires on screen. */
+  /** Schedule a wire-guide visual update at most once per animation frame. */
+  const scheduleGuide = useCallback((next: WireGuide) => {
+    pendingGuide.current = next;
+    if (guideRaf.current !== null) return;
+    guideRaf.current = requestAnimationFrame(() => {
+      guideRaf.current = null;
+      if (pendingGuide.current) setGuide(pendingGuide.current);
+    });
+  }, []);
+
+  /** Measure the terminals and wires on screen (skipping off-screen handles on large canvases). */
   const measure = useCallback((): Targets => {
     const root = canvas.current;
     if (!root || !flow) return { terminals: [], wires: [] };
-    const terminals = Array.from(root.querySelectorAll<HTMLElement>('.react-flow__handle')).map((element): Terminal => {
+
+    // When the canvas has a real layout box, skip DOM measurements for nodes far outside the viewport.
+    const paneRect = root.getBoundingClientRect();
+    let viewBounds: { minX: number; maxX: number; minY: number; maxY: number } | null = null;
+    let visibleNodeIds: Set<string> | null = null;
+    if (paneRect.width > 0 && paneRect.height > 0 && circuit.current.nodes.length > 60) {
+      const topLeft = flow.screenToFlowPosition({ x: paneRect.left, y: paneRect.top });
+      const bottomRight = flow.screenToFlowPosition({ x: paneRect.right, y: paneRect.bottom });
+      const margin = 450;
+      viewBounds = {
+        minX: Math.min(topLeft.x, bottomRight.x) - margin,
+        maxX: Math.max(topLeft.x, bottomRight.x) + margin,
+        minY: Math.min(topLeft.y, bottomRight.y) - margin,
+        maxY: Math.max(topLeft.y, bottomRight.y) + margin,
+      };
+      visibleNodeIds = new Set<string>();
+      for (const node of circuit.current.nodes) {
+        const { x, y } = node.position;
+        if (x >= viewBounds.minX && x <= viewBounds.maxX && y >= viewBounds.minY && y <= viewBounds.maxY) {
+          visibleNodeIds.add(node.id);
+        }
+      }
+    }
+
+    const terminals: Terminal[] = [];
+    root.querySelectorAll<HTMLElement>('.react-flow__handle').forEach((element) => {
+      const nodeId = element.getAttribute('data-nodeid') ?? '';
+      if (visibleNodeIds && !visibleNodeIds.has(nodeId)) return;
       const { left, top, width, height } = element.getBoundingClientRect();
       const handle = element.getAttribute('data-handleid');
-      return {
-        nodeId: element.getAttribute('data-nodeid') ?? '',
+      terminals.push({
+        nodeId,
         handle,
         type: element.classList.contains('source') ? 'source' : 'target',
         ...flow.screenToFlowPosition({ x: left + width / 2, y: top + height / 2 }),
         side: isDot(handle) ? undefined : (element.getAttribute('data-handlepos') as Position),
-      };
+      });
     });
-    const wires = Array.from(root.querySelectorAll('.react-flow__edge')).flatMap((element) => {
-      const path = element.querySelector('.react-flow__edge-path')?.getAttribute('d');
+
+    const wires: { edgeId: string; corners: Point[] }[] = [];
+    root.querySelectorAll('.react-flow__edge').forEach((element) => {
       // ReactFlow names a wire only in its test id.
       const edgeId = element.getAttribute('data-testid')?.replace(/^rf__edge-/, '');
-      return path && edgeId ? [{ edgeId, corners: wireCorners(path) }] : [];
+      if (!edgeId) return;
+      const path = element.querySelector('.react-flow__edge-path')?.getAttribute('d');
+      if (!path) return;
+      const corners = wireCorners(path);
+      // Test the wire geometry itself against the viewport so long wires whose two
+      // ends are off screen remain joinable.
+      if (viewBounds && !wireIntersectsBounds(corners, viewBounds)) return;
+      wires.push({ edgeId, corners });
     });
     return { terminals, wires };
-  }, [canvas, flow]);
+  }, [canvas, flow, circuit]);
 
   /** Where on a wire the pointer is, or the terminal when it is at the wire's end. */
   const attachToWire = useCallback(
@@ -149,9 +226,9 @@ export function useWiring({ canvas, flow, circuit, enabled, onEdit }: WiringOpti
       // A wire that starts on another starts level with the terminal it goes to, if that is close.
       const start = 'edgeId' in current.pressed && current.to && !('edgeId' in current.to) ? current.to : undefined;
       current.from = (start && attachToWire(current, current.pressed, 1, start)) ?? current.pressed;
-      setGuide({ from: current.from, to: current.to ?? at, ...(current.to && 'edgeId' in current.to && { edgeId: current.to.edgeId }) });
+      scheduleGuide({ from: current.from, to: current.to ?? at, ...(current.to && 'edgeId' in current.to && { edgeId: current.to.edgeId }) });
     },
-    [flow, circuit, attachToWire]
+    [flow, circuit, attachToWire, scheduleGuide]
   );
 
   /** Stop drawing, joining the wire to what it was over. */
@@ -159,6 +236,11 @@ export function useWiring({ canvas, flow, circuit, enabled, onEdit }: WiringOpti
     (join: boolean) => {
       const current = drawing.current;
       drawing.current = null;
+      if (guideRaf.current !== null) {
+        cancelAnimationFrame(guideRaf.current);
+        guideRaf.current = null;
+      }
+      pendingGuide.current = null;
       setGuide(null);
       if (!join || !current?.to) return;
       const edited = connect(circuit.current, current.from, current.to, newId);
@@ -260,7 +342,10 @@ export function useWiring({ canvas, flow, circuit, enabled, onEdit }: WiringOpti
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
   }, [guide, finish]);
-  useEffect(() => () => cancelPress.current?.(), []);
+  useEffect(() => () => {
+    cancelPress.current?.();
+    if (guideRaf.current !== null) cancelAnimationFrame(guideRaf.current);
+  }, []);
 
   return { guide, onPointerDown, connection: { onConnect, onConnectStart, onConnectEnd } };
 }

@@ -21,7 +21,12 @@ let storedText: string | null = null;
 let stored: Library = EMPTY;
 /** What the user sees. */
 let elements: Library = EMPTY;
+/** O(1) lookup by element id for stored elements. */
+let storedById = new Map<string, CustomComponentDefinition>();
+/** Monotonic revision incremented whenever stored library content changes. */
+let storedVersion = 0;
 
+const standardById = new Map(STANDARD_CELL_DEFS.map((cell) => [cell.id, cell]));
 const shippedText = new Map(STANDARD_CELL_DEFS.map((cell) => [cell.id, JSON.stringify(cell)]));
 
 /** Whether an element is a ready-made gate exactly as it was shipped. One that was changed is the user's. */
@@ -44,6 +49,8 @@ function readStored(): Library {
     stored = EMPTY;
   }
   elements = stored.filter(({ deleted }) => !deleted);
+  storedById = new Map(stored.map((element) => [element.id, element]));
+  storedVersion += 1;
   return stored;
 }
 
@@ -83,12 +90,36 @@ export function saveElements(added: Library): boolean {
  * @returns The definition, or undefined when this browser does not have it
  */
 export function findElement(id: string | undefined): CustomComponentDefinition | undefined {
-  const isIt = (element: CustomComponentDefinition): boolean => element.id === id;
-  return readStored().find(isIt) ?? STANDARD_CELL_DEFS.find(isIt);
+  if (!id) return undefined;
+  readStored();
+  return storedById.get(id) ?? standardById.get(id);
+}
+
+/**
+ * Return a snapshot lookup function for the current library so tight synchronous loops
+ * read localStorage once instead of on every pin or node.
+ * @returns O(1) lookup function from element id to definition
+ */
+export function getElementLookup(): (id: string | undefined) => CustomComponentDefinition | undefined {
+  readStored();
+  const ownMap = storedById;
+  return (id) => (id ? ownMap.get(id) ?? standardById.get(id) : undefined);
+}
+
+/**
+ * Current library revision number (changes whenever stored custom elements change).
+ * @returns Monotonic revision integer
+ */
+export function libraryVersion(): number {
+  readStored();
+  return storedVersion;
 }
 
 /** Whether the user may change an element. The ready-made gates of older circuits stay as they are. */
-export const isOwn = (id: string): boolean => readStored().some((element) => element.id === id);
+export const isOwn = (id: string): boolean => {
+  readStored();
+  return storedById.has(id);
+};
 
 /**
  * Take an element out of My Library. Circuits and elements that use it keep working.
