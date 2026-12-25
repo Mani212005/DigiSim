@@ -292,15 +292,6 @@ export function readLibrary(): CustomComponentDefinition[] {
 }
 
 /**
- * True when a definition id belongs to the seeded standard cells.
- * @param id - Custom component id
- * @returns Whether it is a `std-*` seed
- */
-export function isStandardCellId(id: string): boolean {
-  return id.startsWith('std-');
-}
-
-/**
  * Seed missing standard cells into the personal library (idempotent).
  * First run inserts all six; later runs only fill gaps so user edits and
  * deletions of seeded cells are respected once the version flag is set.
