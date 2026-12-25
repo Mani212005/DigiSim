@@ -143,7 +143,8 @@ export function listCommands(actions: ShellActions): Command[] {
 }
 
 /**
- * How well a text fits what was typed: the letters must appear in order and close together.
+ * How well a text fits what was typed. The start of a word counts most, then a piece from the middle,
+ * then letters that follow each other closely from the start of a word, as in "sw18" for "switch 180".
  * @returns 0 when it does not fit, otherwise higher for a better fit
  */
 export function matchScore(typed: string, text: string): number {
@@ -153,17 +154,22 @@ export function matchScore(typed: string, text: string): number {
   if (target === query) return 1000;
   const share = query.length / target.length;
   if (target.startsWith(query)) return 500 + share * 100;
+  if (target.includes(` ${query}`)) return 400 + share * 50;
+  // One or two letters are inside almost any word.
+  if (query.length < 3) return 0;
   if (target.includes(query)) return 300 + share * 50;
 
-  let [found, first, last] = [0, -1, -1];
-  for (let i = 0; i < target.length && found < query.length; i += 1) {
-    if (target[i] !== query[found]) continue;
-    if (first < 0) first = i;
-    last = i;
-    found += 1;
-  }
-  const closeness = query.length / (last - first + 1);
-  return found === query.length && closeness > 0.5 ? closeness * 50 : 0;
+  const starts = Array.from(target, (_, at) => at).filter((at) => target[at] === query[0] && (at === 0 || target[at - 1] === ' '));
+  const spans = starts.map((start) => {
+    let at = start;
+    for (const letter of query.slice(1)) {
+      at = target.indexOf(letter, at + 1);
+      if (at < 0) return Infinity;
+    }
+    return at - start + 1;
+  });
+  const closeness = query.length / Math.min(Infinity, ...spans);
+  return closeness >= 0.5 ? closeness * 50 : 0;
 }
 
 /** Adding a part is the most common wish, so a part wins from an action that fits about as well. */
@@ -175,9 +181,8 @@ export function findCommands(commands: Command[], typed: string): Command[] {
   const query = typed.trim().toLowerCase();
   const score = ({ title, description = '', keywords = '', group }: Command): number => {
     const fit =
-      matchScore(query, title) * 3 +
-      Math.max(...keywords.split(' ').map((word) => matchScore(query, word))) * 1.2 +
-      (description.toLowerCase().includes(query) ? 100 : 0) +
+      Math.max(matchScore(query, title) * 3, ...keywords.split(' ').map((word) => matchScore(query, word) * 1.2)) +
+      (query.length > 2 && description.toLowerCase().includes(query) ? 100 : 0) +
       (group.toLowerCase().startsWith(query) ? 100 : 0);
     return fit > 0 && group === 'Parts' ? fit + PARTS_FIRST : fit;
   };
