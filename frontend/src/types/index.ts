@@ -752,7 +752,7 @@ export interface Pcb3DViewerProps {
 }
 
 // ---------------------------------------------------------------------------
-// Circuit Gallery Showcase & Interactive Onboarding Tour (UX)
+// Circuit Gallery Showcase
 // ---------------------------------------------------------------------------
 
 /** Sample circuit categories in the Showcase gallery. */
@@ -788,24 +788,6 @@ export interface CircuitGalleryModalProps {
   open: boolean;
   onClose: () => void;
   onLoadCircuit: (circuit: SampleCircuit) => void;
-}
-
-/** Definition for one onboarding spotlight tour step. */
-export interface TourStep {
-  step: number;
-  title: string;
-  tag: string;
-  description: string;
-  highlights: string[];
-  icon: string;
-  previewType: 'palette' | 'mosfet' | 'falstad' | 'copilot' | 'pcb3d';
-}
-
-/** Props for the 60-second interactive guided onboarding tour modal. */
-export interface InteractiveTourModalProps {
-  open: boolean;
-  onClose: () => void;
-  onOpenGallery?: () => void;
 }
 
 // ---------------------------------------------------------------------------

@@ -137,7 +137,7 @@ export function listCommands(actions: ShellActions): Command[] {
       run: () => setProcess(name),
     })),
 
-    ...command('Help', '60-second guide', actions.openGuide, 'tour tutorial learn start interactive'),
+    ...command('Help', 'How it works', actions.openGuide, 'guide tour tutorial learn start'),
     ...command('Help', 'Keyboard shortcuts', actions.openShortcuts, 'hotkeys keys cheatsheet', { shortcut: '?' }),
   ];
 }

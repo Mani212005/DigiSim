@@ -1,0 +1,78 @@
+/**
+ * @file Welcome.css
+ * @description A small card above the command bar.
+ */
+
+.welcome {
+  position: absolute;
+  bottom: 104px;
+  left: 50%;
+  z-index: 31;
+  width: 400px;
+  transform: translateX(-50%);
+  padding: 18px 20px 16px;
+  border-radius: var(--radius-panel);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-panel);
+}
+
+.welcome h2 {
+  margin: 0 0 8px;
+  font-size: var(--type-title);
+  font-weight: 650;
+}
+
+.welcome ol {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 18px;
+  color: var(--text-body);
+}
+
+.welcome li::marker {
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.welcome__buttons {
+  display: flex;
+  gap: 6px;
+  margin-top: 16px;
+}
+
+.welcome button {
+  height: 36px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--surface-control);
+  color: var(--text-strong);
+  font-size: var(--type-body);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.welcome button:hover {
+  background: var(--surface-hover);
+}
+
+.welcome .welcome__main,
+.welcome .welcome__main:hover {
+  background: var(--action);
+  color: var(--action-text);
+}
+
+@media (max-width: 760px) {
+  .welcome {
+    bottom: 88px;
+    width: calc(100% - 24px);
+    padding: 14px 16px;
+  }
+
+  .welcome button {
+    flex: 1;
+    height: 44px;
+    border-radius: 22px;
+  }
+}

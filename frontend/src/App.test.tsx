@@ -8,6 +8,8 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import App from './App';
 
+afterEach(() => localStorage.clear());
+
 test('shows the name, the file, the run button and the command bar', () => {
   render(<App />);
   expect(screen.getByText('DigiSim')).toBeInTheDocument();
@@ -110,12 +112,21 @@ test('Examples in the file menu opens the gallery', () => {
   expect(screen.getByText('180nm CMOS Inverter')).toBeInTheDocument();
 });
 
-test('opening Help menu allows launching the 60-second guide', () => {
+test('a new visitor gets a short start, and an example to try', () => {
+  const { unmount } = render(<App />);
+  const card = screen.getByRole('region', { name: 'How it works' });
+  expect(card).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Show an example' }));
+  expect(card).not.toBeInTheDocument();
+  expect(screen.getByText('7 parts')).toBeInTheDocument();
+  unmount();
+
   render(<App />);
+  expect(screen.queryByRole('region', { name: 'How it works' })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Help' }));
-  fireEvent.click(screen.getByRole('button', { name: '60-second guide' }));
-  expect(screen.getByText(/step 1 of 5/i)).toBeInTheDocument();
-  expect(screen.getByRole('heading', { level: 2, name: /canvas & component palette/i })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'How it works' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+  expect(screen.queryByRole('region', { name: 'How it works' })).not.toBeInTheDocument();
 });
 
 describe('a guest coming back', () => {

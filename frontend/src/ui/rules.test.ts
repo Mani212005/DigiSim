@@ -44,7 +44,6 @@ const OLD_ICONS = [
   'components/hud/DigiCopilotPanel.tsx',
   'components/hud/HotkeyCheatsheetModal.tsx',
   'components/nodes/SubcktNode.tsx',
-  'components/onboarding/InteractiveTourModal.tsx',
   'components/showcase/CircuitGalleryModal.tsx',
   'nodes/AnalogShell.tsx',
   'nodes/HardwareNode.tsx',
