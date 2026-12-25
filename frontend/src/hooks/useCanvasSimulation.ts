@@ -22,8 +22,8 @@ interface Options {
   setNodes: Dispatch<SetStateAction<DigiNode[]>>;
   /** False while paused: nothing is solved and time stands still. */
   isRunning: boolean;
-  /** Called with the parts once a solve changed nothing more. Has to stay the same function. */
-  onSettled?: (nodes: DigiNode[]) => void;
+  /** Called with the circuit once a solve changed nothing more. Has to stay the same function. */
+  onSettled?: (nodes: DigiNode[], edges: DigiEdge[]) => void;
 }
 
 export interface CanvasSimulation {
@@ -66,7 +66,7 @@ export function useCanvasSimulation({ nodes, edges, setNodes, isRunning, onSettl
       setNodes((current) => (current === nodes ? result : current));
     } else {
       solved.current = time;
-      onSettled?.(nodes);
+      onSettled?.(nodes, edges);
     }
   }, [solve, nodes, edges, setNodes, time, isRunning, onSettled]);
 

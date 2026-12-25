@@ -9,6 +9,7 @@
 
 import type { CustomComponentDefinition, DigiEdge, DigiNode, ElementMemory, NodeData } from '../../types';
 import { ELEMENT, innerId, isLogic, openElements, pinNode, pinNodes } from '../library/elements';
+import type { OpenedCircuit } from '../library/elements';
 import { findElement, getElementLookup, perLibrary } from '../library/personalLibrary';
 import { clockLevel, isClock, isOnAt, START, timersOf } from './clocks';
 import type { SimulationTime } from './clocks';
@@ -26,7 +27,7 @@ export type SimulateCircuit = (
   time?: SimulationTime
 ) => DigiNode[];
 
-type Level = number | string;
+export type Level = number | string;
 type Nets = Map<string, SwitchValue>;
 /** What an element puts on its output pins, and its state afterwards. */
 interface ElementResult {
@@ -112,7 +113,16 @@ export const levelAt = (node: DigiNode, handle: string | null | undefined): Leve
  * @returns Array of evaluated nodes with updated states
  */
 export const runSimulation: SimulateCircuit = (currentNodes, currentEdges, time = START) =>
-  runCircuit(currentNodes, currentEdges, time, []);
+  runCircuit(currentNodes, currentEdges, time, []).nodes;
+
+/** A circuit with its levels. */
+export interface SolvedLevels {
+  nodes: DigiNode[];
+  /** The same with the elements that are not plain logic opened up, so also with what is inside those. */
+  opened: OpenedCircuit;
+  /** The level that arrives at an input of a part in the opened circuit. */
+  levelInto: (pin: Pick<Pin, 'nodeId' | 'handle'>) => Level;
+}
 
 /**
  * Run a circuit, with the elements that are not plain logic opened up into their parts.
@@ -122,18 +132,20 @@ export const runSimulation: SimulateCircuit = (currentNodes, currentEdges, time 
  * @param inside - Ids of the elements around this circuit, against one that contains itself
  * @returns The parts with their new levels, in the same order
  */
-function runCircuit(nodes: DigiNode[], edges: DigiEdge[], time: SimulationTime, inside: string[]): DigiNode[] {
+export function runCircuit(nodes: DigiNode[], edges: DigiEdge[], time = START, inside: string[] = []): SolvedLevels {
   const opened = openElements({ nodes, edges }, (element) => !isLogic(element), inside);
-  const result = settle(opened.nodes, wiringOf(opened.nodes, opened.edges), time, inside).nodes;
-  if (opened.ownerOf.size === 0) return result;
+  const { nodes: result, levelInto } = settle(opened.nodes, wiringOf(opened.nodes, opened.edges), time, inside);
+  const solved = { opened: { ...opened, nodes: result }, levelInto };
+  if (opened.ownerOf.size === 0) return { ...solved, nodes: result };
   const byId = new Map(result.map((node) => [node.id, node]));
-  return nodes.map((node) => {
+  const canvas = nodes.map((node) => {
     const same = byId.get(node.id);
     if (same) return same;
     const pins = findElement(node.data.subcircuitRef)?.pins ?? [];
     const value = Object.fromEntries(pins.map(({ id }) => [id, (byId.get(innerId(node.id, id))?.data.value as Level) ?? 'Z']));
     return isSame(value, node.data.value) ? node : { ...node, data: { ...node.data, value } };
   });
+  return { ...solved, nodes: canvas };
 }
 
 /**
@@ -170,7 +182,7 @@ function runElement(node: DigiNode, levels: Map<string, Level>, time: Simulation
     return driven.get(part.id) ?? (kept ? { ...part, data: { ...part.data, ...kept } } : part);
   });
   const after = new Map(
-    runCircuit(contents, element.subcircuit.edges, time, [...inside, element.id]).map((part) => [part.id, part])
+    runCircuit(contents, element.subcircuit.edges, time, [...inside, element.id]).nodes.map((part) => [part.id, part])
   );
 
   const outputs: ElementResult['outputs'] = {};
@@ -280,7 +292,8 @@ export function wiringOf(nodes: DigiNode[], edges: DigiEdge[]): Wiring {
  * @param due - Indices of the parts that were changed since they were last computed, or did not
  *   settle then. All others agree with their inputs already. Without it, every part is computed.
  * @returns The parts with their levels: one that stays the same is the same object, and so is the
- *   list. And the indices of those that never settle, such as a ring of inverters
+ *   list. The indices of those that never settle, such as a ring of inverters. And the level that
+ *   arrives at an input
  */
 export function settle(
   nodes: DigiNode[],
@@ -288,7 +301,7 @@ export function settle(
   time: SimulationTime,
   inside: string[],
   due?: readonly number[]
-): { nodes: DigiNode[]; restless: number[] } {
+): { nodes: DigiNode[]; restless: number[]; levelInto: SolvedLevels['levelInto'] } {
   const newNodes = nodes.slice();
   const nodeOf = (id: string): DigiNode | undefined => newNodes[indexOf.get(id) ?? -1];
   /** Write on a copy of the part, made the first time. */
@@ -460,5 +473,11 @@ export function settle(
     if (WRITTEN.every((key) => isSame(data[key], nodes[index].data[key]))) newNodes[index] = nodes[index];
     else isChanged = true;
   });
-  return { nodes: isChanged ? newNodes : nodes, restless };
+  const levelInto: SolvedLevels['levelInto'] = ({ nodeId, handle }) =>
+    joinLevels(
+      (incoming.get(nodeId) ?? NO_EDGES)
+        .filter(({ targetHandle }) => (targetHandle ?? null) === handle)
+        .map(({ source, sourceHandle }) => levelFrom(nets, source, sourceHandle))
+    );
+  return { nodes: isChanged ? newNodes : nodes, restless, levelInto };
 }
