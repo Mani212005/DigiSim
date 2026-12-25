@@ -108,7 +108,7 @@ describe('InteractiveProbeTooltip Component Rendering', () => {
   const hoverWire = (from: DigiNode, to: DigiNode): void => {
     render(
       <div>
-        <svg><g className="react-flow__edge" data-id="w"><path data-testid="wire" className="react-flow__edge-path" d="M 0 0" /></g></svg>
+        <svg><g className="react-flow__edge" data-testid="rf__edge-w"><path data-testid="wire" className="react-flow__edge-path" d="M 0 0" /></g></svg>
         <InteractiveProbeTooltip nodes={[from, to]} edges={[{ id: 'w', source: from.id, target: to.id, sourceHandle: 's:b', targetHandle: 't:a' }]} />
       </div>
     );
@@ -143,5 +143,6 @@ describe('InteractiveProbeTooltip Component Rendering', () => {
     );
     fireEvent.mouseMove(screen.getByTestId('fet'), { clientX: 10, clientY: 10 });
     expect(screen.queryByText(/Region:/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId('probe-logic')).not.toBeInTheDocument();
   });
 });

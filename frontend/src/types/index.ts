@@ -838,7 +838,8 @@ export interface ProbedElectricalState {
   voltage?: number;
   /** Amps, missing when unsolved or when the current in this wire is not known. */
   current?: number;
-  logicState: '0' | '1' | 'X' | 'Z';
+  /** Missing for the body of an analog part, which has no level. */
+  logicState?: '0' | '1' | 'X' | 'Z';
   operatingRegion?: import('./pdk').OperatingRegion;
   history: number[];
   vdd?: number;

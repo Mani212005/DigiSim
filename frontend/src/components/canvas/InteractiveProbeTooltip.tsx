@@ -222,7 +222,9 @@ export function InteractiveProbeTooltip({
         subLabel: `${node.type?.toUpperCase()} [Port: ${handle.toUpperCase()}]`,
         voltage,
         current: node.data.current,
-        logicState: logicStateOf(node, voltage),
+        // The voltage across an analog part is not a level.
+        logicState:
+          targetType === 'node' && ANALOG_TYPES.has(node.type ?? '') ? undefined : logicStateOf(node, voltage),
         operatingRegion: node.data.region,
         history: sample(`term:${node.id}:${handle}`, voltage),
         vdd,
@@ -248,6 +250,8 @@ export function InteractiveProbeTooltip({
 
       if (edgeEl || edgePathEl) {
         const edgeId =
+          // ReactFlow names a wire only in its test id.
+          edgeEl?.getAttribute('data-testid')?.replace(/^rf__edge-/, '') ||
           edgeEl?.getAttribute('data-id') ||
           edgeEl?.getAttribute('id') ||
           edgePathEl?.getAttribute('id')?.replace(/^edge-/, '') ||
@@ -398,6 +402,7 @@ export function InteractiveProbeTooltip({
           </div>
           {probeState.subLabel && <span className="probe-sublabel">{probeState.subLabel}</span>}
         </div>
+        {probeState.logicState && (
         <span
           className={`probe-logic-badge probe-logic--${probeState.logicState}`}
           data-testid="probe-logic"
@@ -405,6 +410,7 @@ export function InteractiveProbeTooltip({
         >
           {probeState.logicState === '1' ? 'HIGH (1)' : probeState.logicState === '0' ? 'LOW (0)' : probeState.logicState === 'Z' ? 'HI-Z' : 'UNDEF (X)'}
         </span>
+        )}
       </div>
 
       {/* Numerical Readings Grid */}
