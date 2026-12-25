@@ -13,6 +13,7 @@ import React, { useState } from 'react';
 import { Handle, Position } from 'reactflow';
 import { API_URL } from '../apiUrl';
 import type { HardwareNodeProps, LibraryPin, PinConfig } from '../types';
+import './HardwareNode.css';
 
 
 /** Fallback glyph per library category when the part has no reference image. */

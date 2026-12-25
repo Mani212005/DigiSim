@@ -2,11 +2,11 @@
  * @file App.tsx
  * @description Root application component — owns all node/edge state and wires together
  * the ReactFlow canvas, logic simulation, and saved work. Renders the
- * circuit-lab UI: a collapsible schematic palette sidebar (click or drag to add),
+ * circuit-lab UI: a tray of parts above the command bar (click or drag to add),
  * signal-aware animated wires, and multi-select tools.
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ReactFlow, {
   MiniMap,
   Background,
@@ -62,7 +62,6 @@ import NetlistPanel from './components/NetlistPanel';
 import NetlistImportDialog from './components/NetlistImportDialog';
 import ProjectsModal from './components/ProjectsModal';
 import InventoryModal from './components/InventoryModal';
-import Sidebar from './components/Sidebar';
 import InteractiveProbeTooltip from './components/canvas/InteractiveProbeTooltip';
 import CircuitHealthBar from './components/hud/CircuitHealthBar';
 import DigiCopilotPanel from './components/hud/DigiCopilotPanel';
@@ -71,6 +70,7 @@ import CircuitGalleryModal from './components/showcase/CircuitGalleryModal';
 import { SAMPLE_CIRCUITS } from './components/showcase/sampleCircuitsData';
 import { CommandBar } from './components/shell/CommandBar';
 import { Header } from './components/shell/Header';
+import { titleOf } from './components/shell/parts';
 import { useWelcome, Welcome } from './components/shell/Welcome';
 import { ZoomControls } from './components/shell/ZoomControls';
 import type { ShellActions } from './components/shell/shellActions';
@@ -98,13 +98,11 @@ import type {
   DigiNode,
   LibraryComponent,
   NetlistImportPayload,
-  PartsTab,
   ProjectFolder,
   ProjectState,
   SampleCircuit,
   SaveStatus,
   ScreenshotCanvasState,
-  SidebarView,
   UpdateNodeData,
 } from './types';
 
@@ -120,6 +118,12 @@ const screenshotCapture = process.env.NODE_ENV === 'development'
   && process.env.REACT_APP_SCREENSHOT_CAPTURE === '1';
 
 const edgeTypes = { wire: WireEdge };
+
+/** Half the size of most parts. */
+const HALF_PART = { x: 30, y: 22 };
+
+/** Named after what they give, and there are many of each, so nobody looks for one. */
+const SUPPLY_TYPES: ReadonlySet<string> = new Set(['vdd', 'ground']);
 
 /** Autosave debounce: how long the canvas must be quiet before a save fires. */
 const AUTOSAVE_MS = 1500;
@@ -141,26 +145,6 @@ const USED_NOT_EDITED: ReadonlySet<string> = new Set(['value', 'closed', 'percen
 /** Canvas changes that only reflect selection or measured size, never an edit. */
 const isViewOnlyChange = (change: NodeChange | EdgeChange): boolean =>
   change.type === 'select' || change.type === 'dimensions';
-
-/** Sidebar palette definition: gate chips rendered with their schematic glyphs. */
-/** Analog parts palette: chip metadata + fresh-node parameter defaults. */
-const ANALOG_PALETTE: { type: string; label: string; name: string; hint: string }[] = [
-  { type: 'vsource', label: 'Voltage Source', name: 'Source', hint: '5V DC' },
-  { type: 'vdd', label: 'VDD', name: 'VDD', hint: '5V supply, one pin' },
-  { type: 'ground', label: 'Ground', name: 'GND', hint: '0V reference' },
-  { type: 'clockSource', label: 'Clock Generator', name: 'Clock', hint: '10 MHz Pulse' },
-  { type: 'resistor', label: 'Resistor', name: 'Resistor', hint: '220Ω' },
-  { type: 'capacitor', label: 'Capacitor', name: 'Capacitor', hint: '10 pF' },
-  { type: 'inductor', label: 'Inductor', name: 'Inductor', hint: '100 nH' },
-  { type: 'led', label: 'LED', name: 'LED', hint: 'glows by current' },
-  { type: 'analogSwitch', label: 'Switch', name: 'Switch', hint: 'click to toggle' },
-  { type: 'potentiometer', label: 'Potentiometer', name: 'Pot', hint: '10kΩ' },
-  { type: 'nmos', label: 'NMOS Transistor', name: 'NMOS', hint: '4-Terminal MOSFET' },
-  { type: 'pmos', label: 'PMOS Transistor', name: 'PMOS', hint: '4-Terminal MOSFET' },
-  { type: 'bjtNpn', label: 'NPN BJT', name: 'BJT NPN', hint: 'Bipolar Transistor' },
-  { type: 'bjtPnp', label: 'PNP BJT', name: 'BJT PNP', hint: 'Bipolar Transistor' },
-  { type: 'subckt', label: 'Sub-Circuit Block', name: 'Subckt', hint: 'OpenAccess Subckt' },
-];
 
 function App(): React.ReactElement {
   const [notice, setNotice] = useState<string | null>(null);
@@ -271,14 +255,6 @@ function App(): React.ReactElement {
   }, [rfInstance, setCanvasNodes, setCanvasEdges]);
   const { user, isGuest, openSignIn, logout } = useAuth();
   const [touchSelectMode, setTouchSelectMode] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  // Desktop toolbox: pinned = stays in layout; peek = hover overlay via ☰.
-  const [sidebarPinned, setSidebarPinned] = useState(false);
-  const [sidebarPeek, setSidebarPeek] = useState(false);
-  const [sidebarWidth, setSidebarWidth] = useState(250);
-  const [sidebarView, setSidebarView] = useState<SidebarView>('menu');
-  const [partsTab, setPartsTab] = useState<PartsTab>('silicon');
-  const sidebarPeekTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [terminalOpen, setTerminalOpen] = useState(false);
   const [netlistOpen, setNetlistOpen] = useState(false);
   const [copilotOpen, setCopilotOpen] = useState(false);
@@ -527,29 +503,13 @@ function App(): React.ReactElement {
     [setNodes, libraryApi, updateNodeData, refuseCellEdit, checkpoint, spotInView]
   );
 
-  /**
-   * Stash the dragged palette chip's node type for the canvas drop handler.
-   * @param event - HTML5 drag start event
-   * @param type - ReactFlow node type
-   * @param label - Node label
-   */
-  const onPaletteDragStart = useCallback(
-    (event: React.DragEvent, type: string, label: string, subcircuitRef?: string) => {
-      const payload: CanvasDropPayload = { kind: 'palette', type, label, subcircuitRef };
-      event.dataTransfer.setData('application/digisim', JSON.stringify(payload));
-      event.dataTransfer.effectAllowed = 'move';
-    },
-    []
-  );
-
-
   const onCanvasDragOver = useCallback((event: React.DragEvent) => {
     event.preventDefault();
     event.dataTransfer.dropEffect = 'move';
   }, []);
 
   /**
-   * Drop a palette chip onto the canvas at the pointer's flow position.
+   * Drop a part from the tray onto the canvas at the pointer's flow position.
    * @param event - HTML5 drop event
    */
   const onCanvasDrop = useCallback(
@@ -558,14 +518,13 @@ function App(): React.ReactElement {
       const raw = event.dataTransfer.getData('application/digisim');
       if (!raw || !rfInstance) return;
       const payload = JSON.parse(raw) as CanvasDropPayload;
-      const position = rfInstance.screenToFlowPosition({
-        x: event.clientX,
-        y: event.clientY,
-      });
+      const { x, y } = rfInstance.screenToFlowPosition({ x: event.clientX, y: event.clientY });
+      // A position is the corner of a part, and the pointer holds its middle.
+      const position = { x: x - HALF_PART.x, y: y - HALF_PART.y };
       if (payload.kind === 'library') {
         addHardwareNode(payload.component, position);
       } else {
-        addNode(payload.type, payload.label, position, { subcircuitRef: payload.subcircuitRef });
+        addNode(payload.type, payload.label, position, payload.data);
       }
     },
     [rfInstance, addNode, addHardwareNode]
@@ -892,14 +851,20 @@ function App(): React.ReactElement {
   const { combine, dialog: combineDialog } = useCombine({
     circuit: canvasCircuit,
     onEdit: editCircuit,
-    onStored: () => {
-      setSidebarView('library');
-      setPartsTab('custom');
-    },
     onProblem: setNotice,
   });
 
-  // Global Keyboard Shortcuts (Cmd+J, Cmd+Z, Cmd+Shift+Z, Cmd+D, Delete, Space, ?, W, P, Esc)
+  /** Combining works for more than one part. */
+  const canCombine = selectedParts.length > 1 && !isReadOnly;
+  const combineSelection = useMemo(
+    () => (canCombine ? () => combine(new Set(selectedNodes.map(({ id }) => id))) : undefined),
+    [canCombine, selectedNodes, combine]
+  );
+  const selectAll = useCallback(() => {
+    setCanvasNodes((nds) => nds.map((node) => ({ ...node, selected: true })));
+  }, [setCanvasNodes]);
+
+  // Global Keyboard Shortcuts (Cmd+J, Z, Shift+Z, D, A and G, Delete, Space, 0, ?, W, P, Esc)
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       const target = event.target as HTMLElement | null;
@@ -922,8 +887,13 @@ function App(): React.ReactElement {
 
       if (event.ctrlKey || event.metaKey) {
         const key = event.key.toLowerCase();
-        const action =
-          key === 'z' ? (event.shiftKey ? redo : undo) : key === 'y' ? redo : key === 'd' ? duplicateSelection : null;
+        const action = {
+          z: event.shiftKey ? redo : undo,
+          y: redo,
+          d: duplicateSelection,
+          a: selectAll,
+          g: combineSelection,
+        }[key];
         if (action) {
           event.preventDefault();
           action();
@@ -949,6 +919,8 @@ function App(): React.ReactElement {
       } else if (event.code === 'Space' && !target?.closest('button')) {
         event.preventDefault();
         setIsSimulating((sim) => !sim);
+      } else if (event.key === '0') {
+        fitNow();
       } else if (event.key.toLowerCase() === 'w') {
         event.preventDefault();
         setWireMode((wm) => !wm);
@@ -967,51 +939,10 @@ function App(): React.ReactElement {
     redo,
     duplicateSelection,
     deleteSelection,
+    selectAll,
+    combineSelection,
+    fitNow,
   ]);
-
-  /** Keep the hover-peeked toolbox open (cancel any scheduled close). */
-  const holdSidebarPeek = useCallback(() => {
-    if (sidebarPeekTimer.current) clearTimeout(sidebarPeekTimer.current);
-    setSidebarPeek(true);
-  }, []);
-
-  /** Schedule the hover-peeked toolbox to close shortly after mouse-out. */
-  const releaseSidebarPeek = useCallback(() => {
-    if (sidebarPeekTimer.current) clearTimeout(sidebarPeekTimer.current);
-    sidebarPeekTimer.current = setTimeout(() => setSidebarPeek(false), 260);
-  }, []);
-
-  /**
-   * Drag the toolbox's right edge to resize it.
-   * @param event - Mouse-down on the resize handle
-   */
-  const startSidebarResize = useCallback(
-    (event: React.MouseEvent) => {
-      event.preventDefault();
-      const startX = event.clientX;
-      const startWidth = sidebarWidth;
-      // One width update per animation frame — per-mousemove updates make
-      // ReactFlow's ResizeObserver loop and trip the CRA dev-error overlay.
-      let frame = 0;
-      const onMove = (move: MouseEvent): void => {
-        if (frame) return;
-        frame = requestAnimationFrame(() => {
-          frame = 0;
-          setSidebarWidth(
-            Math.min(430, Math.max(200, startWidth + (move.clientX - startX)))
-          );
-        });
-      };
-      const onUp = (): void => {
-        if (frame) cancelAnimationFrame(frame);
-        window.removeEventListener('mousemove', onMove);
-        window.removeEventListener('mouseup', onUp);
-      };
-      window.addEventListener('mousemove', onMove);
-      window.addEventListener('mouseup', onUp);
-    },
-    [sidebarWidth]
-  );
 
   // Long-press on the canvas (touch only) toggles drag-to-select mode.
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -1065,6 +996,17 @@ function App(): React.ReactElement {
     boardParts: libraryComponents,
     addBoardPart: addHardwareNode,
     elements: libraryElements,
+    report: setNotice,
+    placed: nodes
+      .filter((node) => !isJunction(node) && !SUPPLY_TYPES.has(node.type ?? '') && node.data.label)
+      .map(({ id, type, data }) => ({ id, name: data.label, kind: titleOf(type) ?? 'Part' })),
+    goTo: (id) => {
+      setCanvasNodes((nds) => nds.map((node) => ({ ...node, selected: node.id === id })));
+      rfInstance?.fitView({ nodes: [{ id }], maxZoom: rfInstance.getZoom(), duration: 200 });
+    },
+    selectAll,
+    combine: combineSelection,
+    clearInputs: () => setCanvasNodes((nds) => nds.map((node) => (node.type === 'input' ? { ...node, data: { ...node.data, value: 0 } } : node))),
     process: activeTechNode,
     setProcess: handleSwitchPDK,
     toggleNetlist: () => setNetlistOpen((open) => !open),
@@ -1144,27 +1086,6 @@ function App(): React.ReactElement {
         onToggleTerminal={actions.toggleTerminal}
       />
       <div className="content-wrapper">
-        <Sidebar
-          sidebarOpen={sidebarOpen}
-          sidebarPinned={sidebarPinned}
-          sidebarPeek={sidebarPeek}
-          sidebarWidth={sidebarWidth}
-          sidebarView={sidebarView}
-          setSidebarView={setSidebarView}
-          partsTab={partsTab}
-          setPartsTab={setPartsTab}
-          setSidebarPinned={setSidebarPinned}
-          setSidebarPeek={setSidebarPeek}
-          setSidebarOpen={setSidebarOpen}
-          isTouch={isTouch}
-          holdSidebarPeek={holdSidebarPeek}
-          releaseSidebarPeek={releaseSidebarPeek}
-          onPaletteDragStart={onPaletteDragStart}
-          addNode={addNode}
-          analogPalette={ANALOG_PALETTE}
-          clearCanvas={clearCanvas}
-          startSidebarResize={startSidebarResize}
-        />
         <div className="canvas-column">
           {conflict && (
             <div className="conflict-bar" role="alert">
@@ -1267,7 +1188,7 @@ function App(): React.ReactElement {
               {...(selectedNodes.length > 0 && {
                 onDuplicate: duplicateSelection,
               })}
-              {...(selectedParts.length > 1 && { onCombine: () => combine(new Set(selectedNodes.map(({ id }) => id))) })}
+              onCombine={combineSelection}
               {...(selectedParts.length === 1 &&
                 selectedParts[0].type === ELEMENT && { onOpen: () => openElement(selectedParts[0].data.subcircuitRef ?? '') })}
             />

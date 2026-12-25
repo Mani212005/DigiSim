@@ -63,6 +63,11 @@
   color: var(--action-text);
 }
 
+/* The tray opens in its place. */
+.reactflow-wrapper:has(.tray) .welcome {
+  visibility: hidden;
+}
+
 @media (max-width: 760px) {
   .welcome {
     bottom: 88px;

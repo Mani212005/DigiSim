@@ -32,7 +32,17 @@ export interface ShellActions {
   boardParts: LibraryComponent[];
   addBoardPart: (part: LibraryComponent) => void;
   /** The user's own elements. */
-  elements: readonly { readonly id: string; readonly name: string }[];
+  elements: readonly { readonly id: string; readonly name: string; readonly pins: { readonly length: number } }[];
+  /** Tell the user that something went wrong. */
+  report: (problem: string) => void;
+
+  /** The named parts on the canvas, and a way to each. */
+  placed: readonly { readonly id: string; readonly name: string; readonly kind: string }[];
+  goTo: (id: string) => void;
+  selectAll: () => void;
+  /** Only while more than one part is selected. */
+  combine?: () => void;
+  clearInputs: () => void;
 
   process: TechNode;
   setProcess: (process: TechNode) => void;

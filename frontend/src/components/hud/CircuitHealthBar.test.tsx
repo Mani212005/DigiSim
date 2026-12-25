@@ -139,6 +139,17 @@ describe('CircuitHealthBar Component Rendering', () => {
     expect(screen.queryByTestId('health-clean-badge')).not.toBeInTheDocument();
   });
 
+  it('says calmly that nothing is wired yet, and asks for a fix once there is a wire', () => {
+    const part = (id: string, type: string): DigiNode => ({ id, type, position: { x: 0, y: 0 }, data: { label: id, value: 0 } });
+    const nodes = [part('A', 'input'), part('B', 'input'), part('Y', 'output'), part('G', 'andGate')];
+    const { rerender } = render(<CircuitHealthBar nodes={nodes} edges={[]} />);
+    expect(screen.getByText('Not wired yet')).toBeInTheDocument();
+    expect(screen.queryByTestId('health-autofix-btn')).not.toBeInTheDocument();
+    rerender(<CircuitHealthBar nodes={nodes} edges={[{ id: 'e', source: 'A', target: 'G', targetHandle: 'a' }]} />);
+    expect(screen.queryByText('Not wired yet')).not.toBeInTheDocument();
+    expect(screen.getByTestId('health-autofix-btn')).toHaveTextContent('Fix 2 issues');
+  });
+
   it('renders Auto-Fix button when issues are detected and triggers onAutoFix callback on click', () => {
     const mockOnAutoFix = jest.fn();
     const issueNodes: DigiNode[] = [

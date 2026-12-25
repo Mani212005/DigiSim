@@ -199,7 +199,7 @@ export function summarizeTransistorRegions(nodes: DigiNode[]): TransistorRegionS
     summaryText = `PMOS: ${pmos.saturation} Saturation, ${pmos.triode} Triode`;
   } else {
     const gateCount = nodes.filter((n) => (n.type ?? '').endsWith('Gate')).length;
-    summaryText = gateCount > 0 ? `Logic: ${gateCount} Gates Active` : 'Circuit Ready';
+    summaryText = gateCount > 0 ? `Logic: ${gateCount} Gates Active` : '';
   }
 
   return { nmos, pmos, summaryText };
@@ -331,6 +331,8 @@ export function CircuitHealthBar({
     () => issues.filter(({ type }) => type === 'floating_input' || type === 'untied_bulk'),
     [issues]
   );
+  // A canvas without any wire is a start, not a mistake.
+  const isUnwired = edges.length === 0 && issues.length > 0 && issues.every(({ type }) => type.startsWith('floating_'));
 
   const handleAutoFixClick = (): void => {
     const result = autoFixCircuit(nodes, edges, issues);
@@ -344,7 +346,7 @@ export function CircuitHealthBar({
   return (
     <div className="circuit-health-bar" data-testid="circuit-health-bar">
       <div className="health-section-center">
-        {nodes.length > 0 && (
+        {nodes.length > 0 && !(isUnwired && !paused) && (
           <span
             className={`convergence-badge convergence--${paused ? 'stepping' : notSimulated ? 'unconverged' : 'converged'}`}
             data-testid="health-simulation"
@@ -373,9 +375,11 @@ export function CircuitHealthBar({
 
         <HighVoltsControl nodes={nodes} onChange={(changed) => onAutoFix?.(changed, edges)} />
 
-        <span className="transistor-region-summary" data-testid="health-transistor-regions">
-          {regions.summaryText}
-        </span>
+        {regions.summaryText && (
+          <span className="transistor-region-summary" data-testid="health-transistor-regions">
+            {regions.summaryText}
+          </span>
+        )}
       </div>
 
       {/* Right Group: Health Status & 1-Click Auto-Fix */}
@@ -384,6 +388,8 @@ export function CircuitHealthBar({
           <span className="autofix-btn autofix-btn--success" data-testid="health-fixed-badge">
             Fixed {fixedCount}
           </span>
+        ) : isUnwired ? (
+          <span data-testid="health-unwired">Not wired yet</span>
         ) : fixable.length > 0 ? (
           <button
             className="autofix-btn"

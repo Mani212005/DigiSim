@@ -1,7 +1,7 @@
 /**
  * @file App.test.tsx
  * @description Smoke tests for the DigiSim root App component — verifies the header,
- * the command bar, the parts list, and the windows they open.
+ * the command bar, and the windows they open.
  */
 
 import React from 'react';
@@ -48,60 +48,17 @@ test('dark colours stay after a reload', () => {
   expect(document.documentElement.dataset.theme).toBe('light');
 });
 
-test('says photo to circuit is not ready and offers no way to start it', () => {
+test('Combine parts is offered once several are selected', () => {
   render(<App />);
-  expect(screen.getByRole('button', { name: /photo to circuit.*not ready yet/i })).toBeDisabled();
-  expect(screen.queryByText(/camera|upload/i)).not.toBeInTheDocument();
-});
-
-test('opening Silicon Primitives shows transistor categories and allows navigation back', () => {
-  render(<App />);
-  fireEvent.click(screen.getByRole('button', { name: /silicon primitives/i }));
-  expect(screen.getByText(/cmos transistors \(bsim\)/i)).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: /add nmos transistor/i })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: /add pmos transistor/i })).toBeInTheDocument();
-
-  // Back returns to the menu.
-  fireEvent.click(screen.getByRole('button', { name: /back to toolbox menu/i }));
-  expect(screen.getByRole('button', { name: /silicon primitives/i })).toBeInTheDocument();
-});
-
-test('transistor-first: Digital I/O tab offers no ready-made gate primitives', () => {
-  render(<App />);
-  fireEvent.click(screen.getByRole('button', { name: /silicon primitives/i }));
-  fireEvent.click(screen.getByRole('button', { name: /digital i\/o/i }));
-
-  for (const gate of ['AND', 'OR', 'NOT', 'NAND', 'NOR', 'XOR', 'XNOR']) {
-    expect(
-      screen.queryByRole('button', { name: new RegExp(`add ${gate} gate`, 'i') })
-    ).not.toBeInTheDocument();
-  }
-  // Nor does the library: what is in there, the user made.
-  fireEvent.click(screen.getByRole('button', { name: /my library/i }));
-  expect(screen.getByText('No elements yet')).toBeInTheDocument();
-});
-
-test('renders Input and Output palette chips in Digital I/O tab', () => {
-  render(<App />);
-  fireEvent.click(screen.getByRole('button', { name: /silicon primitives/i }));
-  fireEvent.click(screen.getByRole('button', { name: /digital i\/o/i }));
-  expect(screen.getByRole('button', { name: /add input/i })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: /add output/i })).toBeInTheDocument();
-});
-
-test('renders passives and power references when switching to Passives & Ref tab', () => {
-  render(<App />);
-  fireEvent.click(screen.getByRole('button', { name: /silicon primitives/i }));
-  fireEvent.click(screen.getByRole('button', { name: /passives & ref/i }));
-  expect(screen.getByRole('button', { name: /add voltage source/i })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: /add ground/i })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: /add resistor/i })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: /add capacitor/i })).toBeInTheDocument();
-});
-
-test('renders the Clear Canvas button in toolbox', () => {
-  render(<App />);
-  expect(screen.getByRole('button', { name: /clear canvas/i })).toBeInTheDocument();
+  const offers = (): boolean => {
+    fireEvent.focus(screen.getByRole('combobox'));
+    const isThere = screen.queryByRole('option', { name: 'Combine parts' }) !== null;
+    fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Escape' });
+    return isThere;
+  };
+  expect(offers()).toBe(false);
+  fireEvent.keyDown(window, { key: 'a', metaKey: true });
+  expect(offers()).toBe(true);
 });
 
 test('Examples in the file menu opens the gallery', () => {
@@ -143,8 +100,8 @@ describe('a guest coming back', () => {
   test('finds their circuit, and new parts do not replace old ones', async () => {
     render(<App />);
     expect(screen.getByText('2 parts')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /silicon primitives/i }));
-    fireEvent.click(screen.getByRole('button', { name: /add nmos transistor/i }));
+    fireEvent.focus(screen.getByRole('combobox'));
+    fireEvent.click(screen.getByRole('option', { name: 'Add NMOS transistor' }));
     expect(screen.getByText('3 parts')).toBeInTheDocument();
     await waitFor(() => {
       const { nodes } = JSON.parse(localStorage.getItem('digisim.draft') ?? '{}');

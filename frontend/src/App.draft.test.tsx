@@ -64,8 +64,8 @@ test('when two tabs changed it, both circuits are kept and can be compared', () 
   render(<App />);
   passTime();
   saveInOtherTab(8);
-  fireEvent.click(screen.getByRole('button', { name: /silicon primitives/i }));
-  fireEvent.click(screen.getByRole('button', { name: /add nmos transistor/i }));
+  fireEvent.focus(screen.getByRole('combobox'));
+  fireEvent.click(screen.getByRole('option', { name: 'Add NMOS transistor' }));
   passTime();
   expect(partsKept()).toBe(5);
   expect(screen.getByText(/the other version has 8 parts/i)).toBeInTheDocument();
@@ -87,8 +87,8 @@ test('says so when the browser has no room', () => {
   jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
     throw new Error('QuotaExceededError');
   });
-  fireEvent.click(screen.getByRole('button', { name: /silicon primitives/i }));
-  fireEvent.click(screen.getByRole('button', { name: /add nmos transistor/i }));
+  fireEvent.focus(screen.getByRole('combobox'));
+  fireEvent.click(screen.getByRole('option', { name: 'Add NMOS transistor' }));
   passTime();
   expect(screen.getByText(/no room to keep your circuit/i)).toBeInTheDocument();
 });

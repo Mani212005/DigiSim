@@ -3,17 +3,33 @@
  * @description First a bar; the short thin legs and the small notch are the only hint of a chip.
  */
 
-.command-bar {
+/* Fills the canvas so that the tray can take the height that is left, and lets clicks through. */
+.command {
   position: absolute;
-  bottom: 24px;
-  left: 50%;
+  inset: 8px 12px 24px;
   z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  outline: 0;
+  pointer-events: none;
+}
+
+.command > * {
+  pointer-events: auto;
+}
+
+.command-bar {
+  position: relative;
+  flex: none;
+  display: flex;
   width: 640px;
-  max-width: calc(100% - 24px);
+  max-width: 100%;
   border-radius: var(--radius-bar);
   background: var(--bar);
   box-shadow: var(--shadow-panel);
-  transform: translateX(-50%);
 }
 
 .command-bar::before,
@@ -36,6 +52,8 @@
 
 .command-bar__field {
   position: relative;
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -79,97 +97,48 @@
   color: var(--bar-text-quiet);
 }
 
-.command-bar kbd,
-.command-list kbd {
+.command-bar kbd {
   font-family: inherit;
   font-size: var(--type-small);
   white-space: nowrap;
 }
 
-/* ---------- The list ---------- */
-
-.command-list {
-  position: absolute;
-  bottom: calc(100% + 14px);
-  left: 0;
-  right: 0;
-  max-height: min(420px, 55vh);
-  padding: 8px;
-  overflow-y: auto;
-  border-radius: 22px;
-  background: var(--surface-raised);
-  box-shadow: var(--shadow-panel);
-  animation: command-list var(--motion-move) var(--ease-out);
-}
-
-@keyframes command-list {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-}
-
-.command-list__group {
-  padding: 12px 12px 6px;
-  color: var(--text-body);
-  font-size: var(--type-small);
-  font-weight: 600;
-}
-
-.command-list__item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 36px;
-  padding: 0 12px;
-  border-radius: 10px;
-  cursor: pointer;
-}
-
-.command-list__item[aria-selected='true'] {
-  background: var(--surface-control);
-}
-
-.command-list__title {
-  color: var(--text-strong);
-  font-weight: 550;
-  white-space: nowrap;
-}
-
-.command-list__about {
-  overflow: hidden;
-  color: var(--text-body);
-  font-size: var(--type-small);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.command-list__item kbd {
-  margin-left: auto;
-  color: var(--text-body);
-}
-
-.command-list__none {
-  margin: 0;
-  padding: 16px 12px;
-  color: var(--text-body);
+/* The parts without the keyboard, on a phone only. */
+.command-bar__parts {
+  display: none;
 }
 
 @media (max-width: 760px), (pointer: coarse) {
-  .command-bar {
+  .command {
     bottom: 16px;
+    gap: 10px;
   }
 
   .command-bar__field {
-    padding-left: 20px;
+    padding: 0 12px 0 20px;
   }
 
-  .command-bar kbd,
-  .command-list kbd {
+  .command-bar kbd {
     display: none;
   }
 
-  .command-list__item {
-    min-height: 44px;
+  .command-bar__parts {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 46px;
+    height: 46px;
+    margin: 6px 6px 6px 0;
+    border: 0;
+    border-radius: 13px;
+    background: var(--bar-hover);
+    color: var(--bar-text);
+    cursor: pointer;
+  }
+
+  .command-bar__parts[aria-expanded='true'] {
+    background: var(--bar-text);
+    color: var(--bar);
   }
 }

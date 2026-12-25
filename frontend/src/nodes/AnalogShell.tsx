@@ -8,6 +8,7 @@
 import React from 'react';
 import { Handle, Position } from 'reactflow';
 import type { AnalogShellProps, AnalogTerminal, TerminalSide } from '../types';
+import './AnalogShell.css';
 
 const POSITION_BY_SIDE: Record<TerminalSide, Position> = {
   left: Position.Left,
