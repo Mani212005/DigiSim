@@ -77,8 +77,10 @@ function drillIntoInverter(): void {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  // Each test starts in a browser that holds no earlier work.
+  localStorage.clear();
   localStorage.setItem('digisim_tour_completed', '1');
-  const folder = { id: 7, name: 'Demo', description: '', created_at: '', updated_at: '' };
+  const folder = { id: 7, name: 'Demo', description: '', created_at: '', updated_at: '', revision: 1 };
   mockApi.list.mockResolvedValue([folder]);
   mockApi.get.mockResolvedValue({ ...folder, state: { nodes: ROOT_NODES, edges: [] } });
   mockApi.update.mockResolvedValue(folder);
@@ -110,8 +112,8 @@ test('tab close inside a cell flushes the root circuit, not the cell', async () 
   fireEvent.click(screen.getByRole('button', { name: /silicon primitives/i }));
   fireEvent.click(screen.getByRole('button', { name: /add pmos transistor/i }));
   drillIntoInverter();
-  act(() => {
-    window.dispatchEvent(new Event('beforeunload'));
+  await act(async () => {
+    window.dispatchEvent(new Event('pagehide'));
   });
 
   const flush = mockApi.update.mock.calls.find((call) => call[2] === true);
@@ -120,6 +122,35 @@ test('tab close inside a cell flushes the root circuit, not the cell', async () 
   expect(ids).toEqual(expect.arrayContaining(['101', '102']));
   expect(ids).toHaveLength(3);
   expect(ids.some((nodeId) => nodeId.startsWith('sub_'))).toBe(false);
+});
+
+test('without a project, a tab closed inside a cell keeps the root circuit', () => {
+  render(<App />);
+  drillIntoInverter();
+  act(() => {
+    window.dispatchEvent(new Event('pagehide'));
+  });
+  const draft = JSON.parse(localStorage.getItem('digisim.draft') ?? '{}') as { nodes: DigiNode[] };
+  expect(draft.nodes.map((node) => node.id)).toEqual(['1', '2', '4']);
+});
+
+test('a canvas that never goes quiet is still saved', async () => {
+  jest.useFakeTimers();
+  try {
+    const { unmount } = render(<App />);
+    await openDemoProject();
+    fireEvent.click(screen.getByRole('button', { name: /silicon primitives/i }));
+    for (let second = 0; second < 11; second += 1) {
+      fireEvent.click(screen.getByRole('button', { name: /add nmos transistor/i }));
+      await act(async () => {
+        jest.advanceTimersByTime(1000);
+      });
+    }
+    expect(mockApi.update).toHaveBeenCalled();
+    unmount();
+  } finally {
+    jest.useRealTimers();
+  }
 });
 
 test('edits inside a cell are refused with a visible message', async () => {

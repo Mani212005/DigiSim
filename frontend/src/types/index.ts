@@ -11,9 +11,6 @@ import type {
   AuthUser,
   CircuitExportJSON,
   CircuitNodeType,
-  DetectBox,
-  DetectProposal,
-  DetectV2PhotoResponse,
   EnrollResponse,
   InventoryItem,
   LibraryComponent,
@@ -149,7 +146,7 @@ export type GlyphType =
   | 'xnor';
 
 /** Which page the toolbox sidebar is showing (menu = section picker). */
-export type SidebarView = 'menu' | 'gates' | 'analog' | 'library' | 'vision';
+export type SidebarView = 'menu' | 'gates' | 'analog' | 'library';
 
 /** One entry in the sidebar gate palette. */
 export interface PaletteEntry {
@@ -331,12 +328,15 @@ export interface YoloImageTransform {
 export interface AuthContextValue {
   user: AuthUser | null;
   loading: boolean;
-  /** True when browsing as an anonymous guest (cookie-backed guest session). */
+  /** True once it is known that nobody is signed in. */
   isGuest: boolean;
+  /** Whether the sign-in card is showing over the canvas. */
+  signInOpen: boolean;
+  openSignIn: () => void;
+  closeSignIn: () => void;
   login: (email: string, password: string) => Promise<void>;
   signup: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
-  continueAsGuest: () => Promise<void>;
 }
 
 // ---------------------------------------------------------------------------
@@ -556,7 +556,9 @@ export interface ProjectWithState extends ProjectFolder {
 export interface ProjectPatch {
   name?: string;
   description?: string;
+  /** A circuit save must name the revision it was based on. */
   state?: ProjectState;
+  revision?: number;
 }
 
 /** The folder currently open in the editor. */
@@ -566,12 +568,12 @@ export interface ActiveProject {
 }
 
 /** Autosave lifecycle shown in the navbar project chip. */
-export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
+export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error' | 'conflict';
 
 /** Typed client for the /projects endpoints (returned by useProjects). */
 export interface ProjectsApi {
   list: () => Promise<ProjectFolder[]>;
-  create: (name: string, description: string) => Promise<ProjectFolder>;
+  create: (name: string, description: string, state?: ProjectState) => Promise<ProjectFolder>;
   get: (id: number) => Promise<ProjectWithState>;
   /** keepalive lets the final flush survive page unload. */
   update: (id: number, patch: ProjectPatch, keepalive?: boolean) => Promise<ProjectFolder>;
@@ -583,6 +585,10 @@ export interface ProjectsModalProps {
   /** Folder currently open in the editor, to highlight its card. */
   activeProjectId: number | null;
   onOpenProject: (folder: ProjectFolder) => void;
+  /** Create a project and open it, starting empty or with what is on the canvas. */
+  onCreateProject: (name: string, description: string, keepCanvas: boolean) => Promise<void>;
+  onProjectRenamed: (folder: ProjectFolder) => void;
+  onProjectDeleted: (id: number) => void;
   onClose: () => void;
 }
 
@@ -606,13 +612,10 @@ export interface LibraryApi {
   search: (query: string) => Promise<LibrarySearchResult[]>;
   getComponent: (id: number) => Promise<LibraryComponentDetail>;
   createComponent: (canonicalName: string) => Promise<LibraryComponent>;
-  /** Replace a community component's pin map (canvas pin editor). */
+  /** Replace the pins of a component you created (canvas pin editor). */
   updatePins: (componentId: number, pins: LibraryPin[]) => Promise<LibraryComponent>;
-  enrollImage: (
-    componentId: number,
-    file: File,
-    consentShared: boolean
-  ) => Promise<EnrollResponse>;
+  enrollImage: (componentId: number, file: File) => Promise<EnrollResponse>;
+  removeImage: (imageId: number) => Promise<void>;
   /** URL for an enrolled image (cookie-authenticated <img> source). */
   imageUrl: (imageId: number) => string;
   listInventory: (folderId: number) => Promise<InventoryItem[]>;
@@ -633,33 +636,8 @@ export interface InventoryModalProps {
 }
 
 // ---------------------------------------------------------------------------
-// Photo recognition review (open-set recognition, R2)
+// Sign-in card
 // ---------------------------------------------------------------------------
-
-/** One confirmed photo detection ready to be placed as a hardware node. */
-export interface PhotoPlacement {
-  componentId: number;
-  /** Photo-pixel box, used to lay nodes out in the photo's arrangement. */
-  box: DetectBox;
-}
-
-/** Editable review state for one photo proposal. */
-export interface PhotoReviewRow {
-  proposal: DetectProposal;
-  keep: boolean;
-  /** Library component chosen in the dropdown (null = unidentified). */
-  componentId: number | null;
-  /** Enroll the crop as a reference image for the chosen component. */
-  teach: boolean;
-}
-
-/** Props for the photo-detection review dialog. */
-export interface PhotoReviewProps {
-  result: DetectV2PhotoResponse;
-  libraryApi: LibraryApi;
-  onConfirm: (placements: PhotoPlacement[]) => void;
-  onCancel: () => void;
-}
 
 /** Login form mode. */
 export type LoginMode = 'login' | 'signup';
@@ -672,6 +650,7 @@ export interface GlassFieldProps {
   value: string;
   onChange: (event: ChangeEvent<HTMLInputElement>) => void;
   autoComplete: string;
+  minLength?: number;
 }
 
 // ---------------------------------------------------------------------------

@@ -1,68 +1,32 @@
 /**
  * @file LoginPage.css
- * @description Apple liquid-glass styling for the login page — glass card with
- * blur+saturate backdrop, floating labels, glow-ring focus, drifting neon blobs.
- * Reuses the global theme tokens from index.css.
+ * @description Sign-in card over the canvas: glass card with floating labels and glow-ring
+ * focus. Reuses the global theme tokens from index.css.
  */
 
 .login-page {
-  position: relative;
+  position: fixed;
+  inset: 0;
+  z-index: 10001;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 100vh;
-  overflow: hidden;
-  background: var(--bg);
-}
-
-/* Drifting neon blobs behind the glass */
-.login-blob {
-  position: absolute;
-  width: clamp(300px, 42vw, 560px);
-  height: clamp(300px, 42vw, 560px);
-  border-radius: 50%;
-  filter: blur(90px);
-  opacity: 0.32;
-  animation: blob-drift 22s ease-in-out infinite alternate;
-}
-
-.login-blob--cyan {
-  background: var(--accent);
-  top: -10%;
-  left: -8%;
-}
-
-.login-blob--green {
-  background: var(--signal);
-  bottom: -14%;
-  right: -6%;
-  animation-delay: -7s;
-}
-
-.login-blob--violet {
-  background: #8b5cf6;
-  top: 42%;
-  left: 46%;
-  animation-delay: -14s;
-}
-
-@keyframes blob-drift {
-  0% { transform: translate(0, 0) scale(1); }
-  50% { transform: translate(6vw, -4vh) scale(1.12); }
-  100% { transform: translate(-4vw, 5vh) scale(0.94); }
+  padding: 1.25rem;
+  overflow-y: auto;
+  background: rgba(4, 8, 16, 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
 }
 
 /* Liquid glass card */
 .glass-card {
-  position: relative;
-  z-index: 2;
-  width: min(400px, calc(100vw - 2.5rem));
+  width: min(400px, 100%);
+  /* Centres the card, and still lets a short screen scroll to its top. */
+  margin: auto;
   padding: clamp(1.5rem, 4vw, 2.5rem);
   border-radius: 20px;
-  background: rgba(30, 30, 30, 0.6);
+  background: rgba(18, 24, 38, 0.92);
   backdrop-filter: blur(20px) saturate(180%);
   -webkit-backdrop-filter: blur(20px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   box-shadow:
     0 24px 60px rgba(0, 0, 0, 0.55),
     0 4px 16px rgba(0, 0, 0, 0.35),
@@ -132,6 +96,13 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--accent);
+}
+
+.glass-hint {
+  margin: -0.4rem 0.2rem 1.1rem;
+  font-size: 0.76rem;
+  line-height: 1.45;
+  color: var(--muted);
 }
 
 .glass-error {

@@ -57,3 +57,8 @@ frontend/public/models/digisim-circuit.onnx
 backend/*.ts
 # Real-data pilot (fetched CGHD, converted YOLO dataset, review sheets) - never committed
 ml/data_real/
+
+# Cloudflare Worker (local state and secrets)
+.wrangler/
+.dev.vars*
+!.dev.vars.example

@@ -1,19 +1,19 @@
 /**
  * @file LoginPage.tsx
- * @description Liquid-glass login/signup page shown to signed-out users. Reuses the
- * app's dark circuit-lab tokens; a floating glass card with floating-label fields
- * sits over slowly drifting neon blobs. Offers a "Continue as guest" path that
- * starts a cookie-backed anonymous session.
+ * @description Sign-in and sign-up card shown over the canvas, which stays loaded behind
+ * it so that a guest's circuit is still there afterwards. Closing it goes back to
+ * working as a guest.
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../hooks/useAuth';
+import { MIN_PASSWORD_LENGTH } from '../logic/passwordKey';
 import type { GlassFieldProps, LoginMode } from '../types';
 import './LoginPage.css';
 
 /**
  * Floating-label input field with glow-ring focus.
- * @param props - Field id, type, label, value, change handler and autocomplete hint
+ * @param props - Field id, type, label, value, change handler, autocomplete hint and shortest value
  * @returns Rendered field
  */
 function GlassField({
@@ -23,6 +23,7 @@ function GlassField({
   value,
   onChange,
   autoComplete,
+  minLength,
 }: GlassFieldProps): React.ReactElement {
   return (
     <div className="glass-field">
@@ -32,6 +33,7 @@ function GlassField({
         value={value}
         onChange={onChange}
         autoComplete={autoComplete}
+        minLength={minLength}
         placeholder=" "
         required
       />
@@ -45,7 +47,7 @@ function GlassField({
  * @returns Rendered login page
  */
 function LoginPage(): React.ReactElement {
-  const { login, signup, continueAsGuest } = useAuth();
+  const { login, signup, closeSignIn } = useAuth();
   const [mode, setMode] = useState<LoginMode>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -69,26 +71,31 @@ function LoginPage(): React.ReactElement {
     }
   };
 
-  /** Start an anonymous guest session. */
-  const onGuest = async (): Promise<void> => {
-    setError(null);
-    setBusy(true);
-    try {
-      await continueAsGuest();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const card = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    card.current?.querySelector('input')?.focus();
+    // Capture phase, so the canvas shortcuts behind the card never see typing or Escape.
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') closeSignIn();
+      if (event.key === 'Tab') {
+        const stops = Array.from(
+          card.current?.querySelectorAll<HTMLElement>('input, button:not(:disabled)') ?? []
+        );
+        const edge = event.shiftKey ? stops[0] : stops[stops.length - 1];
+        if (document.activeElement === edge) {
+          event.preventDefault();
+          (event.shiftKey ? stops[stops.length - 1] : stops[0])?.focus();
+        }
+      }
+      event.stopPropagation();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [closeSignIn]);
 
   return (
-    <div className="login-page">
-      <div className="login-blob login-blob--cyan" aria-hidden="true" />
-      <div className="login-blob login-blob--green" aria-hidden="true" />
-      <div className="login-blob login-blob--violet" aria-hidden="true" />
-
-      <div className="glass-card">
+    <div className="login-page" role="dialog" aria-modal="true" aria-label="Sign in">
+      <div className="glass-card" ref={card}>
         <div className="glass-card__brand">
           <svg width="30" height="30" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
             <rect x="5" y="5" width="14" height="14" rx="2" stroke="currentColor" strokeWidth="1.6" />
@@ -96,7 +103,7 @@ function LoginPage(): React.ReactElement {
             <circle cx="12" cy="12" r="2.6" fill="currentColor" />
           </svg>
           <h1>DigiSim</h1>
-          <p>{mode === 'login' ? 'Welcome back to the lab' : 'Create your lab account'}</p>
+          <p>{mode === 'login' ? 'Sign in to save your circuits' : 'Create a free account'}</p>
         </div>
 
         <form onSubmit={onSubmit}>
@@ -115,17 +122,24 @@ function LoginPage(): React.ReactElement {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+            minLength={mode === 'signup' ? MIN_PASSWORD_LENGTH : undefined}
           />
+          {mode === 'signup' && (
+            <p className="glass-hint">
+              Use at least {MIN_PASSWORD_LENGTH} characters and keep it somewhere safe. A lost
+              password cannot be reset yet.
+            </p>
+          )}
 
           {error && <div className="glass-error" role="alert">{error}</div>}
 
           <button className="glass-submit" type="submit" disabled={busy}>
-            {busy ? 'Signing in…' : mode === 'login' ? 'Log in' : 'Sign up'}
+            {busy ? 'One moment…' : mode === 'login' ? 'Sign in' : 'Create account'}
           </button>
         </form>
 
-        <button className="glass-guest" onClick={onGuest} disabled={busy}>
-          Continue as guest
+        <button className="glass-guest" onClick={closeSignIn} disabled={busy}>
+          Keep working as a guest
         </button>
 
         <button
@@ -137,7 +151,7 @@ function LoginPage(): React.ReactElement {
         >
           {mode === 'login'
             ? 'New here? Create an account'
-            : 'Already have an account? Log in'}
+            : 'Already have an account? Sign in'}
         </button>
       </div>
     </div>

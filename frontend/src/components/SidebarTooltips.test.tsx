@@ -55,10 +55,6 @@ describe('Sidebar and ComponentTooltipCard', () => {
     setLibrarySearch: jest.fn(),
     onLibraryDragStart: jest.fn(),
     addHardwareNode: jest.fn(),
-    handleImageUpload: jest.fn(),
-    setCameraOpen: jest.fn(),
-    sampleImages: [],
-    handleSampleImageSelect: jest.fn(),
     clearCanvas: jest.fn(),
     startSidebarResize: jest.fn(),
   };

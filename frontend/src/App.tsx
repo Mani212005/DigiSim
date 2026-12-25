@@ -1,9 +1,9 @@
 /**
  * @file App.tsx
  * @description Root application component — owns all node/edge state and wires together
- * the ReactFlow canvas, logic simulation, and image detection pipeline. Renders the
+ * the ReactFlow canvas, logic simulation, and saved work. Renders the
  * circuit-lab UI: a collapsible schematic palette sidebar (click or drag to add),
- * signal-aware animated wires, multi-select tools, and the vision/camera flow.
+ * signal-aware animated wires, and multi-select tools.
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -18,7 +18,6 @@ import ReactFlow, {
   SelectionMode,
   addEdge,
   useNodesState,
-  useNodesInitialized,
   useEdgesState,
 } from 'reactflow';
 import type {
@@ -72,12 +71,7 @@ import { CellRegistry } from './logic/hierarchy/CellRegistry';
 import { useLogicSimulation } from './hooks/useLogicSimulation';
 import { useAuth } from './hooks/useAuth';
 import { useLibrary } from './hooks/useLibrary';
-import CameraCapture from './components/CameraCapture';
-import DetectionReview from './components/DetectionReview';
-import PhotoReview from './components/PhotoReview';
 import { PackageSubcircuitModal } from './components/PackageSubcircuitModal';
-import { AIVisionIntakeModal } from './components/AIVisionIntakeModal';
-
 
 import TerminalPanel from './components/TerminalPanel';
 import NetlistPanel from './components/NetlistPanel';
@@ -99,40 +93,35 @@ import { exportNetlist } from './logic/netlistIO';
 import { downloadGerberFile } from './logic/gerberExport';
 import { downloadSpiceNetlist, downloadSpectreNetlist } from './logic/simulation/netlistSpice';
 import { ensureStandardCellsSeeded } from './logic/library/standardCells';
-import { buildDetectedCircuit, IMPORT_SYMBOLS, REVIEW_CONFIDENCE } from './logic/vision/circuitImport';
-import { YOLO_CLASS_MAP } from './logic/vision/yoloClassMap.generated';
-import { useProjects } from './hooks/useProjects';
+import {
+  readDraft,
+  readLastProject,
+  readUnsaved,
+  saveDraft,
+  saveLastProject,
+  saveUnsaved,
+  toStoredCircuit,
+} from './logic/localWork';
+import { ProjectRequestError, useProjects } from './hooks/useProjects';
 import type { TechNode } from './types/pdk';
 import type {
   ActiveProject,
-  ApiErrorResponse,
   CanvasDropPayload,
-  CircuitComponent,
-  CircuitExportJSON,
-  DetectionRow,
   CustomComponentDefinition,
-  DetectGatesResponse,
-  DetectV2PhotoResponse,
-  DetectV2Response,
   DigiEdge,
   DigiNode,
   LibraryComponent,
-  LibraryComponentDetail,
   NetlistImportPayload,
   NodeData,
   PaletteEntry,
-  PhotoPlacement,
   ProjectFolder,
+  ProjectState,
   SampleCircuit,
   SaveStatus,
   ScreenshotCanvasState,
   SidebarView,
   UpdateNodeData,
 } from './types';
-
-// Loaded on first use: it pulls in the ONNX runtime, which is only needed once
-// the Snap-to-Simulate dialog is opened.
-const PhotoToSchematicModal = React.lazy(() => import('./components/PhotoToSchematicModal'));
 
 const initialNodes: DigiNode[] = [
   { id: '1', position: { x: 0, y: 0 }, data: { label: 'Input A', value: 0 }, type: 'input' },
@@ -162,6 +151,12 @@ const bumpIdCounter = (loaded: DigiNode[]): void => {
 
 /** Autosave debounce: how long the canvas must be quiet before a save fires. */
 const AUTOSAVE_MS = 1500;
+/** Longest a change waits when the canvas never goes quiet, as with a blinking board. */
+const AUTOSAVE_MAX_WAIT_MS = 10000;
+/** Wait before trying a failed save again. */
+const RETRY_MS = 8000;
+/** How often the canvas is kept in this browser while no project is open. */
+const DRAFT_MS = 400;
 
 /** Shown when an edit is attempted while viewing the inside of a cell. */
 const CELL_READ_ONLY_MESSAGE =
@@ -182,17 +177,10 @@ const isViewOnlyChange = (change: NodeChange | EdgeChange): boolean =>
 const describeSaveStatus = (status: SaveStatus): string => {
   if (status === 'saving') return 'Saving…';
   if (status === 'saved') return 'Saved';
-  if (status === 'error') return 'Save failed';
+  if (status === 'error') return 'Not saved yet';
+  if (status === 'conflict') return 'Changed elsewhere';
   return '';
 };
-
-const sampleImages = [
-  'fifth_image.jpg',
-  'fifty_image.jpg',
-  'first_image.jpg',
-  'forty_image.jpg',
-  'fortyeight_image.jpg',
-];
 
 /** Sidebar palette definition: gate chips rendered with their schematic glyphs. */
 /** Analog parts palette: chip metadata + fresh-node parameter defaults. */
@@ -223,14 +211,18 @@ const ANALOG_PALETTE: { type: string; label: string; name: string; hint: string 
 const GATE_PALETTE: PaletteEntry[] = [];
 
 function App(): React.ReactElement {
+  const [draft] = useState(() => {
+    const kept = readDraft();
+    if (kept) bumpIdCounter(kept.nodes);
+    return kept;
+  });
   // Raw canvas setters: only navigation (entering/leaving cells), simulation
   // results and stimulus, and whole-project replacement may use these directly.
   // Every edit goes through the guarded setNodes/setEdges below, or checks
   // refuseCellEdit itself before writing (DigiCopilot auto-arrange).
-  const [nodes, setCanvasNodes, applyNodeChanges] = useNodesState(initialNodes);
-  const [edges, setCanvasEdges, applyEdgeChanges] = useEdgesState(initialEdges);
-  const [isDetecting, setIsDetecting] = useState(false);
-  const [detectError, setDetectError] = useState<string | null>(null);
+  const [nodes, setCanvasNodes, applyNodeChanges] = useNodesState(draft?.nodes ?? initialNodes);
+  const [edges, setCanvasEdges, applyEdgeChanges] = useEdgesState(draft?.edges ?? initialEdges);
+  const [notice, setNotice] = useState<string | null>(null);
 
   // Cell navigation. Each entry is the canvas shown before entering a cell, so
   // the first entry is always the root circuit: the one a project saves.
@@ -248,7 +240,7 @@ function App(): React.ReactElement {
    */
   const refuseCellEdit = useCallback((): boolean => {
     if (!inCellRef.current) return false;
-    setDetectError(CELL_READ_ONLY_MESSAGE);
+    setNotice(CELL_READ_ONLY_MESSAGE);
     return true;
   }, []);
 
@@ -298,8 +290,6 @@ function App(): React.ReactElement {
   }, [hierarchyStack, setCanvasNodes, setCanvasEdges]);
 
   const [rfInstance, setRfInstance] = useState<ReactFlowInstance | null>(null);
-  const nodesInitialized = useNodesInitialized();
-  const pendingImportFit = useRef<Set<string> | null>(null);
 
   useEffect(() => {
     if (!screenshotCapture || !rfInstance) return;
@@ -313,11 +303,8 @@ function App(): React.ReactElement {
     window.addEventListener('digisim:screenshot-canvas', loadScreenshotCanvas);
     return () => window.removeEventListener('digisim:screenshot-canvas', loadScreenshotCanvas);
   }, [rfInstance, setCanvasNodes, setCanvasEdges]);
-  const [cameraOpen, setCameraOpen] = useState(false);
-  const [reviewPayload, setReviewPayload] = useState<CircuitExportJSON | null>(null);
-  const [photoReview, setPhotoReview] = useState<DetectV2PhotoResponse | null>(null);
   const [viewport, setViewport] = useState<Viewport>({ x: 0, y: 0, zoom: 1 });
-  const { user, isGuest, logout } = useAuth();
+  const { user, isGuest, openSignIn, logout } = useAuth();
   const [touchSelectMode, setTouchSelectMode] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   // Desktop toolbox: pinned = stays in layout; peek = hover overlay via ☰.
@@ -327,7 +314,8 @@ function App(): React.ReactElement {
   const [sidebarView, setSidebarView] = useState<SidebarView>('menu');
   const sidebarPeekTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [terminalOpen, setTerminalOpen] = useState(false);
-  const [netlistOpen, setNetlistOpen] = useState(true);
+  // On a phone the netlist covers the canvas, so it starts closed there.
+  const [netlistOpen, setNetlistOpen] = useState(() => window.innerWidth > 768);
   const [copilotOpen, setCopilotOpen] = useState(false);
   const [pcb3dOpen, setPcb3dOpen] = useState(false);
   const [netlistImportOpen, setNetlistImportOpen] = useState(false);
@@ -339,16 +327,6 @@ function App(): React.ReactElement {
   const [hotkeyCheatsheetOpen, setHotkeyCheatsheetOpen] = useState(false);
   const [propModalOpen, setPropModalOpen] = useState(false);
   const [packageNodes, setPackageNodes] = useState<DigiNode[] | null>(null);
-  const [aiIntakeOpen, setAiIntakeOpen] = useState(false);
-
-  
-
-
-  const [snapModalOpen, setSnapModalOpen] = useState(false);
-  // Mounted from the first open on and kept mounted, like the always-mounted
-  // dialog it replaces, so its state survives closing and reopening.
-  const [snapModalMounted, setSnapModalMounted] = useState(false);
-  if (snapModalOpen && !snapModalMounted) setSnapModalMounted(true);
   const [selectedPropNode, setSelectedPropNode] = useState<DigiNode | null>(null);
   const [exportDropdownOpen, setExportDropdownOpen] = useState(false);
   const [activeMenu, setActiveMenu] = useState<'file' | 'simulate' | 'tools' | 'help' | null>(null);
@@ -486,14 +464,15 @@ function App(): React.ReactElement {
   useEffect(() => {
     try {
       const tourSeen = localStorage.getItem('digisim_tour_completed');
-      if (!tourSeen) {
+      // Someone with a circuit in this browser has been here before.
+      if (!tourSeen && !draft) {
         const timer = setTimeout(() => setTourOpen(true), 800);
         return () => clearTimeout(timer);
       }
     } catch {
       /* ignore storage access errors in restricted environments */
     }
-  }, []);
+  }, [draft]);
 
   /**
    * Load a curated sample circuit into the ReactFlow schematic canvas.
@@ -523,8 +502,17 @@ function App(): React.ReactElement {
 
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const skipNextSave = useRef(false);
+  /** When the oldest change still waiting for the autosave was made. */
+  const waitingSince = useRef<number | null>(null);
   const projectsApi = useProjects();
+  /** What the server last confirmed for the open project. */
+  const savedJson = useRef('');
+  const revision = useRef(0);
+  /** Saves run one after another, so each one names the revision the last one produced. */
+  const saveQueue = useRef<Promise<unknown>>(Promise.resolve());
+  const [conflict, setConflict] = useState<ProjectFolder | null>(null);
+  const [saveAttempt, setSaveAttempt] = useState(0);
+  const [openingProject, setOpeningProject] = useState(false);
   const libraryApi = useLibrary();
   const [libraryComponents, setLibraryComponents] = useState<LibraryComponent[]>([]);
   const isTouch = useIsTouch();
@@ -549,13 +537,6 @@ function App(): React.ReactElement {
   );
 
 
-
-  // Open the AI vision intake modal when requested (single global listener).
-  useEffect(() => {
-    const handleOpen = () => setAiIntakeOpen(true);
-    window.addEventListener('digisim:open_ai_intake', handleOpen);
-    return () => window.removeEventListener('digisim:open_ai_intake', handleOpen);
-  }, []);
 
   useEffect(() => {
     const onCustomDrillDown = (e: Event) => {
@@ -928,93 +909,6 @@ function App(): React.ReactElement {
     [rfInstance, addNode, addHardwareNode]
   );
 
-  /**
-   * Append detected symbols and traced wires to the canvas.
-   * @param payload - Detection export
-   * @param review - User keep and type choices, if reviewed
-   */
-  const importCircuit = useCallback(
-    (payload: CircuitExportJSON, review?: DetectionRow[]) => {
-      const { nodes: importedNodes, edges: importedEdges } =
-        buildDetectedCircuit(payload, getId, ensureStandardCellsSeeded(), review);
-      pendingImportFit.current = new Set(importedNodes.map(({ id }) => id));
-      setNodes((current) => current.concat(importedNodes));
-      setEdges((current) => current.concat(importedEdges));
-    },
-    [setNodes, setEdges]
-  );
-
-  // ReactFlow measures asynchronously. Fit once the imported symbols have dimensions.
-  useEffect(() => {
-    const pending = pendingImportFit.current;
-    if (!pending?.size || !nodesInitialized || !rfInstance) return;
-    const measured = rfInstance.getNodes().filter(({ id, width, height }) =>
-      pending.has(id) && width && height,
-    );
-    if (measured.length !== pending.size) return;
-    pendingImportFit.current = null;
-    rfInstance.fitView({ nodes: measured, padding: 0.25, maxZoom: 1.35 });
-  }, [nodes, nodesInitialized, rfInstance]);
-
-  /**
-   * Review ambiguous detections before placement.
-   * @param payload - Detection export or box-only fallback
-   */
-  const reviewOrImportCircuit = useCallback((payload: CircuitExportJSON) => {
-    if (payload.components.length === 0) {
-      setDetectError('No circuit symbols were detected in the uploaded image.');
-    } else if (payload.components.some(({ confidence }) => confidence < REVIEW_CONFIDENCE)) {
-      setReviewPayload(payload);
-    } else {
-      importCircuit(payload);
-    }
-  }, [importCircuit]);
-
-  /**
-   * Place confirmed photo detections as hardware nodes, laid out in the
-   * photo's arrangement (box top-left corners in source-image pixels).
-   * @param placements - Identified detections confirmed in the review dialog
-   */
-  const placePhotoComponents = useCallback(
-    async (placements: PhotoPlacement[]) => {
-      setPhotoReview(null);
-      // One detail fetch per distinct component (pin map + thumbnail image).
-      const details = new Map<number, LibraryComponentDetail>();
-      await Promise.all(
-        Array.from(new Set(placements.map((p) => p.componentId))).map(async (id) => {
-          try {
-            details.set(id, await libraryApi.getComponent(id));
-          } catch {
-            /* component vanished — its placements are skipped below */
-          }
-        })
-      );
-      const newNodes: DigiNode[] = [];
-      placements.forEach((placement) => {
-        const detail = details.get(placement.componentId);
-        if (!detail) return;
-        newNodes.push({
-          id: getId(),
-          position: { x: placement.box.x1, y: placement.box.y1 },
-          type: 'hardware',
-          data: {
-            label: detail.canonical_name,
-            value: 0,
-            pins: detail.pin_map.pins,
-            libraryComponentId: detail.id,
-            category: detail.category,
-            imageId: detail.images[0]?.id ?? null,
-            editablePins: detail.source === 'community',
-          },
-        });
-      });
-      setNodes((nds) => nds.concat(newNodes));
-      // Photo coordinates can be 4k wide — bring the placed parts into view.
-      setTimeout(() => rfInstance?.fitView({ padding: 0.15 }), 60);
-    },
-    [libraryApi, setNodes, rfInstance]
-  );
-
   /** Download the whole canvas as a canonical JSON netlist file. */
   const handleNetlistExport = useCallback(() => {
     const name =
@@ -1029,91 +923,272 @@ function App(): React.ReactElement {
     URL.revokeObjectURL(url);
   }, [nodes, edges, activeProject]);
 
-  /** Save the open project's root circuit immediately if an autosave is still pending. */
-  const flushPendingSave = useCallback(async () => {
-    if (!activeProject || saveTimer.current === null) return;
-    clearTimeout(saveTimer.current);
-    saveTimer.current = null;
-    await projectsApi
-      .update(activeProject.id, { state: { nodes: rootNodes, edges: rootEdges } })
-      .catch(() => {} /* best-effort — the folder keeps its previous save */);
-  }, [activeProject, rootNodes, rootEdges, projectsApi]);
+  const canvasRef = useRef(rfInstance);
+  canvasRef.current = rfInstance;
+  /** The root circuit as last rendered: the only thing ever saved. */
+  const circuit = useRef<ProjectState>({ nodes: rootNodes, edges: rootEdges });
+  circuit.current = { nodes: rootNodes, edges: rootEdges };
 
-  /**
-   * Open a project folder: flush the previous one, then restore its exact
-   * saved circuit state onto the canvas.
-   * @param folder - Folder chosen in the projects modal
-   */
-  const openProject = useCallback(
-    async (folder: ProjectFolder) => {
-      setProjectsOpen(false);
-      await flushPendingSave();
-      try {
-        const full = await projectsApi.get(folder.id);
-        skipNextSave.current = true;
-        setHierarchyStack([]);
-        setHistory([]);
-        setCanvasNodes(full.state.nodes ?? []);
-        setCanvasEdges(full.state.edges ?? []);
-        bumpIdCounter(full.state.nodes ?? []);
-        setActiveProject({ id: full.id, name: full.name });
-        setSaveStatus('saved');
-        setTimeout(() => rfInstance?.fitView({ padding: 0.15 }), 60);
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        setDetectError(`Failed to open folder: ${message}`);
-      }
+  /** Put a whole document on the canvas. */
+  const showCircuit = useCallback(
+    (state: ProjectState) => {
+      setHierarchyStack([]);
+      setHistory([]);
+      setCanvasNodes(state.nodes);
+      setCanvasEdges(state.edges);
+      bumpIdCounter(state.nodes);
+      setTimeout(() => canvasRef.current?.fitView({ padding: 0.15 }), 60);
     },
-    [flushPendingSave, projectsApi, setCanvasNodes, setCanvasEdges, rfInstance]
+    [setCanvasNodes, setCanvasEdges]
   );
 
-  /** Close the open project (its root circuit stays on the canvas, autosaving stops). */
+  /**
+   * Save the open project if it differs from what the server has. The browser
+   * keeps a copy until the server confirms, so a lost connection, a closed tab or
+   * a conflict never costs the work.
+   * @param project - Project to save to
+   * @param keepalive - Let the request outlive the page
+   */
+  const saveProject = useCallback(
+    async (project: ActiveProject, keepalive = false): Promise<void> => {
+      const state = toStoredCircuit(circuit.current.nodes, circuit.current.edges);
+      const json = JSON.stringify(state);
+      if (json === savedJson.current) return;
+      saveUnsaved(project.id, { revision: revision.current, state });
+      setSaveStatus('saving');
+      const run = saveQueue.current.then(async () => {
+        if (json === savedJson.current) return;
+        const saved = await projectsApi.update(
+          project.id,
+          { state, revision: revision.current },
+          keepalive
+        );
+        revision.current = saved.revision;
+        savedJson.current = json;
+        saveUnsaved(project.id, null);
+      });
+      saveQueue.current = run.catch(() => {});
+      try {
+        await run;
+        setSaveStatus('saved');
+      } catch (error) {
+        setSaveStatus('error');
+        const status = error instanceof ProjectRequestError ? error.status : 0;
+        if (error instanceof ProjectRequestError && error.project) {
+          setSaveStatus('conflict');
+          setConflict(error.project);
+        } else if (status === 401) {
+          setNotice('You were signed out. Sign in again to save. Your changes are kept in this browser.');
+          openSignIn();
+        } else if (status >= 400 && status < 500 && status !== 429) {
+          setNotice(`${(error as Error).message}. Your changes are kept in this browser.`);
+        } else {
+          setTimeout(() => setSaveAttempt((attempt) => attempt + 1), RETRY_MS);
+        }
+        throw error;
+      }
+    },
+    [projectsApi, openSignIn]
+  );
+
+  /** Save now instead of waiting for the canvas to go quiet. */
+  const flushPendingSave = useCallback(async () => {
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = null;
+    waitingSince.current = null;
+    if (!activeProject) {
+      saveDraft(toStoredCircuit(circuit.current.nodes, circuit.current.edges));
+    } else if (!conflict) {
+      await saveProject(activeProject).catch(() => {} /* the browser copy stays */);
+    }
+  }, [activeProject, conflict, saveProject]);
+
+  /** Make a project the open one, with the canvas already showing it. */
+  const activateProject = useCallback(
+    (project: ProjectFolder) => {
+      revision.current = project.revision;
+      setActiveProject({ id: project.id, name: project.name });
+      setConflict(null);
+      setSaveStatus('saved');
+      if (user?.id) saveLastProject({ userId: user.id, projectId: project.id });
+    },
+    [user]
+  );
+
+  /**
+   * Open a project folder: save the current work, then restore the project's
+   * circuit. Changes this browser never got confirmed are brought back too.
+   * @param folder - Folder chosen in the projects modal
+   * @param dropLocalChanges - Take the server's version as it is
+   */
+  const openProject = useCallback(
+    async (folder: Pick<ProjectFolder, 'id'>, dropLocalChanges = false) => {
+      setProjectsOpen(false);
+      if (!dropLocalChanges) await flushPendingSave();
+      setOpeningProject(true);
+      try {
+        const project = await projectsApi.get(folder.id);
+        const json = JSON.stringify(project.state);
+        const local = dropLocalChanges ? null : readUnsaved(project.id);
+        savedJson.current = json;
+        if (!local || JSON.stringify(local.state) === json) {
+          saveUnsaved(project.id, null);
+          showCircuit(project.state);
+          activateProject(project);
+        } else {
+          showCircuit(local.state);
+          activateProject(project);
+          if (local.revision !== project.revision) {
+            setConflict(project);
+            setSaveStatus('conflict');
+          }
+        }
+      } catch (error) {
+        if (error instanceof ProjectRequestError && error.status === 404) saveLastProject(null);
+        const message = error instanceof Error ? error.message : String(error);
+        setNotice(`Could not open the project: ${message}`);
+      } finally {
+        setOpeningProject(false);
+      }
+    },
+    [flushPendingSave, projectsApi, showCircuit, activateProject]
+  );
+
+  /**
+   * Create a project and open it.
+   * @param name - Folder name
+   * @param description - Folder description
+   * @param keepCanvas - Put what is on the canvas into it, instead of starting empty
+   */
+  const createProject = useCallback(
+    async (name: string, description: string, keepCanvas: boolean) => {
+      await flushPendingSave();
+      const state = keepCanvas
+        ? toStoredCircuit(circuit.current.nodes, circuit.current.edges)
+        : { nodes: [], edges: [] };
+      const project = await projectsApi.create(name, description, state);
+      // The unsaved canvas now has a home, so it is no longer a loose draft.
+      if (keepCanvas && !activeProject) saveDraft(null);
+      savedJson.current = JSON.stringify(state);
+      if (!keepCanvas) showCircuit(state);
+      activateProject(project);
+      setProjectsOpen(false);
+    },
+    [flushPendingSave, projectsApi, activeProject, showCircuit, activateProject]
+  );
+
+  /** Go back to the loose canvas kept in this browser. */
+  const showDraft = useCallback(() => {
+    setActiveProject(null);
+    setInventoryOpen(false);
+    setConflict(null);
+    setSaveStatus('idle');
+    saveLastProject(null);
+    showCircuit(readDraft() ?? { nodes: initialNodes, edges: initialEdges });
+  }, [showCircuit]);
+
+  /** Close the open project once it is saved. */
   const closeProject = useCallback(async () => {
     await flushPendingSave();
-    exitToRoot();
-    setHistory([]);
-    setActiveProject(null);
-    setSaveStatus('idle');
-  }, [flushPendingSave, exitToRoot]);
+    showDraft();
+  }, [flushPendingSave, showDraft]);
 
-  // Debounced autosave: persist the root circuit AUTOSAVE_MS after the last
-  // change while a project is open (skipping the render caused by loading it).
-  // Opening a cell only changes the view, never the root, so it saves nothing.
-
-
-  useEffect(() => {
-    if (!activeProject) return undefined;
-    if (skipNextSave.current) {
-      skipNextSave.current = false;
-      return undefined;
+  /** Save, sign out, and take the account's work off the screen. */
+  const signOut = useCallback(async () => {
+    await flushPendingSave();
+    try {
+      await logout();
+      if (activeProject) showDraft();
+    } catch {
+      setNotice('Could not sign out. Check your connection and try again.');
     }
-    if (saveTimer.current) clearTimeout(saveTimer.current);
+  }, [flushPendingSave, logout, activeProject, showDraft]);
+
+  /** Settle a conflict by keeping this browser's version as a new project. */
+  const keepAsCopy = useCallback(async () => {
+    if (!activeProject) return;
+    const state = toStoredCircuit(circuit.current.nodes, circuit.current.edges);
+    try {
+      const copy = await projectsApi.create(`${activeProject.name.slice(0, 112)} (copy)`, '', state);
+      saveUnsaved(activeProject.id, null);
+      savedJson.current = JSON.stringify(state);
+      activateProject(copy);
+    } catch (error) {
+      setNotice(`Could not save a copy: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }, [activeProject, projectsApi, activateProject]);
+
+  // Debounced autosave of the root circuit while a project is open. Opening a cell
+  // only changes the view, never the root, so it saves nothing. Runs again after a
+  // failed save and after signing back in.
+  useEffect(() => {
+    if (!activeProject || !user || conflict) return undefined;
+    waitingSince.current ??= Date.now();
+    const waited = Date.now() - waitingSince.current;
     saveTimer.current = setTimeout(() => {
       saveTimer.current = null;
-      setSaveStatus('saving');
-      projectsApi
-        .update(activeProject.id, { state: { nodes: rootNodes, edges: rootEdges } })
-        .then(() => setSaveStatus('saved'))
-        .catch(() => setSaveStatus('error'));
-    }, AUTOSAVE_MS);
+      waitingSince.current = null;
+      saveProject(activeProject).catch(() => {} /* shown by saveProject */);
+    }, Math.max(0, Math.min(AUTOSAVE_MS, AUTOSAVE_MAX_WAIT_MS - waited)));
     return () => {
       if (saveTimer.current) clearTimeout(saveTimer.current);
     };
-  }, [rootNodes, rootEdges, activeProject, projectsApi]);
+  }, [rootNodes, rootEdges, activeProject, user, conflict, saveAttempt, saveProject]);
 
-  // Best-effort flush of an unsaved project when the tab closes or reloads.
-
-
+  // Without a project, the canvas is kept in this browser. A steady timer, because
+  // a running simulation changes the canvas too often to wait for quiet.
+  const draftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const looseCanvas = !activeProject && !openingProject;
+  const looseCanvasRef = useRef(looseCanvas);
+  looseCanvasRef.current = looseCanvas;
   useEffect(() => {
-    const flushOnUnload = (): void => {
-      if (!activeProject || saveTimer.current === null) return;
-      projectsApi
-        .update(activeProject.id, { state: { nodes: rootNodes, edges: rootEdges } }, true)
-        .catch(() => {});
+    if (!looseCanvas || draftTimer.current) return;
+    draftTimer.current = setTimeout(() => {
+      draftTimer.current = null;
+      if (looseCanvasRef.current) {
+        saveDraft(toStoredCircuit(circuit.current.nodes, circuit.current.edges));
+      }
+    }, DRAFT_MS);
+  }, [rootNodes, rootEdges, looseCanvas]);
+
+  // Last chance to save when the tab closes, reloads or goes to the background.
+  useEffect(() => {
+    const onHide = (): void => {
+      if (!activeProject) {
+        if (looseCanvasRef.current) {
+          saveDraft(toStoredCircuit(circuit.current.nodes, circuit.current.edges));
+        }
+      } else if (!conflict) {
+        saveProject(activeProject, true).catch(() => {} /* the browser copy stays */);
+      }
     };
-    window.addEventListener('beforeunload', flushOnUnload);
-    return () => window.removeEventListener('beforeunload', flushOnUnload);
-  }, [activeProject, rootNodes, rootEdges, projectsApi]);
+    const onVisibility = (): void => {
+      if (document.visibilityState === 'hidden') onHide();
+    };
+    window.addEventListener('pagehide', onHide);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pagehide', onHide);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [activeProject, conflict, saveProject]);
+
+  // A page that loads already signed in returns to the project that was open.
+  // Signing in later leaves the canvas alone, so a guest keeps what they built,
+  // except that another account's project is put away.
+  const lastUser = useRef<number | 'guest' | null>(null);
+  useEffect(() => {
+    const previous = lastUser.current;
+    if (isGuest && previous === null) lastUser.current = 'guest';
+    if (!user?.id || previous === user.id) return;
+    lastUser.current = user.id;
+    if (previous === null) {
+      const last = readLastProject();
+      if (last?.userId === user.id) openProject({ id: last.projectId });
+    } else if (activeProject && previous !== 'guest') {
+      showDraft();
+    }
+  }, [user, isGuest, activeProject, openProject, showDraft]);
 
   /**
    * Place a parsed netlist onto the canvas (appended, never replacing) by
@@ -1147,140 +1222,6 @@ function App(): React.ReactElement {
     },
     [setNodes, setEdges, rfInstance]
   );
-
-  /**
-   * Fall back to cloud gate detection (boxes only, no wires).
-   * @param formData - Multipart body carrying the image
-   * @param apiUrl - Backend base URL
-   */
-  const detectGatesFallback = useCallback(
-    async (formData: FormData, apiUrl: string) => {
-      const response = await fetch(`${apiUrl}/detect_gates`, {
-        method: 'POST',
-        credentials: 'include',
-        body: formData,
-      });
-
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-
-      const result = (await response.json()) as DetectGatesResponse;
-      const detections = result.detections || result.predictions || [];
-      const components = detections.flatMap<CircuitComponent>((detection, index) => {
-        const name = detection.class.toUpperCase().trim().replace(/ GATE$/, '');
-        const type = YOLO_CLASS_MAP[name];
-        if (!type || type === 'junction' || !Object.prototype.hasOwnProperty.call(IMPORT_SYMBOLS, type)) return [];
-        return [{
-          id: String(index + 1),
-          type,
-          label: IMPORT_SYMBOLS[type].label,
-          x: detection.x - detection.width / 2,
-          y: detection.y - detection.height / 2,
-          confidence: detection.confidence,
-        }];
-      });
-      reviewOrImportCircuit({ status: 'ok', components, connections: [], detections });
-    },
-    [reviewOrImportCircuit]
-  );
-
-  /**
-   * Run circuit detection on an image. /detect_v2 routes the image first:
-   * physical-build photos go to open-set recognition (proposals + retrieval,
-   * reviewed in PhotoReview before placement); drawn schematics fall through
-   * to the classic pipeline (/detect_circuit — gates AND wires), with cloud
-   * gate detection as a last resort while local weights are unavailable.
-   * Low-confidence results always route through a review step.
-   * @param file - Circuit image to analyse
-   */
-  const runDetection = useCallback(
-    async (file: File | Blob) => {
-      const formData = new FormData();
-      const filename = file instanceof File ? file.name : 'capture.jpg';
-      formData.append('image', file, filename);
-      // The open project's inventory constrains photo recognition.
-      if (activeProject) formData.append('folder_id', String(activeProject.id));
-      const apiUrl = process.env.REACT_APP_API_URL || 'http://localhost:5001';
-
-      setIsDetecting(true);
-      setDetectError(null);
-      try {
-        try {
-          const v2 = await fetch(`${apiUrl}/detect_v2`, {
-            method: 'POST',
-            credentials: 'include',
-            body: formData,
-          });
-          if (v2.ok) {
-            const verdict = (await v2.json()) as DetectV2Response;
-            if (verdict.domain === 'photo') {
-              setPhotoReview(verdict);
-              return;
-            }
-            // domain === 'schematic': fall through to the gate pipeline.
-          }
-        } catch {
-          /* recognition service unavailable — the gate pipeline still works */
-        }
-
-        const response = await fetch(`${apiUrl}/detect_circuit`, {
-          method: 'POST',
-          credentials: 'include',
-          body: formData,
-        });
-
-        if (response.ok) {
-          reviewOrImportCircuit((await response.json()) as CircuitExportJSON);
-        } else if (response.status === 503) {
-          // Local pipeline not trained yet — cloud fallback (boxes only).
-          console.warn('Local pipeline not ready, falling back to /detect_gates');
-          await detectGatesFallback(formData, apiUrl);
-        } else {
-          const body = (await response.json().catch(() => ({}))) as Partial<ApiErrorResponse>;
-          throw new Error(body.error || `HTTP error! status: ${response.status}`);
-        }
-      } catch (error) {
-        console.error('Error uploading image:', error);
-        const message = error instanceof Error ? error.message : String(error);
-        setDetectError(`Circuit detection failed: ${message}`);
-      } finally {
-        setIsDetecting(false);
-      }
-    },
-    [reviewOrImportCircuit, detectGatesFallback, activeProject]
-  );
-
-  /**
-   * File-input change handler feeding the detection flow.
-   * @param event - Input change event
-   */
-  const handleImageUpload = useCallback(
-    (event: React.ChangeEvent<HTMLInputElement>) => {
-      const file = event.target.files?.[0];
-      event.target.value = ''; // allow re-selecting the same file
-      if (file) runDetection(file);
-    },
-    [runDetection]
-  );
-
-  /**
-   * Camera modal capture handler.
-   * @param blob - Captured JPEG frame
-   */
-  const handleCameraCapture = useCallback(
-    (blob: Blob) => {
-      setCameraOpen(false);
-      runDetection(blob);
-    },
-    [runDetection]
-  );
-
-  /** Fall back from the camera modal to a capture-enabled file input. */
-  const handleCameraFallback = useCallback(() => {
-    setCameraOpen(false);
-    document.getElementById('camera-fallback-input')?.click();
-  }, []);
 
   const selectedNodes = useMemo(() => nodes.filter((n) => n.selected), [nodes]);
 
@@ -1428,25 +1369,6 @@ function App(): React.ReactElement {
     id = 5; // Reset ID counter
   }, [setCanvasNodes, setCanvasEdges, confirmReplaceRoot]);
 
-  /**
-   * Load a bundled sample image and run it through detection.
-   * @param imageUrl - Public URL of the sample image
-   */
-  const handleSampleImageSelect = useCallback(
-    async (imageUrl: string) => {
-      try {
-        const response = await fetch(imageUrl);
-        const blob = await response.blob();
-        const name = imageUrl.split('/').pop() ?? 'sample.jpg';
-        runDetection(new File([blob], name, { type: blob.type }));
-      } catch (error) {
-        console.error('Error loading sample image:', error);
-        setDetectError('Failed to load sample image.');
-      }
-    },
-    [runDetection]
-  );
-
   // Wires carry their signal: edges driven by a HIGH source animate and glow.
   const nodeValues = useMemo(
     () => new Map(nodes.map((n) => [n.id, n.data.value])),
@@ -1465,6 +1387,41 @@ function App(): React.ReactElement {
         };
       }),
     [edges, nodeValues]
+  );
+
+  // In the Export dropdown, and in the File menu where the header has no room for it.
+  const exportItems = (
+    <>
+      <button
+        type="button"
+        className="nav-dropdown-item"
+        onClick={handleNetlistExport}
+      >
+        <span>📄 Export JSON Netlist</span>
+      </button>
+      <button
+        type="button"
+        className="nav-dropdown-item"
+        onClick={handleSpiceExport}
+      >
+        <span>⚡ Export SPICE (.cir)</span>
+      </button>
+      <button
+        type="button"
+        className="nav-dropdown-item"
+        onClick={handleSpectreExport}
+      >
+        <span>🏛 Export Cadence Spectre</span>
+      </button>
+      <div className="nav-dropdown-sep" />
+      <button
+        type="button"
+        className="nav-dropdown-item"
+        onClick={handleGerberExport}
+      >
+        <span>🖨 Export Gerber RS-274X</span>
+      </button>
+    </>
   );
 
   return (
@@ -1496,9 +1453,6 @@ function App(): React.ReactElement {
               </button>
               {activeMenu === 'file' && (
                 <div className="nav-dropdown">
-                  <label htmlFor="header-image-upload" className="nav-dropdown-item" style={{ cursor: 'pointer' }}>
-                    <span>📷 Upload Schematic Image</span>
-                  </label>
                   <button
                     type="button"
                     className="nav-dropdown-item"
@@ -1517,7 +1471,7 @@ function App(): React.ReactElement {
                       setActiveMenu(null);
                     }}
                   >
-                    <span>🗀 Projects Manager</span>
+                    <span>📁 Projects Manager</span>
                   </button>
                   {activeProject && (
                     <button
@@ -1528,9 +1482,13 @@ function App(): React.ReactElement {
                         setActiveMenu(null);
                       }}
                     >
-                      <span>⛭ Project Inventory</span>
+                      <span>🧾 Project Inventory</span>
                     </button>
                   )}
+                  <div className="nav-dropdown-narrow" onClick={() => setActiveMenu(null)}>
+                    <div className="nav-dropdown-sep" />
+                    {exportItems}
+                  </div>
                   <div className="nav-dropdown-sep" />
                   <button
                     type="button"
@@ -1745,7 +1703,7 @@ function App(): React.ReactElement {
           {activeProject && (
             <span className="stat-chip project-chip" title="Active Project">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" /></svg>
-              {activeProject.name}
+              <span className="project-chip__name" title={activeProject.name}>{activeProject.name}</span>
               {saveStatus !== 'idle' && (
                 <span className="save-status" title="Project save status">
                   {describeSaveStatus(saveStatus)}
@@ -1766,22 +1724,6 @@ function App(): React.ReactElement {
         <div className="navbar-right">
           <button
             type="button"
-            className="nav-tool-btn nav-tool-btn--snap"
-            onClick={() => setSnapModalOpen(true)}
-            title="Snap-to-Simulate YOLO Circuit Vision AI"
-            style={{
-              background: 'linear-gradient(135deg, #1f6beb 0%, #238636 100%)',
-              color: '#ffffff',
-              fontWeight: 600,
-              border: 'none',
-              borderRadius: '6px',
-            }}
-          >
-            📷 Camera / Photo Circuit AI
-          </button>
-
-          <button
-            type="button"
             className="nav-tool-btn nav-tool-btn--showcase"
             onClick={() => setGalleryOpen(true)}
             title="Explore 1-click playable example circuits"
@@ -1800,7 +1742,7 @@ function App(): React.ReactElement {
 
           <button
             type="button"
-            className={`nav-tool-btn ${pcb3dOpen ? 'nav-tool-btn--active' : ''}`}
+            className={`nav-tool-btn nav-tool-btn--optional ${pcb3dOpen ? 'nav-tool-btn--active' : ''}`}
             onClick={() => setPcb3dOpen((o) => !o)}
             title="Interactive 3D PCB View"
           >
@@ -1809,7 +1751,7 @@ function App(): React.ReactElement {
 
           <button
             type="button"
-            className="nav-tool-btn"
+            className="nav-tool-btn nav-tool-btn--optional"
             onClick={() => setCommandPaletteOpen(true)}
             title="Command Palette (⌘K / Ctrl+K)"
           >
@@ -1831,35 +1773,7 @@ function App(): React.ReactElement {
             </button>
             {exportDropdownOpen && (
               <div className="nav-dropdown" style={{ right: 0, left: 'auto' }}>
-                <button
-                  type="button"
-                  className="nav-dropdown-item"
-                  onClick={handleNetlistExport}
-                >
-                  <span>📄 Export JSON Netlist</span>
-                </button>
-                <button
-                  type="button"
-                  className="nav-dropdown-item"
-                  onClick={handleSpiceExport}
-                >
-                  <span>⚡ Export SPICE (.cir)</span>
-                </button>
-                <button
-                  type="button"
-                  className="nav-dropdown-item"
-                  onClick={handleSpectreExport}
-                >
-                  <span>🏛 Export Cadence Spectre</span>
-                </button>
-                <div className="nav-dropdown-sep" />
-                <button
-                  type="button"
-                  className="nav-dropdown-item"
-                  onClick={handleGerberExport}
-                >
-                  <span>🖨 Export Gerber RS-274X</span>
-                </button>
+                {exportItems}
               </div>
             )}
           </div>
@@ -1870,36 +1784,23 @@ function App(): React.ReactElement {
           <div className="nav-user-section">
             {user ? (
               <div className="user-chip-logged">
-                <span>👤 {user.email}</span>
-                <button className="btn-logout-link" onClick={logout} title="Log Out">
+                <span className="user-chip__email" title={user.email ?? undefined}>👤 {user.email}</span>
+                <button className="btn-logout-link" onClick={signOut} title="Sign out">
                   Sign out
                 </button>
               </div>
             ) : isGuest ? (
               <div className="user-chip-guest">
                 <span>👤 Guest</span>
-                <button className="btn-login-accent" onClick={logout} title="Log in to your account">
-                  Log in
+                <button className="btn-login-accent" onClick={openSignIn} title="Sign in or create an account">
+                  Sign in
                 </button>
               </div>
             ) : null}
           </div>
 
-          <input
-            type="file"
-            accept="image/*"
-            onChange={handleImageUpload}
-            id="header-image-upload"
-            style={{ display: 'none' }}
-          />
         </div>
-      </header>      {cameraOpen && (
-        <CameraCapture
-          onCapture={handleCameraCapture}
-          onClose={() => setCameraOpen(false)}
-          onFallback={handleCameraFallback}
-        />
-      )}
+      </header>
       {inventoryOpen && activeProject && (
         <InventoryModal
           folderId={activeProject.id}
@@ -1911,6 +1812,14 @@ function App(): React.ReactElement {
         <ProjectsModal
           activeProjectId={activeProject?.id ?? null}
           onOpenProject={openProject}
+          onCreateProject={createProject}
+          onProjectRenamed={({ id: renamedId, name }) =>
+            setActiveProject((open) => (open?.id === renamedId ? { ...open, name } : open))
+          }
+          onProjectDeleted={(deletedId) => {
+            saveUnsaved(deletedId, null);
+            if (activeProject?.id === deletedId) showDraft();
+          }}
           onClose={() => setProjectsOpen(false)}
         />
       )}
@@ -1920,40 +1829,6 @@ function App(): React.ReactElement {
           onCancel={() => setNetlistImportOpen(false)}
         />
       )}
-      {reviewPayload && (
-        <DetectionReview
-          payload={reviewPayload}
-          onConfirm={(rows) => {
-            setReviewPayload(null);
-            importCircuit(reviewPayload, rows);
-          }}
-          onCancel={() => setReviewPayload(null)}
-        />
-      )}
-      {photoReview && (
-        <PhotoReview
-          result={photoReview}
-          libraryApi={libraryApi}
-          onConfirm={placePhotoComponents}
-          onCancel={() => setPhotoReview(null)}
-        />
-      )}
-      {snapModalMounted && (
-        <React.Suspense fallback={null}>
-          <PhotoToSchematicModal
-            isOpen={snapModalOpen}
-            onClose={() => setSnapModalOpen(false)}
-            onConvert={(newNodes, newEdges) => {
-              if (!confirmReplaceRoot('Converting this photo')) return;
-              bumpIdCounter(newNodes);
-              pendingImportFit.current = new Set(newNodes.map(({ id }) => id));
-              setCanvasNodes(newNodes);
-              setCanvasEdges(newEdges);
-              setIsSimulating(true);
-            }}
-          />
-        </React.Suspense>
-      )}
       {packageNodes && (
         <PackageSubcircuitModal
           nodes={packageNodes}
@@ -1962,15 +1837,6 @@ function App(): React.ReactElement {
           onSave={(def) => {
             handleSaveCustomComponent(def);
             setPackageNodes(null);
-          }}
-        />
-      )}
-      {aiIntakeOpen && (
-        <AIVisionIntakeModal
-          onClose={() => setAiIntakeOpen(false)}
-          onSave={(def) => {
-            handleSaveCustomComponent(def);
-            setAiIntakeOpen(false);
           }}
         />
       )}
@@ -2068,14 +1934,24 @@ function App(): React.ReactElement {
           addNode={addNode}
           analogPalette={ANALOG_PALETTE}
           gatePalette={GATE_PALETTE}
-          handleImageUpload={handleImageUpload}
-          setCameraOpen={setCameraOpen}
-          sampleImages={sampleImages}
-          handleSampleImageSelect={handleSampleImageSelect}
           clearCanvas={clearCanvas}
           startSidebarResize={startSidebarResize}
         />
         <div className="canvas-column">
+          {conflict && (
+            <div className="conflict-bar" role="alert">
+              <p>
+                <strong>This project was changed somewhere else.</strong> What you see here is
+                your version. It is not saved yet.
+              </p>
+              <div className="conflict-bar__actions">
+                <button className="conflict-bar__primary" onClick={keepAsCopy}>
+                  Keep mine as a copy
+                </button>
+                <button onClick={() => openProject(conflict, true)}>Use the other version</button>
+              </div>
+            </div>
+          )}
           {hierarchyStack.length > 0 && (
             <div
               className="hierarchy-breadcrumb-bar"
@@ -2207,15 +2083,15 @@ function App(): React.ReactElement {
               onInsertAdcBuffer={handleInsertAdcBuffer}
             />
           )}
-          {isDetecting && (
+          {openingProject && (
             <div className="detect-overlay" role="status">
-              <span className="spinner" /> Detecting circuit…
+              <span className="spinner" /> Opening your project…
             </div>
           )}
-          {detectError && (
+          {notice && (
             <div className="detect-error" role="alert">
-              {detectError}
-              <button className="detect-error-dismiss" onClick={() => setDetectError(null)}>
+              {notice}
+              <button className="detect-error-dismiss" aria-label="Dismiss" onClick={() => setNotice(null)}>
                 ✕
               </button>
             </div>

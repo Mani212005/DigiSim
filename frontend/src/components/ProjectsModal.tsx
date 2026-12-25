@@ -4,7 +4,7 @@
  * (name, description, last-modified) with open/rename/delete actions and a create
  * form (name required, optional description). Folders are login-only: guests see a
  * sign-in prompt instead of the list. All circuit state stays in App; this modal
- * only manages folder metadata and hands the chosen folder back via onOpenProject.
+ * only manages folder metadata and tells App what to open or create.
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
@@ -37,9 +37,12 @@ function timeAgo(iso: string): string {
 function ProjectsModal({
   activeProjectId,
   onOpenProject,
+  onCreateProject,
+  onProjectRenamed,
+  onProjectDeleted,
   onClose,
 }: ProjectsModalProps): React.ReactElement {
-  const { user, logout } = useAuth();
+  const { user, openSignIn } = useAuth();
   const api = useProjects();
 
   const [folders, setFolders] = useState<ProjectFolder[]>([]);
@@ -48,6 +51,8 @@ function ProjectsModal({
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  // With nothing open, the canvas has no home yet, so saving it is the likely wish.
+  const [keepCanvas, setKeepCanvas] = useState(activeProjectId === null);
   const [busy, setBusy] = useState(false);
   const [renameId, setRenameId] = useState<number | null>(null);
   const [renameValue, setRenameValue] = useState('');
@@ -69,13 +74,12 @@ function ProjectsModal({
     else setLoading(false);
   }, [user, refresh]);
 
-  /** Create a folder from the form and open it immediately. */
+  /** Create a folder from the form. App opens it. */
   const create = async (): Promise<void> => {
     if (!name.trim() || busy) return;
     setBusy(true);
     try {
-      const folder = await api.create(name.trim(), description.trim());
-      onOpenProject(folder);
+      await onCreateProject(name.trim(), description.trim(), keepCanvas);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -92,7 +96,7 @@ function ProjectsModal({
     setRenameId(null);
     if (!next || next === folder.name) return;
     try {
-      await api.update(folder.id, { name: next });
+      onProjectRenamed(await api.update(folder.id, { name: next }));
       await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -107,29 +111,36 @@ function ProjectsModal({
     setConfirmDeleteId(null);
     try {
       await api.remove(folder.id);
+      onProjectDeleted(folder.id);
       await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
   };
 
-  // Guests share one anonymous token — folders need a real account.
+  // A guest's circuit lives in this browser. Folders need an account.
   if (!user) {
     return (
       <div className="review-backdrop" role="dialog" aria-label="Projects">
         <div className="review-card projects-card projects-card--gate">
           <h2>Projects need an account</h2>
           <p className="review-sub">
-            Project folders save your circuits to your account so they survive
-            reloads and follow you across devices. Sign in (or create a free
-            account) to use them.
+            Your circuit is kept in this browser. Sign in or create a free account
+            to save it as a project and open it on any device. What is on the
+            canvas stays there.
           </p>
           <div className="review-actions">
             <button className="review-cancel" onClick={onClose}>
               Not now
             </button>
-            <button className="review-confirm" onClick={logout}>
-              Log in
+            <button
+              className="review-confirm"
+              onClick={() => {
+                onClose();
+                openSignIn();
+              }}
+            >
+              Sign in
             </button>
           </div>
         </div>
@@ -177,6 +188,14 @@ function ProjectsModal({
               aria-label="Folder description"
               onChange={(e) => setDescription(e.target.value)}
             />
+            <label className="projects-create__keep">
+              <input
+                type="checkbox"
+                checked={keepCanvas}
+                onChange={(e) => setKeepCanvas(e.target.checked)}
+              />
+              Start with the circuit on the canvas
+            </label>
             <button
               className="review-confirm"
               disabled={!name.trim() || busy}
@@ -198,7 +217,7 @@ function ProjectsModal({
             <p className="projects-empty">Loading folders…</p>
           ) : folders.length === 0 && !creating ? (
             <p className="projects-empty">
-              No folders yet — create one to keep a circuit saved to your account.
+              No folders yet. Create one to save the circuit on your canvas.
             </p>
           ) : (
             folders.map((folder) => (

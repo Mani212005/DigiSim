@@ -1,9 +1,8 @@
 /**
  * @file InventoryModal.tsx
- * @description Project inventory (parts list) modal — the enrollment surface of
- * open-set recognition. Rows bind to shared-library components via fuzzy search;
- * each bound row can enroll reference images (quality feedback + community-share
- * consent). Unbound rows can create a community library entry in one click.
+ * @description Project inventory (parts list) modal. Rows bind to library
+ * components via fuzzy search; each bound row can hold private reference photos,
+ * with quality feedback. Unbound rows can become your own library entry in one click.
  * Circuit state stays in App; this modal only manages inventory + library data.
  */
 
@@ -23,7 +22,6 @@ const WARNING_TEXT: Record<string, string> = {
   blurry: '⚠ blurry — retake if possible',
   too_dark: '⚠ too dark',
   too_bright: '⚠ overexposed',
-  embedding_unavailable: '⚠ stored without embedding (model offline)',
 };
 
 /**
@@ -32,9 +30,6 @@ const WARNING_TEXT: Record<string, string> = {
  * @returns Chip label
  */
 function warningLabel(warning: string): string {
-  if (warning.startsWith('near_duplicate_of_')) {
-    return '⚠ near-duplicate of an existing reference';
-  }
   return WARNING_TEXT[warning] ?? `⚠ ${warning}`;
 }
 
@@ -66,7 +61,6 @@ function InventoryModal({
   // Enrollment strip.
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [detail, setDetail] = useState<LibraryComponentDetail | null>(null);
-  const [consent, setConsent] = useState(true);
   const [enrollBusy, setEnrollBusy] = useState(false);
   const [lastEnroll, setLastEnroll] = useState<EnrollResponse | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -164,7 +158,7 @@ function InventoryModal({
   };
 
   /**
-   * Create a community library entry for an unbound row and bind it.
+   * Create the user's own library entry for an unbound row and bind it.
    * @param item - Unbound inventory row
    */
   const createAndBind = async (item: InventoryItem): Promise<void> => {
@@ -194,7 +188,7 @@ function InventoryModal({
     setEnrollBusy(true);
     setLastEnroll(null);
     try {
-      const result = await api.enrollImage(detail.id, file, consent);
+      const result = await api.enrollImage(detail.id, file);
       setLastEnroll(result);
       setDetail(await api.getComponent(detail.id));
       setError(null);
@@ -202,6 +196,22 @@ function InventoryModal({
       fail(err);
     } finally {
       setEnrollBusy(false);
+    }
+  };
+
+  /**
+   * Delete one reference photo.
+   * @param imageId - Photo to delete
+   */
+  const removePhoto = async (imageId: number): Promise<void> => {
+    if (!detail) return;
+    try {
+      await api.removeImage(imageId);
+      setLastEnroll(null);
+      setDetail(await api.getComponent(detail.id));
+      setError(null);
+    } catch (err) {
+      fail(err);
     }
   };
 
@@ -219,8 +229,8 @@ function InventoryModal({
           </button>
         </div>
         <p className="review-sub">
-          List this project&apos;s parts, bind them to the shared library, and add
-          reference photos so detection can recognize them in your circuit images.
+          List this project&apos;s parts, link them to the library, and keep photos of
+          them for reference. Only you can see your photos.
         </p>
 
         <div className="inventory-add">
@@ -346,8 +356,8 @@ function InventoryModal({
                     {item.library_component_id === null ? (
                       <div className="inv-enroll__create">
                         <p>
-                          “{item.name_raw}” isn&apos;t in the library yet. Create a
-                          community entry to attach reference photos.
+                          “{item.name_raw}” isn&apos;t in the library yet. Create your own
+                          entry to attach photos.
                         </p>
                         <button className="review-confirm" onClick={() => createAndBind(item)}>
                           Create library entry
@@ -360,18 +370,25 @@ function InventoryModal({
                         <div className="inv-enroll__gallery">
                           {detail.images.length === 0 && (
                             <p className="inv-enroll__hint">
-                              No reference photos yet — add 2–3 views (top, angled,
-                              in-circuit) so detection can identify this part.
+                              No photos yet. You can keep up to 20 in your account.
                             </p>
                           )}
                           {detail.images.map((image) => (
-                            <img
-                              key={image.id}
-                              className="inv-thumb"
-                              src={api.imageUrl(image.id)}
-                              alt={`${detail.canonical_name} reference`}
-                              crossOrigin="use-credentials"
-                            />
+                            <div key={image.id} className="inv-photo">
+                              <img
+                                className="inv-thumb"
+                                src={api.imageUrl(image.id)}
+                                alt={`${detail.canonical_name} reference`}
+                                crossOrigin="use-credentials"
+                              />
+                              <button
+                                className="inv-photo__remove"
+                                aria-label={`Remove this photo of ${detail.canonical_name}`}
+                                onClick={() => removePhoto(image.id)}
+                              >
+                                ✕
+                              </button>
+                            </div>
                           ))}
                         </div>
                         <div className="inv-enroll__controls">
@@ -380,21 +397,13 @@ function InventoryModal({
                             disabled={enrollBusy}
                             onClick={() => fileInputRef.current?.click()}
                           >
-                            {enrollBusy ? 'Enrolling…' : '+ Add reference photo'}
+                            {enrollBusy ? 'Adding…' : '+ Add photo'}
                           </button>
-                          <label className="inv-consent">
-                            <input
-                              type="checkbox"
-                              checked={consent}
-                              onChange={(e) => setConsent(e.target.checked)}
-                            />
-                            Share with the community library
-                          </label>
                         </div>
                         {lastEnroll && (
                           <div className="inv-enroll__report">
                             <span className="inv-chip inv-chip--ok">
-                              ✓ enrolled ({lastEnroll.image.quality.width}×
+                              ✓ added ({lastEnroll.image.quality.width}×
                               {lastEnroll.image.quality.height})
                             </span>
                             {lastEnroll.warnings.map((warning) => (

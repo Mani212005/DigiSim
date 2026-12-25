@@ -1,0 +1,53 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "digisim",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  // Gives each pull request preview an address.
+  "preview_urls": true,
+  "observability": { "enabled": true },
+  // The built site. Only the API paths below run Worker code, so page and
+  // script requests are free and never count against the CPU limit.
+  "assets": {
+    "directory": "../frontend/build",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": [
+      "/health",
+      "/auth/*",
+      "/projects",
+      "/projects/*",
+      "/library/*",
+      "/api/*",
+      "/detect_v2",
+      "/detect_circuit",
+      "/detect_gates"
+    ]
+  },
+  // No default exists for this. A deploy without it fails.
+  "secrets": { "required": ["SESSION_SECRET"] },
+  // No database_id: it is looked up by name in whichever account
+  // CLOUDFLARE_ACCOUNT_ID or the local login points at.
+  "d1_databases": [
+    { "binding": "DB", "database_name": "digisim", "migrations_dir": "migrations" }
+  ],
+  // Counted per Cloudflare location. namespace_id is unique per account.
+  "ratelimits": [
+    { "name": "SIGN_IN_IP_LIMIT", "namespace_id": "480101", "simple": { "limit": 60, "period": 60 } },
+    { "name": "SIGN_IN_EMAIL_LIMIT", "namespace_id": "480102", "simple": { "limit": 10, "period": 60 } },
+    { "name": "AI_LIMIT", "namespace_id": "480103", "simple": { "limit": 10, "period": 60 } },
+    { "name": "API_LIMIT", "namespace_id": "480104", "simple": { "limit": 300, "period": 60 } }
+  ],
+  // Pull request previews get their own database, never the live one.
+  "previews": {
+    "d1_databases": [
+      { "binding": "DB", "database_name": "digisim-preview", "migrations_dir": "migrations" }
+    ],
+    "ratelimits": [
+      { "name": "SIGN_IN_IP_LIMIT", "namespace_id": "480201", "simple": { "limit": 60, "period": 60 } },
+      { "name": "SIGN_IN_EMAIL_LIMIT", "namespace_id": "480202", "simple": { "limit": 10, "period": 60 } },
+      { "name": "AI_LIMIT", "namespace_id": "480203", "simple": { "limit": 10, "period": 60 } },
+      { "name": "API_LIMIT", "namespace_id": "480204", "simple": { "limit": 300, "period": 60 } }
+    ]
+  }
+}

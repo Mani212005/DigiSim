@@ -9,7 +9,6 @@
 
 import React, { useState } from 'react';
 import './Sidebar.css';
-import SampleImages from './SampleImages';
 import { ComponentLibraryPanel } from './ComponentLibraryPanel';
 
 import { COMPONENT_TOOLTIP_DATA, ComponentTooltipInfo } from './palette/componentTooltipData';
@@ -35,10 +34,6 @@ interface SidebarProps {
   analogPalette: { type: string; label: string; name: string; hint: string }[];
   gatePalette: PaletteEntry[];
 
-  handleImageUpload: (event: React.ChangeEvent<HTMLInputElement>) => void;
-  setCameraOpen: (open: boolean) => void;
-  sampleImages: string[];
-  handleSampleImageSelect: (url: string) => void;
   clearCanvas: () => void;
   startSidebarResize: (event: React.MouseEvent) => void;
 }
@@ -102,10 +97,6 @@ export default function Sidebar({
   addNode,
   analogPalette,
   gatePalette,
-  handleImageUpload,
-  setCameraOpen,
-  sampleImages,
-  handleSampleImageSelect,
   clearCanvas,
   startSidebarResize,
 }: SidebarProps): React.ReactElement {
@@ -166,16 +157,6 @@ export default function Sidebar({
           </button>
         </div>
 
-        <input type="file" accept="image/*" onChange={handleImageUpload} className="hidden-file-input" id="image-upload-input" />
-        <input
-          type="file"
-          accept="image/*"
-          capture="environment"
-          onChange={handleImageUpload}
-          className="hidden-file-input"
-          id="camera-fallback-input"
-        />
-
         {sidebarView === 'menu' ? (
           <nav className="sidebar-menu" aria-label="Toolbox sections">
             <button className="sidebar-menu-btn" onClick={() => setSidebarView('library')}>
@@ -188,13 +169,12 @@ export default function Sidebar({
                 </span>
               <span className="sidebar-menu-btn__arrow" aria-hidden="true">›</span>
             </button>
-            <button className="sidebar-menu-btn" onClick={() => setSidebarView('vision')}>
+            <button className="sidebar-menu-btn" disabled>
               <span className="sidebar-menu-btn__icon" aria-hidden="true">📷</span>
               <span className="sidebar-menu-btn__text">
-                <span className="sidebar-menu-btn__name">Vision OCR</span>
-                <span className="sidebar-menu-btn__sub">detect circuits from photos</span>
+                <span className="sidebar-menu-btn__name">Photo to circuit</span>
+                <span className="sidebar-menu-btn__sub">Not ready yet. Coming later.</span>
               </span>
-              <span className="sidebar-menu-btn__arrow" aria-hidden="true">›</span>
             </button>
           </nav>
         ) : (
@@ -208,7 +188,6 @@ export default function Sidebar({
             </button>
             <span className="sidebar-view-title">
               {sidebarView === 'library' && 'Silicon Library'}
-              {sidebarView === 'vision' && 'Vision OCR'}
             </span>
           </div>
         )}
@@ -535,27 +514,6 @@ export default function Sidebar({
               )}
             </div>
           </div>
-        )}
-
-        {sidebarView === 'vision' && (
-          <section className="palette-section">
-            <label htmlFor="image-upload-input" className="upload-button">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                <polyline points="17 8 12 3 7 8" />
-                <line x1="12" y1="3" x2="12" y2="15" />
-              </svg>
-              Image Upload
-            </label>
-            <button className="upload-button camera-button" onClick={() => setCameraOpen(true)}>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
-                <circle cx="12" cy="13" r="4" />
-              </svg>
-              Camera Capture
-            </button>
-            <SampleImages images={sampleImages} onImageSelect={handleSampleImageSelect} />
-          </section>
         )}
 
         <div className="sidebar-footer">

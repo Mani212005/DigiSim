@@ -353,7 +353,8 @@
   position: fixed;
   bottom: 20px;
   right: 20px;
-  z-index: 999;
+  /* Above the canvas, below dialogs. */
+  z-index: 50;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -367,6 +368,12 @@
   color: #c7d2fe;
   cursor: pointer;
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (max-width: 768px) {
+  .hotkey-floating-trigger {
+    display: none;
+  }
 }
 
 .hotkey-floating-trigger:hover {

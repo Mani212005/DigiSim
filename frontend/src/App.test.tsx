@@ -23,10 +23,10 @@ test('renders professional EDA menu bar and transport controls', () => {
   expect(screen.getByTitle(/run \/ pause simulation/i)).toBeInTheDocument();
 });
 
-test('toolbox menu lists the Silicon Primitives and Vision sections', () => {
+test('says photo to circuit is not ready and offers no way to start it', () => {
   render(<App />);
-  expect(screen.getByRole('button', { name: /silicon primitives/i })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: /vision ocr/i })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /photo to circuit.*not ready yet/i })).toBeDisabled();
+  expect(screen.queryByText(/camera|upload/i)).not.toBeInTheDocument();
 });
 
 test('opening Silicon Primitives shows transistor categories and allows navigation back', () => {
@@ -73,12 +73,6 @@ test('renders passives and power references when switching to Passives & Ref tab
   expect(screen.getByRole('button', { name: /add capacitor/i })).toBeInTheDocument();
 });
 
-test('opening Vision shows the Image Upload control', () => {
-  render(<App />);
-  fireEvent.click(screen.getByRole('button', { name: /vision ocr/i }));
-  expect(screen.getByText(/image upload/i)).toBeInTheDocument();
-});
-
 test('renders the Clear Canvas button in toolbox', () => {
   render(<App />);
   expect(screen.getByRole('button', { name: /clear canvas/i })).toBeInTheDocument();
@@ -99,16 +93,32 @@ test('opening Help menu allows launching the 60-Sec Interactive Guide', () => {
   expect(screen.getByRole('heading', { level: 2, name: /canvas & component palette/i })).toBeInTheDocument();
 });
 
-test('Snap-to-Simulate dialog loads on demand, opens, closes and reopens', async () => {
-  render(<App />);
-  expect(screen.queryByRole('dialog', { name: /snap-to-simulate/i })).not.toBeInTheDocument();
+describe('a guest coming back', () => {
+  const kept = {
+    nodes: [
+      { id: '5', type: 'input', position: { x: 0, y: 0 }, data: { label: 'Mine', value: 0 } },
+      { id: '41', type: 'output', position: { x: 200, y: 0 }, data: { label: 'Out', value: 0 } },
+    ],
+    edges: [],
+  };
+  beforeEach(() => localStorage.setItem('digisim.draft', JSON.stringify(kept)));
+  afterEach(() => localStorage.clear());
 
-  fireEvent.click(screen.getByTitle(/snap-to-simulate yolo circuit vision/i));
-  expect(await screen.findByRole('dialog', { name: /snap-to-simulate/i })).toBeInTheDocument();
+  test('finds their circuit, and new parts do not replace old ones', async () => {
+    render(<App />);
+    expect(screen.getByText('2 Nodes')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /silicon primitives/i }));
+    fireEvent.click(screen.getByRole('button', { name: /add nmos transistor/i }));
+    expect(screen.getByText('3 Nodes')).toBeInTheDocument();
+    await waitFor(() => {
+      const { nodes } = JSON.parse(localStorage.getItem('digisim.draft') ?? '{}');
+      expect(new Set(nodes.map(({ id }: { id: string }) => id)).size).toBe(3);
+    });
+  });
 
-  fireEvent.click(screen.getByRole('button', { name: /close modal/i }));
-  await waitFor(() => expect(screen.queryByRole('dialog', { name: /snap-to-simulate/i })).not.toBeInTheDocument());
-
-  fireEvent.click(screen.getByTitle(/snap-to-simulate yolo circuit vision/i));
-  expect(await screen.findByRole('dialog', { name: /snap-to-simulate/i })).toBeInTheDocument();
+  test('starts normally when the kept copy is damaged', () => {
+    localStorage.setItem('digisim.draft', '{"nodes": 1');
+    render(<App />);
+    expect(screen.getByText('3 Nodes')).toBeInTheDocument();
+  });
 });

@@ -33,6 +33,22 @@ jobs:
       - run: npm run lint
       - run: npm test -- --watchAll=false --runInBand
 
+  worker:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: worker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: worker/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
   python:
     runs-on: ubuntu-latest
     strategy:
@@ -66,3 +82,41 @@ jobs:
         with:
           python-version: '3.12'
       - run: python scripts/check_repository.py
+
+  # Puts main on the live site once the checks pass. Does nothing until the
+  # repository secrets in docs/hosting-cloudflare.md exist.
+  deploy:
+    if: github.event_name == 'push'
+    needs: [frontend, worker, tracked-files]
+    runs-on: ubuntu-latest
+    # One at a time, and never cancelled halfway through a migration.
+    concurrency:
+      group: production
+      cancel-in-progress: false
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - id: ready
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "yes=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Not deployed: the Cloudflare repository secrets are not set."
+          fi
+      - uses: actions/checkout@v4
+        if: steps.ready.outputs.yes
+      - uses: actions/setup-node@v4
+        if: steps.ready.outputs.yes
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            worker/package-lock.json
+      - if: steps.ready.outputs.yes
+        working-directory: frontend
+        run: npm ci --legacy-peer-deps && npm run build
+      - if: steps.ready.outputs.yes
+        working-directory: worker
+        run: npm ci && npm run migrate && npm run deploy

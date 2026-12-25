@@ -299,7 +299,7 @@ export function CircuitHealthBar({
         </span>
 
         <span className="transistor-region-summary" data-testid="health-transistor-regions">
-          <span className="transistor-icon">🖩</span>
+          <span className="transistor-icon">▦</span>
           {regions.summaryText}
         </span>
       </div>
