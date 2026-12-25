@@ -192,8 +192,8 @@ test('double-clicking a transistor inside a cell shows the refusal, not the edit
   drillIntoDigitalComponent();
   await screen.findByText(/ready-made cell: you can look/i);
 
-  // ReactFlow hides parts until it measured them, which jsdom cannot.
-  fireEvent.doubleClick(screen.getByRole('group', { name: 'MN1', hidden: true }));
+  // By label, as ReactFlow hides parts until it measured them, which jsdom cannot: they have no role yet.
+  fireEvent.doubleClick(screen.getByLabelText('MN1'));
 
   expect(screen.getByRole('alert')).toHaveTextContent(/ready-made cell cannot be changed/i);
   expect(
@@ -313,7 +313,7 @@ test('a value edited inside a cell is refused and never reaches undo', async () 
   render(<App />);
   await openDemoProject();
   drillIntoDigitalComponent();
-  fireEvent.click(await screen.findByRole('group', { name: 'VDD', hidden: true }));
+  fireEvent.click(await screen.findByLabelText('VDD'));
   fireEvent.change(screen.getByLabelText(/^voltage for/i), { target: { value: '3' } });
   expect(screen.getByRole('alert')).toHaveTextContent(/ready-made cell cannot be changed/i);
   fireEvent.click(screen.getByText('Main circuit'));
