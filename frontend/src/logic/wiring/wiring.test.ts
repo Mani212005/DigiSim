@@ -9,7 +9,7 @@ import type { DigiNode, ProjectState } from '../../types';
 import { runSimulation, simulate } from '../simulation';
 import { solveCircuit } from '../simulation/solveReport';
 import { generateSpiceNetlist } from '../simulation/netlistSpice';
-import { connect, duplicate, healWires, remove } from './editWires';
+import { canConnect, connect, duplicate, healWires, remove } from './editWires';
 import type { Attachment } from './editWires';
 import { electricalCircuit, electricalEdges, findNets } from './nets';
 import { nearestWire, routeWire, wireCorners } from './routeWire';
@@ -83,6 +83,17 @@ describe('joining a wire to a wire', () => {
     const four = connect(three, pin(dot.id, 's:dot', 'source'), pin('z', 'a', 'target'), () => '200')!;
     expect(four.edges.filter(({ source, target }) => source === dot.id || target === dot.id)).toHaveLength(4);
     expect(levels(simulate(four.nodes.map((n) => (n.id === 'a' ? { ...n, data: { ...n.data, value: 1 } } : n)), four.edges))).toMatchObject({ x: 0, y: 0, z: 0 });
+  });
+
+  test('what is offered while drawing is what can be joined', () => {
+    const circuit = draw([part('a', 'input'), part('b', 'input'), part('x', 'output'), part('y', 'output')], [
+      [pin('a', null, 'source'), pin('x', null, 'target')],
+      [pin('b', null, 'source'), pin('y', null, 'target')],
+    ]);
+    const [first, second] = circuit.edges.map(({ id }) => on(id));
+    expect(canConnect(circuit, first, second)).toBe(true);
+    expect(canConnect(circuit, first, first)).toBe(false);
+    expect(canConnect(circuit, pin('a', null, 'source'), first)).toBe(false);
   });
 
   test('a wire can run from one wire to another', () => {

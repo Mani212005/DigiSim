@@ -346,9 +346,9 @@ export function InteractiveProbeTooltip({
       if (kind === 'node') targetType = 'node';
 
       const updated = resolveElectricalState(targetType, id1, id2);
-      if (updated) {
-        setProbeState(updated);
-      }
+      if (updated) setProbeState(updated);
+      // What was under the pointer has been deleted or rewired.
+      else setIsVisible(false);
     }, 100);
 
     return () => clearInterval(interval);

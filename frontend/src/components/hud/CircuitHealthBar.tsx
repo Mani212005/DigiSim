@@ -6,7 +6,8 @@
  */
 
 import React, { useMemo, useState } from 'react';
-import { electricalCircuit } from '../../logic/wiring/nets';
+import { electricalCircuit, findNets } from '../../logic/wiring/nets';
+import { pinRole } from '../../logic/wiring/pins';
 import type {
   CircuitHealthBarProps,
   CircuitHealthIssue,
@@ -17,7 +18,8 @@ import type {
 import './CircuitHealthBar.css';
 
 /**
- * Detect electrical design issues (floating pins, un-tied bulks, unconnected nodes).
+ * Detect electrical design issues (floating pins, un-tied bulks, unconnected nodes, outputs that
+ * drive the same wire).
  *
  * @param canvasNodes - Canvas nodes
  * @param canvasEdges - Canvas edges
@@ -117,6 +119,19 @@ export function detectCircuitIssues(canvasNodes: DigiNode[], canvasEdges: DigiEd
         message: `${node.data.label}: ${node.data.simWarning}`,
       });
     }
+  }
+
+  // 5. Outputs wired together: they agree only by luck
+  const byId = new Map(canvasNodes.map((node) => [node.id, node]));
+  for (const { pins } of findNets(canvasNodes, canvasEdges)) {
+    const drivers = pins.filter((pin) => pinRole(byId.get(pin.nodeId)!, pin) === 'out').map(({ nodeId }) => byId.get(nodeId)!);
+    if (drivers.length < 2) continue;
+    issues.push({
+      id: `conflict-${drivers.map(({ id }) => id).join('-')}`,
+      type: 'driver_conflict',
+      nodeId: drivers[0].id,
+      message: `${drivers.map(({ data }) => data.label).join(' and ')} drive the same wire`,
+    });
   }
 
   return issues;

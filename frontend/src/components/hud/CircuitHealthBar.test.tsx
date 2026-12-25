@@ -48,6 +48,19 @@ describe('Circuit Health Diagnostic Logic', () => {
     expect(issues.some((i) => i.type === 'floating_input' && i.handleId === 'b')).toBe(true);
   });
 
+  it('reports outputs that drive the same wire', () => {
+    const nodes = ['a', 'b'].map((id) => ({ id, type: 'input', position: { x: 0, y: 0 }, data: { label: `Input ${id}` } }));
+    const output = { id: 'o', type: 'output', position: { x: 0, y: 0 }, data: { label: 'Out' } };
+    const edges = [
+      { id: '1', source: 'a', target: 'o' },
+      { id: '2', source: 'b', target: 'o' },
+    ];
+    expect(detectCircuitIssues([...nodes, output], edges)).toEqual([
+      expect.objectContaining({ type: 'driver_conflict', message: 'Input a and Input b drive the same wire' }),
+    ]);
+    expect(detectCircuitIssues([nodes[0], output], edges.slice(0, 1))).toEqual([]);
+  });
+
   it('summarizes transistor operating regions accurately', () => {
     const nodes: DigiNode[] = [
       { id: 'n1', position: { x: 0, y: 0 }, type: 'nmos', data: { label: 'N1', value: 0, region: 'Saturation' } },

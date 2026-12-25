@@ -839,7 +839,7 @@ export interface TransistorRegionSummary {
 /** Diagnostic issue detected by the Circuit Health monitor. */
 export interface CircuitHealthIssue {
   id: string;
-  type: 'floating_node' | 'floating_input' | 'untied_bulk' | 'overcurrent';
+  type: 'floating_node' | 'floating_input' | 'untied_bulk' | 'overcurrent' | 'driver_conflict';
   message: string;
   nodeId?: string;
   handleId?: string;

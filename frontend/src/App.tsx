@@ -1857,10 +1857,7 @@ function App(): React.ReactElement {
             nodes={nodes}
             edges={edges}
             paused={!isSimulating}
-            onAutoFix={(fixedNodes, fixedEdges) => {
-              setNodes(fixedNodes);
-              setEdges(fixedEdges);
-            }}
+            onAutoFix={(fixedNodes, fixedEdges) => editCircuit({ nodes: fixedNodes, edges: fixedEdges })}
           />
         <div
           ref={canvasElement}

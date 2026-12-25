@@ -1,7 +1,7 @@
 /* Wires, the dots that join them, and the wire being drawn. */
 
-/* A wire can be grabbed anywhere, also by finger, so the browser must not pan from it. */
-.react-flow__edge {
+/* ReactFlow pans by finger itself. If the browser did too, it would take over a wire being pulled. */
+.react-flow__renderer {
   touch-action: none;
 }
 

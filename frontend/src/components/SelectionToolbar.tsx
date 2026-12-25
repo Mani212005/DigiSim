@@ -36,7 +36,7 @@ function SelectionToolbar({
       className="selection-actions"
       role="toolbar"
       aria-label="Selection actions"
-      style={{ left: screenX, top: Math.max(8, screenY - HEIGHT) }}
+      style={{ '--x': `${screenX}px`, top: Math.max(8, screenY - HEIGHT) } as React.CSSProperties}
     >
       {onPackage && <button onClick={onPackage}>Package</button>}
       {onDuplicate && <button onClick={onDuplicate}>Duplicate</button>}

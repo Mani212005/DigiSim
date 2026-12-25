@@ -5,7 +5,9 @@
   display: flex;
   gap: 2px;
   padding: 3px;
-  transform: translateX(-50%);
+  left: var(--x);
+  /* Centred on the selection, but never over the edge of the canvas. */
+  transform: translateX(max(-50%, calc(8px - var(--x))));
   background: var(--panel-solid);
   border: 1px solid var(--border);
   border-radius: 8px;

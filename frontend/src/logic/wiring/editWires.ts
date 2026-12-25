@@ -137,6 +137,18 @@ export function connect(circuit: ProjectState, from: Attachment, to: Attachment,
 }
 
 /**
+ * Whether a wire between two places would join anything, without drawing it.
+ * @param circuit - Circuit on the canvas
+ * @param from - Where the wire was started
+ * @param to - Where it would be dropped
+ * @returns True when `connect` would accept it
+ */
+export function canConnect(circuit: ProjectState, from: Attachment, to: Attachment): boolean {
+  let count = 0;
+  return connect(circuit, from, to, () => `preview-${++count}`) !== null;
+}
+
+/**
  * Remove junctions that no longer join anything: a loose end goes away with its wire, and a
  * junction between two wires leaves one wire. A corner between two inputs has to stay.
  * @param circuit - Circuit after an edit

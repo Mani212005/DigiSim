@@ -10,7 +10,7 @@ import type { MutableRefObject, PointerEvent as ReactPointerEvent, RefObject } f
 import { Position } from 'reactflow';
 import type { Connection, OnConnectStartParams, ReactFlowInstance } from 'reactflow';
 import { newId } from '../logic/circuitIds';
-import { connect } from '../logic/wiring/editWires';
+import { canConnect, connect } from '../logic/wiring/editWires';
 import type { Attachment, Point } from '../logic/wiring/editWires';
 import { pinsOf } from '../logic/wiring/nets';
 import { terminalOf } from '../logic/wiring/pins';
@@ -144,7 +144,7 @@ export function useWiring({ canvas, flow, circuit, enabled, onEdit }: WiringOpti
       const isOnWire = wire && terminal && Math.hypot(wire.x - at.x, wire.y - at.y) < distance(terminal) - TERMINAL_REACH / 2;
       const target = (isOnWire ? wire : terminal) ?? wire;
       // Only what can really be joined is offered.
-      const joins = target && connect(circuit.current, from, target, () => 'preview') !== null;
+      const joins = target && canConnect(circuit.current, from, target);
       current.to = joins ? target : undefined;
       // A wire that starts on another starts level with the terminal it goes to, if that is close.
       const start = 'edgeId' in current.pressed && current.to && !('edgeId' in current.to) ? current.to : undefined;
