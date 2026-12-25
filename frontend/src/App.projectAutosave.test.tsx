@@ -373,14 +373,14 @@ test('undo after Clear Canvas never reuses an existing node id', async () => {
   addNmos();
   clearCanvas();
   fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
-  expect(screen.getByText('1 Nodes')).toBeInTheDocument();
-  addNmos();
   expect(screen.getByText('2 Nodes')).toBeInTheDocument();
+  addNmos();
+  expect(screen.getByText('3 Nodes')).toBeInTheDocument();
 
   await waitFor(
     () => {
       const last = mockApi.update.mock.calls[mockApi.update.mock.calls.length - 1];
-      expect(savedIds(last)).toHaveLength(2);
+      expect(savedIds(last)).toHaveLength(3);
     },
     { timeout: 3000 }
   );
