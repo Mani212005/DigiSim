@@ -299,8 +299,7 @@ const runSimulationWithCycleGuard = (
   }
 
   // Switch-level CMOS pass: hand-wired NMOS/PMOS + supplies resolve to
-  // digital levels on output probes. Only definitive 0/1 override the
-  // gate pass, so pure gate circuits are untouched.
+  // digital levels on output probes. Pure gate circuits are untouched.
   if (newNodes.some((n) => n.type === 'nmos' || n.type === 'pmos')) {
     try {
       const liveMap = new Map<string, DigiNode>(newNodes.map((node) => [node.id, node]));
@@ -308,10 +307,16 @@ const runSimulationWithCycleGuard = (
       for (const node of newNodes) {
         if (node.type !== 'output') continue;
         const sw = solved.get(`${node.id}`);
-        if (sw === 0 || sw === 1) {
-          if (node.data.value !== sw) node.data.value = sw;
-        } else if (sw === 'X') {
-          if (node.data.value !== 'X') node.data.value = 'X';
+        if (sw === 'Z') {
+          // Only a probe on a transistor floats; on a gate, the gate pass has the answer.
+          const onTransistor = currentEdges.some(({ source, target }) => {
+            if (source !== node.id && target !== node.id) return false;
+            const other = nodeMap.get(source === node.id ? target : source)?.type;
+            return other === 'nmos' || other === 'pmos';
+          });
+          if (onTransistor) node.data.value = 'Z';
+        } else if (sw !== undefined) {
+          node.data.value = sw;
         }
       }
     } catch (e) {

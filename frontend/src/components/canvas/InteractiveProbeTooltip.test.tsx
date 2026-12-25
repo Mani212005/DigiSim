@@ -46,8 +46,8 @@ describe('InteractiveProbeTooltip utility functions', () => {
 describe('InteractiveProbeTooltip Component Rendering', () => {
   const mockNodes: DigiNode[] = [
     { id: 'n1', position: { x: 0, y: 0 }, type: 'input', data: { label: 'Input A', value: 1 } },
-    { id: 'n2', position: { x: 200, y: 0 }, type: 'resistor', data: { label: 'R1', value: 0, param: 1000, current: 0.005, voltageDrop: 5 } },
-    { id: 'n3', position: { x: 400, y: 0 }, type: 'nmos', data: { label: 'M1', value: 0, region: 'Saturation', voltageDrop: 1.8, current: 0.002 } },
+    { id: 'n2', position: { x: 200, y: 0 }, type: 'resistor', data: { label: 'R1', value: 0, param: 1000, current: 0.005, voltageDrop: 5, voltages: { a: 5, b: 0 } } },
+    { id: 'n3', position: { x: 400, y: 0 }, type: 'nmos', data: { label: 'M1', value: 0, region: 'Saturation', voltageDrop: 1.8, current: 0.002, voltages: { d: 1.8, g: 0.9, s: 0 } } },
   ];
 
   const mockEdges: DigiEdge[] = [
@@ -102,5 +102,47 @@ describe('InteractiveProbeTooltip Component Rendering', () => {
     expect(screen.getByText(/Region: Saturation/i)).toBeInTheDocument();
     expect(screen.getByTestId('probe-voltage')).toHaveTextContent('1.80 V');
     expect(screen.getByTestId('probe-current')).toHaveTextContent('2.00 mA');
+  });
+
+  /** Hover the wire between two nodes. */
+  const hoverWire = (from: DigiNode, to: DigiNode): void => {
+    render(
+      <div>
+        <svg><g className="react-flow__edge" data-testid="rf__edge-w"><path data-testid="wire" className="react-flow__edge-path" d="M 0 0" /></g></svg>
+        <InteractiveProbeTooltip nodes={[from, to]} edges={[{ id: 'w', source: from.id, target: to.id, sourceHandle: 's:b', targetHandle: 't:a' }]} />
+      </div>
+    );
+    fireEvent.mouseMove(screen.getByTestId('wire'), { clientX: 10, clientY: 10 });
+  };
+
+  it('shows the wire voltage, not the drop across the part before it', () => {
+    hoverWire(
+      { id: 'r1', position: { x: 0, y: 0 }, type: 'resistor', data: { label: 'R1', voltageDrop: 6, current: 0.001, voltages: { a: 9, b: 3 } } },
+      { id: 'r2', position: { x: 0, y: 0 }, type: 'resistor', data: { label: 'R2', voltageDrop: 3, current: 0.001, voltages: { a: 3, b: 0 } } },
+    );
+    expect(screen.getByTestId('probe-voltage')).toHaveTextContent('3.00 V');
+  });
+
+  it('shows the logic level without inventing volts or amps', () => {
+    hoverWire(
+      { id: 'i', position: { x: 0, y: 0 }, type: 'input', data: { label: 'I', value: 1 } },
+      { id: 'o', position: { x: 0, y: 0 }, type: 'output', data: { label: 'O', value: 1 } },
+    );
+    expect(screen.getByTestId('probe-logic')).toHaveTextContent('HIGH (1)');
+    expect(screen.getByTestId('probe-voltage')).toHaveTextContent('Not simulated');
+    expect(screen.getByTestId('probe-current')).toHaveTextContent('Not simulated');
+    expect(screen.queryByTestId('probe-sparkline')).not.toBeInTheDocument();
+  });
+
+  it('names no operating region for a transistor that was not solved', () => {
+    render(
+      <div>
+        <div data-testid="fet" className="react-flow__node" data-id="m" />
+        <InteractiveProbeTooltip nodes={[{ id: 'm', position: { x: 0, y: 0 }, type: 'nmos', data: { label: 'M' } }]} edges={[]} />
+      </div>
+    );
+    fireEvent.mouseMove(screen.getByTestId('fet'), { clientX: 10, clientY: 10 });
+    expect(screen.queryByText(/Region:/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId('probe-logic')).not.toBeInTheDocument();
   });
 });

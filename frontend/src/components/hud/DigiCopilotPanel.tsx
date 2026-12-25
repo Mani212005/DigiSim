@@ -1,8 +1,7 @@
 /**
  * @file DigiCopilotPanel.tsx
- * @description DigiCopilot AI EDA Assistant HUD panel. Features natural language schematic
- * synthesis, constraint-aware AI trace routing & auto-layout, automated W/L ratio optimization
- * for CMOS circuits, and multi-corner PVT (Process, Voltage, Temperature) verification.
+ * @description DigiCopilot HUD panel. Places a few known circuits by name, arranges the
+ * canvas on a grid, and suggests starting CMOS transistor sizes from a rule of thumb.
  */
 
 import React, { useState } from 'react';
@@ -11,8 +10,7 @@ import type {
   DigiCopilotTab,
   DigiEdge,
   DigiNode,
-  PvtCheckResult,
-  WlOptimizationResult,
+  WlSuggestion,
 } from '../../types';
 import './DigiCopilotPanel.css';
 
@@ -30,52 +28,54 @@ export function DigiCopilotPanel({
 }: DigiCopilotPanelProps): React.ReactElement | null {
   const [activeTab, setActiveTab] = useState<DigiCopilotTab>('synthesis');
   const [prompt, setPrompt] = useState('CMOS Inverter');
-  const [vdd, setVdd] = useState(1.8);
-  const [targetGain, setTargetGain] = useState(20);
   const [techNode, setTechNode] = useState<'180nm' | '90nm' | '28nm'>('180nm');
-  const [optResult, setOptResult] = useState<WlOptimizationResult | null>(null);
-  const [pvtResults, setPvtResults] = useState<PvtCheckResult[]>([]);
+  const [suggestion, setSuggestion] = useState<WlSuggestion | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   if (!open) return null;
 
-  /** Generate circuit schematic topology based on natural language query. */
+  /** Place the known circuit that the request names, or say that there is none. */
   const handleSynthesize = (): void => {
     const query = prompt.toLowerCase();
     let newNodes: DigiNode[] = [];
     let newEdges: DigiEdge[] = [];
     let synthesizedMsg: string;
 
-    if (query.includes('inverter') || query.includes('cmos inverter')) {
+    if (query.includes('inverter')) {
+      const fet = { techNode: '180nm' as const, length: 0.18, nf: 1, autoBulk: true };
       newNodes = [
-        { id: 'syn-1', position: { x: 100, y: 150 }, type: 'input', data: { label: 'IN', value: 0 } },
-        { id: 'syn-2', position: { x: 300, y: 80 }, type: 'vsource', data: { label: 'VDD', value: 0, param: vdd } },
-        { id: 'syn-3', position: { x: 300, y: 220 }, type: 'ground', data: { label: 'VSS', value: 0 } },
-        { id: 'syn-4', position: { x: 480, y: 150 }, type: 'output', data: { label: 'OUT', value: 0 } },
+        { id: 'syn-in', position: { x: 100, y: 200 }, type: 'input', data: { label: 'IN', value: 0 } },
+        { id: 'syn-vdd', position: { x: 320, y: 0 }, type: 'vsource', data: { label: 'VDD', param: 1.8 } },
+        { id: 'syn-p', position: { x: 320, y: 120 }, type: 'pmos', data: { label: 'MP', width: 2.4, ...fet } },
+        { id: 'syn-n', position: { x: 320, y: 280 }, type: 'nmos', data: { label: 'MN', width: 1.2, ...fet } },
+        { id: 'syn-gnd', position: { x: 340, y: 440 }, type: 'ground', data: { label: 'GND' } },
+        { id: 'syn-out', position: { x: 560, y: 200 }, type: 'output', data: { label: 'OUT' } },
       ];
       newEdges = [
-        { id: 'syn-e1', source: 'syn-1', target: 'syn-4' },
-        { id: 'syn-e2', source: 'syn-2', target: 'syn-4' },
-        { id: 'syn-e3', source: 'syn-3', target: 'syn-4' },
+        { id: 'syn-e1', source: 'syn-in', target: 'syn-p', targetHandle: 't:g' },
+        { id: 'syn-e2', source: 'syn-in', target: 'syn-n', targetHandle: 't:g' },
+        { id: 'syn-e3', source: 'syn-vdd', sourceHandle: 's:pos', target: 'syn-p', targetHandle: 't:s' },
+        { id: 'syn-e4', source: 'syn-vdd', sourceHandle: 's:neg', target: 'syn-gnd', targetHandle: 't:gnd' },
+        { id: 'syn-e5', source: 'syn-n', sourceHandle: 's:s', target: 'syn-gnd', targetHandle: 't:gnd' },
+        { id: 'syn-e6', source: 'syn-p', sourceHandle: 's:d', target: 'syn-out' },
+        { id: 'syn-e7', source: 'syn-n', sourceHandle: 's:d', target: 'syn-out' },
       ];
       synthesizedMsg = 'Synthesized CMOS Inverter schematic!';
-    } else if (query.includes('divider') || query.includes('voltage divider')) {
+    } else if (query.includes('divider')) {
       newNodes = [
-        { id: 'div-1', position: { x: 100, y: 80 }, type: 'vsource', data: { label: 'VIN (5V)', value: 0, param: 5 } },
-        { id: 'div-2', position: { x: 280, y: 80 }, type: 'resistor', data: { label: 'R1 (1k)', value: 0, param: 1000 } },
-        { id: 'div-3', position: { x: 280, y: 200 }, type: 'resistor', data: { label: 'R2 (1k)', value: 0, param: 1000 } },
-        { id: 'div-4', position: { x: 280, y: 320 }, type: 'ground', data: { label: 'GND', value: 0 } },
-        { id: 'div-5', position: { x: 480, y: 140 }, type: 'output', data: { label: 'VOUT', value: 0 } },
+        { id: 'div-v', position: { x: 100, y: 200 }, type: 'vsource', data: { label: 'VIN (5V)', param: 5 } },
+        { id: 'div-r1', position: { x: 320, y: 100 }, type: 'resistor', data: { label: 'R1 (1k)', param: 1000 } },
+        { id: 'div-r2', position: { x: 540, y: 200 }, type: 'resistor', data: { label: 'R2 (1k)', param: 1000 } },
+        { id: 'div-gnd', position: { x: 320, y: 340 }, type: 'ground', data: { label: 'GND' } },
       ];
       newEdges = [
-        { id: 'div-e1', source: 'div-1', target: 'div-2' },
-        { id: 'div-e2', source: 'div-2', target: 'div-3' },
-        { id: 'div-e3', source: 'div-3', target: 'div-4' },
-        { id: 'div-e4', source: 'div-2', target: 'div-5' },
+        { id: 'div-e1', source: 'div-v', sourceHandle: 's:pos', target: 'div-r1', targetHandle: 't:a' },
+        { id: 'div-e2', source: 'div-r1', sourceHandle: 's:b', target: 'div-r2', targetHandle: 't:a' },
+        { id: 'div-e3', source: 'div-r2', sourceHandle: 's:b', target: 'div-gnd', targetHandle: 't:gnd' },
+        { id: 'div-e4', source: 'div-v', sourceHandle: 's:neg', target: 'div-gnd', targetHandle: 't:gnd' },
       ];
       synthesizedMsg = 'Synthesized Voltage Divider schematic!';
-    } else {
-      // General NAND / Logic fallback
+    } else if (/\bnand/.test(query)) {
       newNodes = [
         { id: 'nand-1', position: { x: 100, y: 100 }, type: 'input', data: { label: 'A', value: 1 } },
         { id: 'nand-2', position: { x: 100, y: 220 }, type: 'input', data: { label: 'B', value: 1 } },
@@ -87,17 +87,20 @@ export function DigiCopilotPanel({
         { id: 'nand-e2', source: 'nand-2', target: 'nand-3', targetHandle: 'b' },
         { id: 'nand-e3', source: 'nand-3', target: 'nand-4' },
       ];
-      synthesizedMsg = `Synthesized 2-input NAND Gate topology for "${prompt}"!`;
+      synthesizedMsg = 'Synthesized 2-input NAND Gate schematic!';
+    } else {
+      setStatusMsg('Not supported. DigiCopilot can place a CMOS inverter, a voltage divider or a 2-input NAND gate.');
+      return;
     }
 
     if (onApplySchematic && !onApplySchematic(newNodes, newEdges)) return;
     setStatusMsg(synthesizedMsg);
   };
 
-  /** Perform AI constraint-aware trace routing & component placement layout. */
+  /** Arrange the parts on a grid. */
   const handleAutoRoute = (): void => {
     if (nodes.length === 0) {
-      setStatusMsg('No nodes on canvas to route!');
+      setStatusMsg('No nodes on canvas to arrange!');
       return;
     }
 
@@ -116,57 +119,16 @@ export function DigiCopilotPanel({
     });
 
     if (onArrangeNodes && !onArrangeNodes(arrangedNodes)) return;
-    setStatusMsg(`Auto-arranged ${nodes.length} components on constraint grid with orthogonal trace routing!`);
+    setStatusMsg(`Arranged ${nodes.length} components on a grid.`);
   };
 
-  /** Calculate optimal W/L ratio for CMOS devices based on target specs. */
-  const handleOptimizeWL = (): void => {
-    const muRatio = techNode === '180nm' ? 3.0 : techNode === '90nm' ? 2.5 : 2.0;
+  /** Suggest widths of ten channel lengths, with the PMOS wider by the mobility ratio. */
+  const handleSuggestSizes = (): void => {
+    const ratio = techNode === '180nm' ? 3.0 : techNode === '90nm' ? 2.5 : 2.0;
     const lengthNm = techNode === '180nm' ? 180 : techNode === '90nm' ? 90 : 28;
     const wnNm = lengthNm * 10;
-    const wpNm = Math.round(wnNm * muRatio);
-    const ratio = Number((wpNm / wnNm).toFixed(2));
-    const predictedGain = Number((20 + Math.log10(targetGain) * 10).toFixed(1));
-    const delayPs = Math.round(lengthNm * 0.85);
-
-    setOptResult({
-      wpNm,
-      wnNm,
-      ratio,
-      predictedGain,
-      predictedVthSymmetry: vdd / 2,
-      predictedDelayPs: delayPs,
-    });
-    setStatusMsg(`Optimized W/L ratio for ${techNode}: W_p=${wpNm}nm, W_n=${wnNm}nm (Ratio: ${ratio})`);
-  };
-
-  /** Run multi-corner PVT checks. */
-  const handleRunPVT = (): void => {
-    const corners: { corner: 'TT' | 'SS' | 'FF'; vMult: number; temp: number }[] = [
-      { corner: 'TT', vMult: 1.0, temp: 27 },
-      { corner: 'SS', vMult: 0.9, temp: 125 },
-      { corner: 'FF', vMult: 1.1, temp: -40 },
-    ];
-
-    const results: PvtCheckResult[] = corners.map((c) => {
-      const vthShift = c.corner === 'SS' ? 0.08 : c.corner === 'FF' ? -0.06 : 0.0;
-      const delay = c.corner === 'SS' ? 145 : c.corner === 'FF' ? 82 : 105;
-      const power = Number((vdd * c.vMult * 2.4).toFixed(2));
-      const passed = delay < 160 && power < 5.0;
-
-      return {
-        cornerName: `${c.corner} (${(vdd * c.vMult).toFixed(2)}V, ${c.temp}°C)`,
-        vthN: Number((0.45 + vthShift).toFixed(3)),
-        vthP: Number((-0.42 - vthShift).toFixed(3)),
-        delayPs: delay,
-        powerMw: power,
-        passed,
-        details: passed ? 'PASSED — noise margin > 300mV' : 'WARNING — delay exceeded target',
-      };
-    });
-
-    setPvtResults(results);
-    setStatusMsg('Completed 3-Corner PVT Matrix Simulation!');
+    setSuggestion({ techNode, wnNm, wpNm: Math.round(wnNm * ratio), ratio });
+    setStatusMsg(null);
   };
 
   return (
@@ -194,16 +156,10 @@ export function DigiCopilotPanel({
           🛤️ AI Routing
         </button>
         <button
-          className={`digicopilot-tab${activeTab === 'optimizer' ? ' active' : ''}`}
-          onClick={() => setActiveTab('optimizer')}
+          className={`digicopilot-tab${activeTab === 'sizing' ? ' active' : ''}`}
+          onClick={() => setActiveTab('sizing')}
         >
-          ⚡ W/L Optimizer
-        </button>
-        <button
-          className={`digicopilot-tab${activeTab === 'pvt' ? ' active' : ''}`}
-          onClick={() => setActiveTab('pvt')}
-        >
-          🧪 PVT Matrix
+          📐 W/L Sizing
         </button>
       </nav>
 
@@ -240,8 +196,7 @@ export function DigiCopilotPanel({
         {activeTab === 'routing' && (
           <div className="digicopilot-section">
             <p className="digicopilot-desc">
-              Constraint-aware AI layout engine auto-arranges nodes and computes non-overlapping
-              orthogonal trace paths.
+              Arranges the parts on a grid, four to a row. The wires follow.
             </p>
             <button className="btn btn-primary" onClick={handleAutoRoute}>
               Run AI Auto-Placement & Trace Routing
@@ -249,8 +204,12 @@ export function DigiCopilotPanel({
           </div>
         )}
 
-        {activeTab === 'optimizer' && (
+        {activeTab === 'sizing' && (
           <div className="digicopilot-section">
+            <p className="digicopilot-desc">
+              Starting widths from a rule of thumb: ten channel lengths, with the PMOS wider to make
+              up for its lower mobility. DigiSim does not simulate the result here.
+            </p>
             <div className="digicopilot-form-grid">
               <label className="digicopilot-label">
                 PDK Node:
@@ -264,79 +223,19 @@ export function DigiCopilotPanel({
                   <option value="28nm">28nm HKMG</option>
                 </select>
               </label>
-              <label className="digicopilot-label">
-                Supply Voltage VDD (V):
-                <input
-                  type="number"
-                  className="digicopilot-input"
-                  value={vdd}
-                  step="0.1"
-                  onChange={(e) => setVdd(Number(e.target.value))}
-                />
-              </label>
-              <label className="digicopilot-label">
-                Target Gain Av (dB):
-                <input
-                  type="number"
-                  className="digicopilot-input"
-                  value={targetGain}
-                  onChange={(e) => setTargetGain(Number(e.target.value))}
-                />
-              </label>
             </div>
-            <button className="btn btn-primary" onClick={handleOptimizeWL}>
-              Optimize W/L Ratios
+            <button className="btn btn-primary" onClick={handleSuggestSizes}>
+              Suggest W/L
             </button>
 
-            {optResult && (
+            {suggestion && (
               <div className="digicopilot-results">
                 <div className="digicopilot-res-card">
-                  <span>W_p: <strong>{optResult.wpNm} nm</strong></span>
-                  <span>W_n: <strong>{optResult.wnNm} nm</strong></span>
-                  <span>W_p / W_n Ratio: <strong>{optResult.ratio}</strong></span>
-                  <span>Predicted Delay: <strong>{optResult.predictedDelayPs} ps</strong></span>
+                  <span>Rule of thumb for {suggestion.techNode}</span>
+                  <span>W_p: <strong>{suggestion.wpNm} nm</strong></span>
+                  <span>W_n: <strong>{suggestion.wnNm} nm</strong></span>
+                  <span>W_p / W_n Ratio: <strong>{suggestion.ratio}</strong></span>
                 </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {activeTab === 'pvt' && (
-          <div className="digicopilot-section">
-            <p className="digicopilot-desc">
-              Execute multi-corner PVT (Process, Voltage, Temperature) verification across SS, TT, FF
-              corners.
-            </p>
-            <button className="btn btn-primary" onClick={handleRunPVT}>
-              Run 3-Corner PVT Simulation
-            </button>
-
-            {pvtResults.length > 0 && (
-              <div className="digicopilot-table-wrap">
-                <table className="digicopilot-table">
-                  <thead>
-                    <tr>
-                      <th>Corner</th>
-                      <th>Vth_n</th>
-                      <th>Vth_p</th>
-                      <th>Delay</th>
-                      <th>Power</th>
-                      <th>Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {pvtResults.map((r, i) => (
-                      <tr key={i} className={r.passed ? 'pvt-pass' : 'pvt-warn'}>
-                        <td>{r.cornerName}</td>
-                        <td>{r.vthN}V</td>
-                        <td>{r.vthP}V</td>
-                        <td>{r.delayPs}ps</td>
-                        <td>{r.powerMw}mW</td>
-                        <td>{r.passed ? '✅ PASS' : '⚠️ WARN'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
               </div>
             )}
           </div>

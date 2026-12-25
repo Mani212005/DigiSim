@@ -508,7 +508,7 @@ def test_detect_circuit_upload_preserves_cmos_gate_wiring(monkeypatch: pytest.Mo
     detector = Mock()
     detector.detect.return_value = scene.detections()
     monkeypatch.setattr(backend, "_get_detector", lambda: detector)
-    monkeypatch.setattr(backend, "rapidocr_recognizer", None)
+    monkeypatch.setattr("pipeline.read_circuit.rapidocr_recognizer", None)
     encoded, image = cv2.imencode(".png", scene.image())
     assert encoded
 

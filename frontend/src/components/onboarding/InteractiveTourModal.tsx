@@ -61,12 +61,11 @@ export const TOUR_STEPS: TourStep[] = [
     tag: 'AI-Powered Copilot',
     title: 'DigiCopilot AI Circuit Synthesizer',
     description:
-      'Supercharge your IC schematic design with an integrated AI assistant. Type natural language prompts to synthesize topologies, run collision-free auto-routing, optimize CMOS W/L ratios, and run PVT corner verification.',
+      'Place a known circuit by name, arrange the canvas on a grid, and get starting CMOS transistor sizes from a rule of thumb.',
     highlights: [
-      'Natural language schematic synthesis (e.g. "CMOS Inverter", "Voltage Divider")',
-      'AI trace auto-router with orthogonal Manhattan wiring and collision clearance',
-      'CMOS Wp/Wn ratio optimizer for symmetrical switching and gain targets',
-      'Multi-corner PVT (Process, Voltage, Temp: TT, SS, FF) automated checks',
+      'CMOS inverter, voltage divider and NAND gate by name',
+      'Grid layout for the parts already on the canvas',
+      'Starting Wp/Wn sizes for a CMOS stage, from a rule of thumb',
     ],
     icon: '🤖',
     previewType: 'copilot',
@@ -327,17 +326,16 @@ export function InteractiveTourModal({
                   <div className="tour-chat-msg">
                     <span className="bot-avatar">🤖</span>
                     <span className="msg-bubble">
-                      "Synthesized 180nm CMOS Inverter with Wp/Wn=2.0 ratio. PVT SS/TT/FF corners verified."
+                      "Synthesized CMOS Inverter schematic!"
                     </span>
                   </div>
                   <div className="tour-copilot-actions">
-                    <span className="copilot-action-btn">✨ Auto-Route Traces</span>
-                    <span className="copilot-action-btn active">📐 Optimize W/L</span>
-                    <span className="copilot-action-btn">🧪 PVT Sweep</span>
+                    <span className="copilot-action-btn">✨ Arrange Parts</span>
+                    <span className="copilot-action-btn active">📐 Suggest W/L</span>
                   </div>
                 </div>
                 <div className="tour-mockup__caption">
-                  🤖 Natural language synthesis • Auto-routing • PVT corner analysis
+                  🤖 Known circuits by name • Grid layout • W/L rule of thumb
                 </div>
               </div>
             )}
