@@ -340,6 +340,21 @@ test('simulation controls stay live inside a cell and are never saved', async ()
   }
 });
 
+test('a value edited inside a cell is refused and never reaches undo', async () => {
+  render(<App />);
+  await openDemoProject();
+  const supply = { id: 'v', type: 'vdd', position: { x: 0, y: 0 }, data: { label: 'VDD', param: 5 } };
+  localStorage.setItem('customComponents', JSON.stringify([{ id: 'cc_v', name: 'Rail', subcircuit: { nodes: [supply], edges: [] } }]));
+  act(() => {
+    window.dispatchEvent(new CustomEvent('digisim:drilldown_digital', { detail: { componentId: 'cc_v', nodeId: '101' } }));
+  });
+  fireEvent.change(await screen.findByLabelText(/^voltage for/i), { target: { value: '3' } });
+  expect(screen.getByRole('alert')).toHaveTextContent(/edits inside a cell are not saved/i);
+  fireEvent.click(screen.getByText('Top Level Canvas'));
+  fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+  expect(screen.getByText('2 Nodes')).toBeInTheDocument();
+});
+
 test('undo after opening a project never restores the previous canvas', async () => {
   render(<App />);
   fireEvent.click(screen.getByRole('button', { name: /silicon primitives/i }));
