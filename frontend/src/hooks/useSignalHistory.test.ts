@@ -17,15 +17,15 @@ test('records while running, waits while paused, and starts again for another ci
     },
     { initialProps: { isRunning: true, circuitKey: 'main' } }
   );
-  act(() => result.current.history.record(input(0)));
+  act(() => result.current.history.record(input(0), []));
   expect(result.current.signals[0].samples).toHaveLength(1);
 
   rerender({ isRunning: false, circuitKey: 'main' });
-  act(() => result.current.history.record(input(1)));
+  act(() => result.current.history.record(input(1), []));
   expect(result.current.signals[0].samples).toHaveLength(1);
 
   rerender({ isRunning: true, circuitKey: 'main' });
-  act(() => result.current.history.record(input(1)));
+  act(() => result.current.history.record(input(1), []));
   expect(result.current.signals[0].samples).toHaveLength(2);
 
   rerender({ isRunning: true, circuitKey: 'inside an element' });
