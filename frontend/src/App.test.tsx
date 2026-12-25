@@ -46,13 +46,14 @@ test('transistor-first: Digital I/O tab offers no ready-made gate primitives', (
   fireEvent.click(screen.getByRole('button', { name: /silicon primitives/i }));
   fireEvent.click(screen.getByRole('button', { name: /digital i\/o/i }));
 
-  // Gates now live as transistor-built cells in My Library, not primitives.
   for (const gate of ['AND', 'OR', 'NOT', 'NAND', 'NOR', 'XOR', 'XNOR']) {
     expect(
       screen.queryByRole('button', { name: new RegExp(`add ${gate} gate`, 'i') })
     ).not.toBeInTheDocument();
   }
-  expect(screen.getByText(/gates live in my library/i)).toBeInTheDocument();
+  // Nor does the library: what is in there, the user made.
+  fireEvent.click(screen.getByRole('button', { name: /my library/i }));
+  expect(screen.getByText('No elements yet')).toBeInTheDocument();
 });
 
 test('renders Input and Output palette chips in Digital I/O tab', () => {
