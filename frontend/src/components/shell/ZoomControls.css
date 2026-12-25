@@ -1,0 +1,46 @@
+/**
+ * @file ZoomControls.css
+ * @description Zoom buttons, level with the command bar.
+ */
+
+.zoom-controls {
+  position: absolute;
+  bottom: 34px;
+  left: 18px;
+  z-index: 20;
+  display: flex;
+  border-radius: 18px;
+  background: var(--surface-canvas);
+}
+
+.zoom-controls button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 18px;
+  background: transparent;
+  color: var(--text-body);
+  font-size: var(--type-small);
+  cursor: pointer;
+  transition: background var(--motion-quick);
+}
+
+.zoom-controls button:nth-child(2) {
+  min-width: 54px;
+}
+
+.zoom-controls button:hover {
+  background: var(--surface-control);
+  color: var(--text-strong);
+}
+
+/* No room beside the bar; two fingers zoom there. */
+@media (max-width: 900px) {
+  .zoom-controls {
+    display: none;
+  }
+}

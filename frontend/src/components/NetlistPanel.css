@@ -93,22 +93,20 @@
 /* Floating button to reopen the collapsed panel */
 .netlist-reveal-btn {
   position: absolute;
-  top: 0.75rem;
-  right: 0.75rem;
+  top: 8px;
+  right: 16px;
   z-index: 22;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  border: 1px solid var(--line-firm);
-  background: var(--surface-raised);
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--surface-canvas);
   color: var(--text-strong);
-  font-size: 1.1rem;
   cursor: pointer;
-  box-shadow: var(--shadow-sheet);
-  transition: box-shadow 0.15s ease, background 0.15s ease;
+  transition: background var(--motion-quick);
 }
 
 .netlist-reveal-btn:hover {

@@ -2,7 +2,7 @@
  * @file NetlistPanel.tsx
  * @description Right-hand sidebar that shows a live netlist (component + connection
  * list) for every runnable circuit on the canvas, plus Export/Import for the
- * canonical JSON netlist. Collapsible like the left toolbox: hovering the ⌗
+ * canonical JSON netlist. Collapsible like the left toolbox: hovering the
  * reveal button peeks the panel as an overlay, clicking pins it open, and the
  * header button closes it again. The left edge is drag-resizable.
  */
@@ -13,6 +13,7 @@ import { sameCircuitInputs, sameLogicNode } from '../logic/circuitCompare';
 import { libraryVersion } from '../logic/library/personalLibrary';
 import { generateSpiceNetlist, generateSpectreNetlist } from '../logic/simulation/netlistSpice';
 import type { DigiEdge, DigiNode, NetlistCircuit, NetlistPanelProps } from '../types';
+import { Icon } from '../ui/Icon';
 import './NetlistPanel.css';
 
 /**
@@ -119,7 +120,7 @@ function NetlistPanel({
         <button
           className="netlist-reveal-btn"
           aria-label="Show netlist"
-          title="Netlist — hover to peek, click to pin"
+          title="Netlist"
           onMouseEnter={holdPeek}
           onMouseLeave={releasePeek}
           onClick={() => {
@@ -127,7 +128,7 @@ function NetlistPanel({
             onToggle();
           }}
         >
-          ⌗
+          <Icon name="netlist" size={18} />
         </button>
       )}
       {open && (
@@ -148,25 +149,25 @@ function NetlistPanel({
                 title="Download the canvas as a JSON netlist"
                 onClick={onExport}
               >
-                ⬇ Export
+                Export
               </button>
               <button
                 className="netlist-io-btn"
                 title="Import a JSON netlist onto the canvas"
                 onClick={onImportOpen}
               >
-                ⬆ Import
+                Import
               </button>
               <button
                 className="netlist-collapse-btn"
                 aria-label={open ? 'Hide netlist' : 'Pin netlist open'}
-                title={open ? 'Close — hover ⌗ to peek' : 'Pin open'}
+                title={open ? 'Close' : 'Pin open'}
                 onClick={() => {
                   setPeek(false);
                   onToggle();
                 }}
               >
-                {open ? '»' : '⊙'}
+                <Icon name={open ? 'close' : 'pin'} />
               </button>
             </div>
           </div>

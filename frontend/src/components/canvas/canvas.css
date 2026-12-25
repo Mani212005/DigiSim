@@ -188,7 +188,12 @@
 
 /* ---------- Map, zoom and selection ---------- */
 
-.react-flow__minimap {
+.react-flow__panel.react-flow__minimap {
+  bottom: 82px;
+  left: 24px;
+  width: 168px;
+  height: 104px;
+  margin: 0;
   overflow: hidden;
   border-radius: 12px;
   background: var(--surface-raised);
@@ -208,30 +213,6 @@
   fill: var(--signal-high);
 }
 
-.react-flow__controls {
-  overflow: hidden;
-  border-radius: 12px;
-  background: var(--surface-canvas);
-  box-shadow: none;
-}
-
-.react-flow__controls-button {
-  width: 32px;
-  height: 32px;
-  border: 0;
-  background: var(--surface-canvas);
-  fill: var(--text-strong);
-  transition: background var(--motion-quick);
-}
-
-.react-flow__controls-button:hover {
-  background: var(--surface-control);
-}
-
-.react-flow__controls-button:disabled {
-  opacity: 0.35;
-}
-
 .react-flow__background circle {
   fill: var(--canvas-dot);
 }
@@ -240,4 +221,11 @@
 .react-flow__nodesselection-rect {
   border: 1.5px dashed var(--selection);
   background: transparent;
+}
+
+/* Above the zoom buttons, and only where the command bar leaves room. */
+@media (max-width: 1100px) {
+  .react-flow__panel.react-flow__minimap {
+    display: none;
+  }
 }

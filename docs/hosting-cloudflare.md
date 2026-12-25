@@ -50,6 +50,12 @@ npm run migrate
 npm run deploy
 ```
 
+Or, in place of the first line, use the page that GitHub already built and tested:
+
+```sh
+gh run download <run id of Verify> --name frontend-build --dir frontend/build
+```
+
 Pushes to `main` do the same after the tests pass (`.github/workflows/verify.yml`).
 Pull requests from this repository get their own address
 (`.github/workflows/preview.yml`). All previews share the `digisim-preview`

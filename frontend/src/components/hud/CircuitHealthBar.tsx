@@ -367,6 +367,10 @@ export function CircuitHealthBar({
           </span>
         )}
 
+        <span>
+          {nodes.length} {nodes.length === 1 ? 'part' : 'parts'}
+        </span>
+
         <HighVoltsControl nodes={nodes} onChange={(changed) => onAutoFix?.(changed, edges)} />
 
         <span className="transistor-region-summary" data-testid="health-transistor-regions">

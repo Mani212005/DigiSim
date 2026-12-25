@@ -32,6 +32,13 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test -- --watchAll=false --runInBand
+      - run: npm run build
+      # The page exactly as tested, for a deploy by hand.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frontend-build
+          path: frontend/build
+          retention-days: 7
 
   worker:
     runs-on: ubuntu-latest
