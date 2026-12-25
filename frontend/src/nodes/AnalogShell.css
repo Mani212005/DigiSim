@@ -1,0 +1,182 @@
+/**
+ * @file AnalogShell.css
+ * @description Size, pins, names and values of the analog parts on the canvas.
+ */
+
+.virtuoso-schematic-symbol.analog-symbol {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 48px;
+  height: 30px;
+  color: var(--text-strong);
+}
+
+/* The pins sit on the ends of the drawn lines, so the box is as tall as the line needs. */
+.react-flow__node-led .analog-symbol,
+.react-flow__node-analogSwitch .analog-symbol {
+  height: 38px;
+}
+
+.react-flow__node-potentiometer .analog-symbol {
+  height: 40px;
+}
+
+.react-flow__node-bjtNpn .analog-symbol,
+.react-flow__node-bjtPnp .analog-symbol {
+  height: 42px;
+}
+
+.react-flow__node-ground .analog-symbol {
+  width: 30px;
+  height: 24px;
+}
+
+.react-flow__node-vdd .analog-symbol {
+  width: 30px;
+  height: 20px;
+}
+
+.react-flow__node-port .analog-symbol {
+  width: 36px;
+  height: 20px;
+}
+
+.analog-symbol .virtuoso-pin.react-flow__handle-left {
+  left: 0;
+}
+
+.analog-symbol .virtuoso-pin.react-flow__handle-right {
+  right: 0;
+  transform: translate(50%, -50%);
+}
+
+.analog-symbol .virtuoso-pin.react-flow__handle-top {
+  top: 0;
+}
+
+.analog-symbol .virtuoso-pin.react-flow__handle-bottom {
+  top: auto;
+  bottom: 0;
+  transform: translate(-50%, 50%);
+}
+
+.react-flow__node-bjtNpn .virtuoso-pin.react-flow__handle-top,
+.react-flow__node-bjtPnp .virtuoso-pin.react-flow__handle-top {
+  left: 34px;
+}
+
+.react-flow__node-bjtNpn .virtuoso-pin.react-flow__handle-right,
+.react-flow__node-bjtPnp .virtuoso-pin.react-flow__handle-right {
+  top: 38px;
+}
+
+/* The name above, the value and the reading below. */
+.analog-symbol .virtuoso-annotation {
+  left: 50%;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.analog-symbol .virtuoso-annotation--top-right {
+  top: auto;
+  bottom: calc(100% + 2px);
+}
+
+.analog-symbol .virtuoso-annotation--bottom-right {
+  top: calc(100% + 5px);
+}
+
+/* A pin on top or at the foot takes that place, so the words move beside the part. */
+.react-flow__node-ground .virtuoso-annotation--top-right,
+.react-flow__node-vdd .virtuoso-annotation--top-right,
+.react-flow__node-vdd .virtuoso-annotation--bottom-right,
+.react-flow__node-bjtNpn .virtuoso-annotation--top-right,
+.react-flow__node-bjtPnp .virtuoso-annotation--top-right {
+  top: 0;
+  bottom: auto;
+  left: calc(100% + 6px);
+  transform: none;
+}
+
+.react-flow__node-vdd .virtuoso-annotation--top-right {
+  top: -8px;
+}
+
+.react-flow__node-vdd .virtuoso-annotation--bottom-right {
+  top: 6px;
+}
+
+.react-flow__node-vdd .analog-node__param input[type='number'] {
+  width: 40px;
+}
+
+.analog-glyph-wrapper svg {
+  display: block;
+  stroke: var(--text-strong);
+  stroke-width: 1.8;
+  stroke-linecap: square;
+  overflow: visible;
+}
+
+.analog-glyph-clickable {
+  cursor: pointer;
+}
+
+.analog-glyph-sign {
+  font-size: 10px;
+  fill: var(--text-strong);
+  stroke: none;
+  font-weight: 700;
+}
+
+.analog-led-glow {
+  fill: var(--signal-high);
+  stroke: none;
+  filter: blur(4px);
+  transition: opacity 0.15s ease;
+}
+
+.analog-node__param {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-body);
+  font-family: var(--font-interface);
+}
+
+.analog-node__param input[type='number'] {
+  width: 58px;
+  padding: 1px 3px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-body);
+  background: transparent;
+  border: 1px solid var(--line-firm);
+  border-radius: 3px;
+  font-family: var(--font-interface);
+}
+
+.analog-node__param input[type='range'] {
+  width: 60px;
+}
+
+.virtuoso-live-readout {
+  font-size: 11px;
+  font-family: var(--font-interface);
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.virtuoso-warn-tooltip {
+  max-width: 150px;
+  margin-top: 2px;
+  font-size: 10.5px;
+  line-height: 1.25;
+  color: var(--problem-text);
+  text-align: center;
+}

@@ -200,3 +200,22 @@
   background: var(--surface-control);
   color: var(--text-strong);
 }
+
+/* Drag strip between the panel and the canvas. */
+.panel-resizer {
+  flex-shrink: 0;
+  width: 5px;
+  background: transparent;
+  cursor: ew-resize;
+  transition: background var(--motion-quick);
+}
+
+.panel-resizer:hover {
+  background: var(--surface-control);
+}
+
+@media (max-width: 768px) {
+  .panel-resizer {
+    display: none;
+  }
+}

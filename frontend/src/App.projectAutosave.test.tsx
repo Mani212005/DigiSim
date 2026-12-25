@@ -125,7 +125,6 @@ test('tab close inside a cell flushes the root circuit, not the cell', async () 
 
   // A root edit starts the autosave countdown, then the user enters a cell
   // and closes the tab before the countdown ends.
-  fireEvent.click(screen.getByRole('button', { name: /silicon primitives/i }));
   runCommand('Add PMOS transistor');
   drillIntoInverter();
   await act(async () => {
@@ -174,7 +173,6 @@ test('edits inside a cell are refused with a visible message', async () => {
   drillIntoInverter();
   await screen.findByText(/ready-made cell: you can look/i);
 
-  fireEvent.click(screen.getByRole('button', { name: /silicon primitives/i }));
   runCommand('Add NMOS transistor');
   expect(screen.getByRole('alert')).toHaveTextContent(/ready-made cell cannot be changed/i);
 
@@ -223,7 +221,7 @@ test('Clear Canvas asks before replacing an open project', async () => {
   render(<App />);
   await openDemoProject();
 
-  fireEvent.click(screen.getByRole('button', { name: /^clear canvas$/i }));
+  runCommand('Clear canvas');
   expect(confirm).toHaveBeenCalledWith(expect.stringContaining('project "Demo"'));
   expect(screen.getByText('2 parts')).toBeInTheDocument();
   await waitPastAutosave();
@@ -232,7 +230,7 @@ test('Clear Canvas asks before replacing an open project', async () => {
   }
 
   confirm.mockReturnValue(true);
-  fireEvent.click(screen.getByRole('button', { name: /^clear canvas$/i }));
+  runCommand('Clear canvas');
   expect(screen.getByText('0 parts')).toBeInTheDocument();
   await waitFor(() =>
     expect(savedIds(mockApi.update.mock.calls[mockApi.update.mock.calls.length - 1])).toEqual([]),
@@ -299,7 +297,6 @@ test('simulation controls stay live inside a cell and are never saved', async ()
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 
   // Structural edits in the same cell are still refused.
-  fireEvent.click(screen.getByRole('button', { name: /silicon primitives/i }));
   runCommand('Add NMOS transistor');
   expect(screen.getByRole('alert')).toHaveTextContent(/ready-made cell cannot be changed/i);
   expect(screen.getByText('6 parts')).toBeInTheDocument();
@@ -328,7 +325,6 @@ test('a value edited inside a cell is refused and never reaches undo', async () 
 
 test('undo after opening a project never restores the previous canvas', async () => {
   render(<App />);
-  fireEvent.click(screen.getByRole('button', { name: /silicon primitives/i }));
   runCommand('Add NMOS transistor');
   await openDemoProject();
   expect(screen.getByText('2 parts')).toBeInTheDocument();
@@ -350,11 +346,10 @@ test('undo after Clear Canvas never reuses an existing node id', async () => {
     runCommand('Add NMOS transistor');
   };
   const clearCanvas = (): void => {
-    fireEvent.click(screen.getByRole('button', { name: /^clear canvas$/i }));
+    runCommand('Clear canvas');
   };
 
   clearCanvas();
-  fireEvent.click(screen.getByRole('button', { name: /silicon primitives/i }));
   addNmos();
   addNmos();
   clearCanvas();
