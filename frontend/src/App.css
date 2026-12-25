@@ -667,6 +667,10 @@
   user-select: none;
 }
 
+.analog-symbol .virtuoso-annotation--top-right {
+  white-space: nowrap;
+}
+
 .analog-symbol--warn {
   filter: drop-shadow(0 0 6px rgba(248, 113, 113, 0.6));
 }
@@ -712,7 +716,7 @@
 }
 
 .analog-node__param input[type='number'] {
-  width: 44px;
+  width: 58px;
   padding: 1px 3px;
   font-size: 0.62rem;
   font-weight: 600;

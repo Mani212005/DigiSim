@@ -121,3 +121,30 @@ test('the adder adds', () => {
     }
   }
 });
+
+/** An all-analog example's parts by id, after a solve. */
+function solved(id: string): Record<string, DigiNode['data']> {
+  const { nodes, edges } = example(id);
+  return Object.fromEntries(simulate(nodes, edges).map(({ id: nodeId, data }) => [nodeId, data]));
+}
+
+test.each(['nmos-diff-pair-amp', '555-astable-multivibrator', 'lc-bandpass-filter'])(
+  '%s is solved without a warning',
+  (id) => {
+    expect(Object.values(solved(id)).filter(({ simWarning }) => simWarning)).toEqual([]);
+  }
+);
+
+test('the differential pair splits its tail current evenly', () => {
+  const parts = solved('nmos-diff-pair-amp');
+  const [left, right, tail] = ['diff-rd1', 'diff-rd2', 'diff-rtail'].map((id) => Math.abs(parts[id].current ?? 0));
+  expect(left).toBeGreaterThan(0);
+  expect(right).toBeCloseTo(left, 9);
+  expect(left + right).toBeCloseTo(tail, 5);
+});
+
+test('the filter example gives the current worked out by hand', () => {
+  // 1 V over 50 + (500 parallel 45) + 50 ohms
+  const amps = 1 / (100 + (500 * 45) / 545);
+  expect(Math.abs(solved('lc-bandpass-filter')['rf-rl'].current ?? 0)).toBeCloseTo(amps, 5);
+});
