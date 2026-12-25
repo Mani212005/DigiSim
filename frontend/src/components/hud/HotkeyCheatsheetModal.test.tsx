@@ -1,13 +1,13 @@
 /**
  * @file HotkeyCheatsheetModal.test.tsx
- * @description Unit tests for HotkeyCheatsheetModal and HotkeyFloatingTrigger.
+ * @description Unit tests for HotkeyCheatsheetModal.
  */
 
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { HotkeyCheatsheetModal, HotkeyFloatingTrigger } from './HotkeyCheatsheetModal';
+import { HotkeyCheatsheetModal } from './HotkeyCheatsheetModal';
 
-describe('HotkeyCheatsheetModal and HotkeyFloatingTrigger', () => {
+describe('HotkeyCheatsheetModal', () => {
   const mockProps = {
     open: true,
     onClose: jest.fn(),
@@ -32,7 +32,7 @@ describe('HotkeyCheatsheetModal and HotkeyFloatingTrigger', () => {
   it('renders all key shortcuts when open', () => {
     render(<HotkeyCheatsheetModal {...mockProps} />);
     expect(screen.getByText('DigiSim Keyboard Shortcuts & Ergonomics')).toBeInTheDocument();
-    expect(screen.getByText('Command Palette')).toBeInTheDocument();
+    expect(screen.getByText('Command bar')).toBeInTheDocument();
     expect(screen.getByText('Run / Pause Simulation')).toBeInTheDocument();
     expect(screen.getByText('Wire Mode')).toBeInTheDocument();
     expect(screen.getByText('Probe Mode / Inspector')).toBeInTheDocument();
@@ -62,7 +62,7 @@ describe('HotkeyCheatsheetModal and HotkeyFloatingTrigger', () => {
 
   it('triggers interactive action when Try button is clicked', () => {
     render(<HotkeyCheatsheetModal {...mockProps} />);
-    const tryPaletteBtn = screen.getByText('Open Palette ›');
+    const tryPaletteBtn = screen.getByText('Open ›');
 
     fireEvent.click(tryPaletteBtn);
     expect(mockProps.onClose).toHaveBeenCalled();
@@ -73,16 +73,5 @@ describe('HotkeyCheatsheetModal and HotkeyFloatingTrigger', () => {
     render(<HotkeyCheatsheetModal {...mockProps} />);
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(mockProps.onClose).toHaveBeenCalled();
-  });
-
-  it('renders HotkeyFloatingTrigger and handles clicks', () => {
-    const onTriggerClick = jest.fn();
-    render(<HotkeyFloatingTrigger onClick={onTriggerClick} />);
-
-    const triggerBtn = screen.getByRole('button', { name: /Keyboard Shortcuts/i });
-    expect(triggerBtn).toBeInTheDocument();
-
-    fireEvent.click(triggerBtn);
-    expect(onTriggerClick).toHaveBeenCalled();
   });
 });

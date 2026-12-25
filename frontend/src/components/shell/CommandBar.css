@@ -1,0 +1,175 @@
+/**
+ * @file CommandBar.css
+ * @description First a bar; the short thin legs and the small notch are the only hint of a chip.
+ */
+
+.command-bar {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  z-index: 30;
+  width: 640px;
+  max-width: calc(100% - 24px);
+  border-radius: var(--radius-bar);
+  background: var(--bar);
+  box-shadow: var(--shadow-panel);
+  transform: translateX(-50%);
+}
+
+.command-bar::before,
+.command-bar::after {
+  content: '';
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  height: 5px;
+  background: repeating-linear-gradient(90deg, var(--bar-leg) 0 3px, transparent 3px calc((100% - 3px) / 22));
+}
+
+.command-bar::before {
+  top: -5px;
+}
+
+.command-bar::after {
+  bottom: -5px;
+}
+
+.command-bar__field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 58px;
+  padding: 0 20px 0 26px;
+  border-radius: var(--radius-bar);
+  overflow: hidden;
+  color: var(--bar-text-quiet);
+  cursor: text;
+}
+
+.command-bar__field::before {
+  content: '';
+  position: absolute;
+  top: 22px;
+  left: -7px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--surface-canvas);
+}
+
+.command-bar__field .icon {
+  flex: none;
+}
+
+/* The open list and the caret show that the field is in use. */
+.command-bar__field input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--bar-text);
+  font-size: 16px;
+}
+
+.command-bar__field input::placeholder {
+  color: var(--bar-text-quiet);
+}
+
+.command-bar kbd,
+.command-list kbd {
+  font-family: inherit;
+  font-size: var(--type-small);
+  white-space: nowrap;
+}
+
+/* ---------- The list ---------- */
+
+.command-list {
+  position: absolute;
+  bottom: calc(100% + 14px);
+  left: 0;
+  right: 0;
+  max-height: min(420px, 55vh);
+  padding: 8px;
+  overflow-y: auto;
+  border-radius: 22px;
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-panel);
+  animation: command-list var(--motion-move) var(--ease-out);
+}
+
+@keyframes command-list {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+.command-list__group {
+  padding: 12px 12px 6px;
+  color: var(--text-body);
+  font-size: var(--type-small);
+  font-weight: 600;
+}
+
+.command-list__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.command-list__item[aria-selected='true'] {
+  background: var(--surface-control);
+}
+
+.command-list__title {
+  color: var(--text-strong);
+  font-weight: 550;
+  white-space: nowrap;
+}
+
+.command-list__about {
+  overflow: hidden;
+  color: var(--text-body);
+  font-size: var(--type-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.command-list__item kbd {
+  margin-left: auto;
+  color: var(--text-body);
+}
+
+.command-list__none {
+  margin: 0;
+  padding: 16px 12px;
+  color: var(--text-body);
+}
+
+@media (max-width: 760px), (pointer: coarse) {
+  .command-bar {
+    bottom: 16px;
+  }
+
+  .command-bar__field {
+    padding-left: 20px;
+  }
+
+  .command-bar kbd,
+  .command-list kbd {
+    display: none;
+  }
+
+  .command-list__item {
+    min-height: 44px;
+  }
+}

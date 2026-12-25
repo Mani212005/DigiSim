@@ -1,26 +1,29 @@
 /**
  * @file CircuitHealthBar.css
- * @description One quiet line that says whether the circuit is simulated and what needs attention.
+ * @description A few quiet words, beside the command bar, that say whether the circuit is simulated and what needs attention.
  */
 
 .circuit-health-bar {
+  position: absolute;
+  right: 20px;
+  bottom: 28px;
+  z-index: 15;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px 16px;
-  padding: 8px 20px;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  max-width: 230px;
   color: var(--text-body);
   font-size: var(--type-small);
   user-select: none;
 }
 
-.health-section-center,
-.health-section-right {
+.health-section-center {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 16px;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  text-align: right;
 }
 
 .convergence-badge {
@@ -59,4 +62,35 @@
   background: var(--surface-control);
   color: var(--text-strong);
   cursor: default;
+}
+
+/* No room beside the bar, so the words go to the top. */
+@media (max-width: 1180px) {
+  .circuit-health-bar {
+    top: 8px;
+    right: auto;
+    bottom: auto;
+    left: 24px;
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 2px 14px;
+    max-width: calc(100% - 110px);
+  }
+
+  .health-section-center {
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 2px 14px;
+    text-align: left;
+  }
+}
+
+@media (max-width: 760px) {
+  .circuit-health-bar {
+    left: 14px;
+  }
+
+  .transistor-region-summary {
+    display: none;
+  }
 }

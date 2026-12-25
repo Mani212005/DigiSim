@@ -32,14 +32,11 @@ const OLD_COLOURS = [
   'components/canvas/Pcb3DViewer.tsx',
 ];
 const OLD_ICONS = [
-  'App.tsx',
   'components/InspectorPanel.tsx',
   'components/InventoryModal.tsx',
   'components/NetlistImportDialog.tsx',
-  'components/NetlistPanel.tsx',
   'components/PhotoToSchematicModal.tsx',
   'components/ProjectsModal.tsx',
-  'components/Sidebar.tsx',
   'components/TerminalPanel.tsx',
   'components/canvas/InteractiveProbeTooltip.tsx',
   'components/canvas/Pcb3DViewer.tsx',
@@ -48,7 +45,6 @@ const OLD_ICONS = [
   'components/hud/HotkeyCheatsheetModal.tsx',
   'components/nodes/SubcktNode.tsx',
   'components/onboarding/InteractiveTourModal.tsx',
-  'components/palette/CommandPaletteModal.tsx',
   'components/showcase/CircuitGalleryModal.tsx',
   'nodes/AnalogShell.tsx',
   'nodes/HardwareNode.tsx',

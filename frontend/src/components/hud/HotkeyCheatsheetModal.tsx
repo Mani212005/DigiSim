@@ -1,7 +1,7 @@
 /**
  * @file HotkeyCheatsheetModal.tsx
  * @description Interactive Hotkey and Keyboard Shortcuts Cheatsheet modal for DigiSim.
- * Accessible globally via '?' key (Shift+/) or the floating bottom-right helper button.
+ * Accessible globally via '?' key (Shift+/) the Help menu or the command bar.
  * Details canvas editing shortcuts, simulation controls, hierarchy drill-down/pop,
  * command palette, wire/probe modes, and undo/redo operations.
  */
@@ -76,9 +76,9 @@ export function HotkeyCheatsheetModal({
         id: 'hotkey-palette',
         category: 'General & Palette',
         keys: [cmdKey, 'K'],
-        label: 'Command Palette',
+        label: 'Command bar',
         description: 'Instant fuzzy search for all components, PDK process kits, and quick actions',
-        actionText: 'Open Palette',
+        actionText: 'Open',
         onTrigger: () => {
           onClose();
           onOpenCommandPalette?.();
@@ -115,20 +115,6 @@ export function HotkeyCheatsheetModal({
           onClose();
           onToggleSimulation?.();
         },
-      },
-      {
-        id: 'hotkey-sim-step',
-        category: 'Simulation',
-        keys: ['S'],
-        label: 'Single Step Clock',
-        description: 'Advance time-dependent clocks and blinking components by one tick',
-      },
-      {
-        id: 'hotkey-sim-reset',
-        category: 'Simulation',
-        keys: ['R'],
-        label: 'Reset Circuit State',
-        description: 'Reset all node voltages, switch states, and logic levels to initial values',
       },
 
       {
@@ -334,7 +320,7 @@ export function HotkeyCheatsheetModal({
 
         <div className="hotkey-modal-footer">
           <span>
-            💡 Pro Tip: Press <kbd className="hotkey-kbd-mini">{cmdKey}+K</kbd> anywhere to open the universal Command Palette!
+            💡 Pro Tip: Press <kbd className="hotkey-kbd-mini">{cmdKey}+K</kbd> anywhere to open the universal command bar.
           </span>
           <button className="btn hotkey-footer-done" onClick={onClose}>
             Got it (Esc)
@@ -342,23 +328,6 @@ export function HotkeyCheatsheetModal({
         </div>
       </div>
     </div>
-  );
-}
-
-/**
- * Floating help button positioned bottom-right on the canvas.
- */
-export function HotkeyFloatingTrigger({ onClick }: { onClick: () => void }): React.ReactElement {
-  return (
-    <button
-      className="hotkey-floating-trigger"
-      onClick={onClick}
-      aria-label="Keyboard Shortcuts Cheatsheet (?)"
-      title="Keyboard Shortcuts Cheatsheet (Press ?)"
-    >
-      <span className="hotkey-trigger-icon">?</span>
-      <span className="hotkey-trigger-label">Shortcuts</span>
-    </button>
   );
 }
 

@@ -7,6 +7,7 @@
  */
 
 import React, { useState } from 'react';
+import { Icon } from '../ui/Icon';
 import './Sidebar.css';
 import { ComponentLibraryPanel } from './ComponentLibraryPanel';
 
@@ -67,7 +68,6 @@ export const ComponentTooltipCard: React.FC<{ info: ComponentTooltipInfo }> = ({
     </div>
     <div className="tooltip-desc">{info.description}</div>
     <div className="tooltip-pins">
-      <span className="tooltip-pin-icon">⚡</span>
       <span className="tooltip-pin-text">{info.pins}</span>
     </div>
     {info.formula && (
@@ -76,7 +76,7 @@ export const ComponentTooltipCard: React.FC<{ info: ComponentTooltipInfo }> = ({
         <code className="tooltip-formula-code">{info.formula}</code>
       </div>
     )}
-    {info.hint && <div className="tooltip-hint">💡 {info.hint}</div>}
+    {info.hint && <div className="tooltip-hint">{info.hint}</div>}
   </div>
 );
 
@@ -272,13 +272,13 @@ export default function Sidebar({
         aria-expanded={sidebarOpen}
         onClick={() => setSidebarOpen((open) => !open)}
       >
-        {sidebarOpen ? '✕ Close' : '☰ Silicon Parts'}
+        {sidebarOpen ? 'Close' : 'Parts'}
       </button>
       {!sidebarPinned && (
         <button
           className="sidebar-reveal-btn"
           aria-label="Show toolbox"
-          title="Silicon Toolbox — hover to peek, click to pin"
+          title="Parts"
           onMouseEnter={isTouch ? undefined : holdSidebarPeek}
           onMouseLeave={isTouch ? undefined : releaseSidebarPeek}
           onClick={() => {
@@ -286,7 +286,7 @@ export default function Sidebar({
             setSidebarPeek(false);
           }}
         >
-          ☰
+          <Icon name="parts" size={18} />
         </button>
       )}
       <div
@@ -302,7 +302,7 @@ export default function Sidebar({
           <button
             className="sidebar-collapse-btn"
             aria-label={sidebarPinned ? 'Close toolbox' : 'Pin toolbox open'}
-            title={sidebarPinned ? 'Close — hover ☰ to peek' : 'Pin open'}
+            title={sidebarPinned ? 'Close' : 'Pin open'}
             onClick={() => {
               if (sidebarPinned) {
                 setSidebarPinned(false);
@@ -312,14 +312,14 @@ export default function Sidebar({
               }
             }}
           >
-            {sidebarPinned ? '☰' : '⊙'}
+            <Icon name={sidebarPinned ? 'close' : 'pin'} />
           </button>
         </div>
 
         {sidebarView === 'menu' ? (
           <nav className="sidebar-menu" aria-label="Toolbox sections">
             <button className="sidebar-menu-btn" onClick={() => setSidebarView('library')}>
-              <span className="sidebar-menu-btn__icon" aria-hidden="true">▦</span>
+              <span className="sidebar-menu-btn__icon" aria-hidden="true"><Icon name="chip" size={20} /></span>
                 <span className="sidebar-menu-btn__text">
                   <span className="sidebar-menu-btn__name">Silicon Primitives</span>
                   <span className="sidebar-menu-btn__sub">
@@ -329,7 +329,7 @@ export default function Sidebar({
               <span className="sidebar-menu-btn__arrow" aria-hidden="true">›</span>
             </button>
             <button className="sidebar-menu-btn" disabled>
-              <span className="sidebar-menu-btn__icon" aria-hidden="true">📷</span>
+              <span className="sidebar-menu-btn__icon" aria-hidden="true"><Icon name="camera" size={20} /></span>
               <span className="sidebar-menu-btn__text">
                 <span className="sidebar-menu-btn__name">Photo to circuit</span>
                 <span className="sidebar-menu-btn__sub">Not ready yet. Coming later.</span>
@@ -343,7 +343,7 @@ export default function Sidebar({
               aria-label="Back to toolbox menu"
               onClick={() => setSidebarView('menu')}
             >
-              ← Back
+              Back
             </button>
             <span className="sidebar-view-title">
               {sidebarView === 'library' && 'Silicon Library'}

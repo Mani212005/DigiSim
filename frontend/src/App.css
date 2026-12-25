@@ -1,6 +1,6 @@
 /**
  * @file App.css
- * @description Page layout, header, parts list, analog and board parts, messages and dialogs.
+ * @description Page layout, parts list, analog and board parts, messages and dialogs.
  * Movement stays buttery: no transitions are ever applied to node transforms —
  * only shadows, strokes and colors animate.
  */
@@ -20,386 +20,6 @@
   display: flex;
   flex: 1;
   min-height: 0;
-}
-
-/* ---------- Navbar ---------- */
-
-.navbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 52px;
-  padding: 0 1rem;
-  background: var(--surface-raised);
-  border-bottom: 1px solid var(--line-soft);
-  z-index: 50;
-  gap: 0.75rem;
-}
-
-.navbar-left {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  flex-shrink: 0;
-}
-
-.navbar-brand {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  color: var(--text-strong);
-  font-weight: 700;
-  font-size: 0.95rem;
-  letter-spacing: 0.02em;
-  user-select: none;
-}
-
-.brand-tag {
-  font-family: var(--font-interface);
-  font-size: 0.65rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--text-body);
-  background: var(--surface-control);
-  border: 1px solid var(--line-soft);
-  padding: 2px 6px;
-  border-radius: 4px;
-}
-
-.nav-divider {
-  width: 1px;
-  height: 22px;
-  background: var(--surface-control);
-  margin: 0 0.25rem;
-  flex-shrink: 0;
-}
-
-/* ---------- Toolbar Menu Dropdowns ---------- */
-.nav-menu-bar {
-  display: flex;
-  align-items: center;
-  gap: 0.2rem;
-  position: relative;
-}
-
-.nav-menu-item {
-  position: relative;
-}
-
-.nav-menu-btn {
-  background: transparent;
-  border: 1px solid transparent;
-  color: var(--text-body);
-  font-size: 0.78rem;
-  font-weight: 500;
-  padding: 4px 8px;
-  border-radius: 6px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  transition: all 0.15s ease;
-}
-
-.nav-menu-btn:hover,
-.nav-menu-btn--active {
-  color: var(--text-strong);
-  background: var(--surface-control);
-  border-color: var(--line-soft);
-}
-
-.nav-menu-arrow {
-  font-size: 0.6rem;
-  opacity: 0.7;
-}
-
-.nav-dropdown {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
-  min-width: 200px;
-  background: var(--surface-raised);
-  border: 1px solid var(--line-soft);
-  border-radius: 10px;
-  padding: 6px;
-  box-shadow: var(--shadow-sheet);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  z-index: 100;
-  animation: navDropIn 0.12s ease-out;
-}
-
-/* Menu entries for header buttons that are hidden for lack of room */
-.nav-dropdown-narrow {
-  display: none;
-}
-
-@keyframes navDropIn {
-  from { opacity: 0; transform: translateY(-4px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-.nav-dropdown-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  padding: 7px 10px;
-  border-radius: 6px;
-  border: none;
-  background: transparent;
-  color: var(--text-strong);
-  font-size: 0.78rem;
-  font-weight: 500;
-  cursor: pointer;
-  text-align: left;
-  transition: all 0.12s ease;
-}
-
-.nav-dropdown-item:hover {
-  background: var(--surface-control);
-  color: var(--text-strong);
-}
-
-.nav-dropdown-kbd {
-  font-family: var(--font-interface);
-  font-size: 0.68rem;
-  color: var(--text-quiet);
-  background: var(--surface-control);
-  padding: 1px 5px;
-  border-radius: 4px;
-}
-
-.nav-dropdown-sep {
-  height: 1px;
-  background: var(--surface-control);
-  margin: 4px 0;
-}
-
-/* ---------- Center Transport Controls ---------- */
-.navbar-center {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  /* Gives way before the menus and sign-out do: the project name is cut short. */
-  min-width: 0;
-}
-
-.nav-transport-pill {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  background: var(--surface-control);
-  border: 1px solid var(--line-soft);
-  border-radius: 8px;
-  padding: 2px;
-  gap: 2px;
-}
-
-.nav-transport-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 0.76rem;
-  font-weight: 600;
-  padding: 4px 10px;
-  border-radius: 6px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--text-strong);
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.nav-transport-btn:hover {
-  background: var(--surface-control);
-  color: var(--text-strong);
-}
-
-.nav-transport-btn--run {
-  background: var(--surface-control);
-  color: var(--text-strong);
-  border-color: var(--line-firm);
-}
-
-.nav-transport-btn--run:hover {
-  background: var(--surface-hover);
-}
-
-.nav-transport-btn--paused {
-  color: var(--text-body);
-}
-
-/* ---------- Right Actions & User Profile ---------- */
-.navbar-right {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  flex-shrink: 0;
-}
-
-.nav-tool-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 9px;
-  border-radius: 7px;
-  font-size: 0.76rem;
-  font-weight: 500;
-  border: 1px solid var(--line-soft);
-  background: var(--surface-control);
-  color: var(--text-strong);
-  cursor: pointer;
-  transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.nav-tool-btn:hover {
-  background: var(--surface-hover);
-  border-color: var(--line-firm);
-  color: var(--text-strong);
-  transform: translateY(-1px);
-}
-
-.nav-tool-btn--showcase {
-  background: var(--surface-control);
-  border-color: var(--line-firm);
-  color: var(--text-strong);
-}
-
-.nav-tool-btn--showcase:hover {
-  background: var(--surface-hover);
-}
-
-.nav-tool-btn--copilot {
-  background: var(--surface-control);
-  border-color: var(--line-firm);
-  color: var(--text-strong);
-}
-
-.nav-tool-btn--copilot:hover {
-  background: var(--surface-hover);
-}
-
-.nav-tool-btn--active {
-  background: var(--surface-control);
-  border-color: var(--text-strong);
-  color: var(--text-strong);
-}
-
-/* Export Dropdown on the Side */
-.nav-export-wrap {
-  position: relative;
-}
-
-.nav-export-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 12px;
-  border-radius: 7px;
-  font-size: 0.78rem;
-  font-weight: 600;
-  border: 1px solid var(--line-firm);
-  background: var(--surface-control);
-  color: var(--text-strong);
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.nav-export-btn:hover {
-  background: var(--surface-raised);
-  color: var(--text-strong);
-}
-
-/* Distinct User Profile Section */
-.nav-user-section {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-}
-
-.user-chip-guest {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 0.74rem;
-  font-weight: 500;
-  color: var(--text-body);
-  background: var(--surface-control);
-  border: 1px solid var(--line-soft);
-  padding: 4px 8px;
-  border-radius: 6px;
-}
-
-.btn-login-accent {
-  background: var(--action);
-  color: var(--action-text);
-  border: none;
-  font-size: 0.76rem;
-  font-weight: 600;
-  padding: 4px 10px;
-  border-radius: 6px;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.btn-login-accent:hover {
-  background: var(--action);
-  transform: translateY(-1px);
-}
-
-.user-chip-logged {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.74rem;
-  color: var(--text-strong);
-  background: var(--surface-control);
-  border: 1px solid var(--line-soft);
-  padding: 3px 8px;
-  border-radius: 6px;
-}
-
-.btn-logout-link {
-  background: transparent;
-  border: none;
-  color: var(--problem-text);
-  font-size: 0.72rem;
-  cursor: pointer;
-  padding: 2px 4px;
-  margin-left: 2px;
-}
-
-.btn-logout-link:hover {
-  text-decoration: underline;
-}
-
-.stat-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  font-family: var(--font-interface);
-  font-size: 0.72rem;
-  color: var(--text-body);
-  background: var(--surface-control);
-  border: 1px solid var(--line-soft);
-  border-radius: 999px;
-  padding: 0.25rem 0.7rem;
-}
-
-.pulse-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--action);
-  animation: pulse 1.6s ease-in-out infinite;
-}
-
-@keyframes pulse {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.45; transform: scale(0.8); }
 }
 
 /* ---------- Sidebar palette ---------- */
@@ -478,22 +98,20 @@
 /* Floating button that brings the sidebar back when collapsed (desktop) */
 .sidebar-reveal-btn {
   position: absolute;
-  top: 0.75rem;
-  left: 0.75rem;
+  top: 8px;
+  left: 18px;
   z-index: 22;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  border: 1px solid var(--line-firm);
-  background: var(--surface-raised);
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--surface-canvas);
   color: var(--text-strong);
-  font-size: 1.05rem;
   cursor: pointer;
-  box-shadow: var(--shadow-sheet);
-  transition: box-shadow 0.15s ease, background 0.15s ease;
+  transition: background var(--motion-quick);
 }
 
 .sidebar-reveal-btn:hover {
@@ -1030,18 +648,19 @@
 
 .select-mode-chip {
   position: absolute;
-  bottom: 1rem;
+  bottom: 100px;
   left: 50%;
-  transform: translateX(-50%);
   z-index: 25;
-  background: var(--surface-control);
-  border: 1px solid var(--line-firm);
-  color: var(--text-strong);
-  font-family: var(--font-interface);
-  font-size: 0.72rem;
-  padding: 0.5rem 1rem;
-  border-radius: 999px;
+  height: 36px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--action);
+  color: var(--action-text);
+  font-size: var(--type-small);
+  font-weight: 600;
   cursor: pointer;
+  transform: translateX(-50%);
 }
 
 /* ---------- Sidebar drawer toggle (mobile) ---------- */
@@ -1049,19 +668,18 @@
 .sidebar-toggle {
   display: none;
   position: absolute;
-  bottom: 1rem;
-  left: 1rem;
-  z-index: 40;
-  padding: 0.65rem 1rem;
+  bottom: 88px;
+  left: 12px;
+  z-index: 29;
   min-height: 44px;
-  background: var(--surface-raised);
-  border: 1px solid var(--line-firm);
-  border-radius: 999px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--surface-control);
   color: var(--text-strong);
-  font-size: 0.8rem;
+  font-size: var(--type-body);
   font-weight: 600;
   cursor: pointer;
-  box-shadow: var(--shadow-sheet);
 }
 
 /* ---------- Touch ergonomics: >=44px targets on coarse pointers ---------- */
@@ -1103,53 +721,9 @@
 
 /* ---------- Responsive breakpoints: 1024 / 768 / 480 ---------- */
 
-/* The same tools are in the Tools and Help menus. */
-@media (max-width: 1680px) {
-  .nav-tool-btn--optional,
-  .stat-chip:not(.project-chip) {
-    display: none;
-  }
-}
-
-@media (max-width: 1430px) {
-  .nav-tool-btn {
-    display: none;
-  }
-}
-
-@media (max-width: 1250px) {
-  .brand-tag,
-  .navbar .nav-divider,
-  .user-chip__email {
-    display: none;
-  }
-}
-
-@media (max-width: 1000px) {
-  .nav-export-wrap {
-    display: none;
-  }
-
-  .nav-dropdown-narrow {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-}
-
-@media (max-width: 860px) {
-  .nav-transport-btn:not(:first-child) {
-    display: none;
-  }
-}
-
 @media (max-width: 1024px) {
   .sidebar {
     width: min(var(--sidebar-w), 42vw);
-  }
-
-  .navbar {
-    padding: 0 clamp(0.5rem, 2vw, 1.25rem);
   }
 }
 
@@ -1190,63 +764,6 @@
   .content-wrapper {
     position: relative;
   }
-
-  .brand-tag,
-  .stat-chip:not(.project-chip) {
-    display: none;
-  }
-
-  /* Only what fits: menus and sign-in, with the open project on its own row.
-     Everything hidden here is also in a menu. */
-  .navbar {
-    flex-wrap: wrap;
-    height: auto;
-    min-height: 48px;
-    padding: 6px 0.6rem;
-    row-gap: 6px;
-  }
-
-  .navbar-center {
-    order: 3;
-    flex: 1 0 100%;
-    justify-content: flex-start;
-  }
-
-  .navbar-center:not(:has(.project-chip)),
-  .nav-transport-pill,
-  .nav-tool-btn,
-  .nav-export-wrap,
-  .navbar .nav-divider,
-  .user-chip-guest > span,
-  .user-chip-logged > span {
-    display: none;
-  }
-
-  .project-chip__name {
-    max-width: 55vw;
-  }
-
-  .project-chip .logout-btn {
-    margin-left: auto;
-  }
-
-  .nav-menu-btn {
-    padding: 8px 6px;
-  }
-
-  .btn-login-accent,
-  .btn-logout-link {
-    min-height: 32px;
-    white-space: nowrap;
-  }
-
-  /* Clear of the parts button in the corner */
-}
-
-@media (max-width: 440px) {
-  .navbar-brand > span {
-    display: none;
-  }
 }
 
 @media (max-width: 480px) {
@@ -1276,26 +793,6 @@
 .react-flow__node-input.selectable.selected,
 .react-flow__node-output.selectable.selected {
   box-shadow: none;
-}
-
-/* ---------- Auth splash + user chip ---------- */
-
-.user-chip {
-  gap: 0.5rem;
-}
-
-.logout-btn {
-  background: transparent;
-  border: none;
-  color: var(--problem-text);
-  font-size: 0.7rem;
-  font-weight: 700;
-  cursor: pointer;
-  padding: 0.15rem 0.3rem;
-}
-
-.logout-btn:hover {
-  text-decoration: underline;
 }
 
 /* ---------- Camera capture modal ---------- */
@@ -1529,33 +1026,6 @@
 }
 
 /* Navbar terminal toggle (button styled as a stat chip) */
-
-/* ---------- Active project chip + save status ---------- */
-
-.project-chip {
-  gap: 0.4rem;
-  color: var(--text-strong);
-  min-width: 0;
-}
-
-.project-chip .logout-btn {
-  flex-shrink: 0;
-}
-
-.project-chip__name,
-.user-chip__email {
-  max-width: 150px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.save-status {
-  white-space: nowrap;
-  font-family: var(--font-interface);
-  font-size: 0.62rem;
-  color: var(--text-body);
-}
 
 /* Shown while two versions of a project need a choice */
 .conflict-bar {

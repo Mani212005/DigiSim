@@ -336,6 +336,10 @@ export function CircuitHealthBar({
           </span>
         )}
 
+        <span>
+          {nodes.length} {nodes.length === 1 ? 'part' : 'parts'}
+        </span>
+
         <span className="transistor-region-summary" data-testid="health-transistor-regions">
           {regions.summaryText}
         </span>

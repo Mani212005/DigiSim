@@ -1,0 +1,56 @@
+/**
+ * @file shellActions.ts
+ * @description Everything the header and the command bar can do, so that both offer the same things.
+ */
+
+import type { Theme } from '../../ui/useTheme';
+import type { LibraryComponent, TechNode } from '../../types';
+
+export interface ShellActions {
+  isRunning: boolean;
+  toggleRun: () => void;
+  step: () => void;
+  restart: () => void;
+
+  /** Left out when there is nothing to undo or redo. */
+  undo?: () => void;
+  redo?: () => void;
+
+  openProjects: () => void;
+  /** Only with an open project. */
+  openInventory?: () => void;
+  closeProject?: () => void;
+  openExamples: () => void;
+  importNetlist: () => void;
+  exportJson: () => void;
+  exportSpice: () => void;
+  exportSpectre: () => void;
+  exportGerber: () => void;
+  clearCanvas: () => void;
+
+  addPart: (type: string, label: string, data?: Record<string, unknown>) => void;
+  boardParts: LibraryComponent[];
+  addBoardPart: (part: LibraryComponent) => void;
+  /** The user's own elements. */
+  elements: readonly { readonly id: string; readonly name: string }[];
+
+  process: TechNode;
+  setProcess: (process: TechNode) => void;
+
+  toggleNetlist: () => void;
+  toggleTerminal: () => void;
+  toggleAssistant: () => void;
+  toggleBoardView: () => void;
+  toggleWireMode: () => void;
+  toggleProbeMode: () => void;
+  fitView: () => void;
+  /** Only while something that can be opened is selected. */
+  openSelected?: () => void;
+  /** Only while an element is open. */
+  leaveElement?: () => void;
+
+  openGuide: () => void;
+  openShortcuts: () => void;
+  theme: Theme;
+  toggleTheme: () => void;
+}

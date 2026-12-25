@@ -71,7 +71,7 @@ test('when two tabs changed it, both circuits are kept and can be compared', () 
   expect(screen.getByText(/the other version has 8 parts/i)).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: /show the other version/i }));
-  expect(screen.getByText('8 Nodes')).toBeInTheDocument();
+  expect(screen.getByText('8 parts')).toBeInTheDocument();
   expect(partsKept()).toBe(8);
   expect(screen.getByText(/the other version has 5 parts/i)).toBeInTheDocument();
 

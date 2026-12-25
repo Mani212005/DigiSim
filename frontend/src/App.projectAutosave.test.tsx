@@ -63,9 +63,15 @@ const waitPastAutosave = (): Promise<void> =>
 /** Open the "Demo" project through the File menu, as a user would. */
 async function openDemoProject(): Promise<void> {
   fireEvent.click(screen.getByRole('button', { name: /file/i }));
-  fireEvent.click(screen.getByRole('button', { name: /projects manager/i }));
+  fireEvent.click(screen.getByRole('button', { name: 'Projects' }));
   fireEvent.click(await screen.findByRole('button', { name: /^demo/i }));
   await screen.findByText('Saved');
+}
+
+/** Pick an action from the command bar, as a user would. */
+function runCommand(name: string): void {
+  fireEvent.focus(screen.getByRole('combobox', { name: 'Add a part or run a command' }));
+  fireEvent.click(screen.getByRole('option', { name }));
 }
 
 /** Enter the INVERTER cell exactly like its "Push / Drill Down" button does. */
@@ -174,7 +180,7 @@ test('edits inside a cell are refused with a visible message', async () => {
   // Back at the top level the root circuit is exactly what was opened.
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   expect(screen.queryByText(/ready-made cell: you can look/i)).not.toBeInTheDocument();
-  expect(screen.getByText('2 Nodes')).toBeInTheDocument();
+  expect(screen.getByText('2 parts')).toBeInTheDocument();
   await waitPastAutosave();
   for (const call of mockApi.update.mock.calls) {
     expect(savedIds(call)).toEqual(['101', '102']);
@@ -208,7 +214,7 @@ test('opening a project resets the cell navigation', async () => {
   await openDemoProject();
   await waitFor(() => expect(screen.queryByText(/ready-made cell: you can look/i)).not.toBeInTheDocument());
   expect(mockApi.get).toHaveBeenCalledTimes(2);
-  expect(screen.getByText('2 Nodes')).toBeInTheDocument();
+  expect(screen.getByText('2 parts')).toBeInTheDocument();
 });
 
 test('Clear Canvas asks before replacing an open project', async () => {
@@ -218,7 +224,7 @@ test('Clear Canvas asks before replacing an open project', async () => {
 
   fireEvent.click(screen.getByRole('button', { name: /^clear canvas$/i }));
   expect(confirm).toHaveBeenCalledWith(expect.stringContaining('project "Demo"'));
-  expect(screen.getByText('2 Nodes')).toBeInTheDocument();
+  expect(screen.getByText('2 parts')).toBeInTheDocument();
   await waitPastAutosave();
   for (const call of mockApi.update.mock.calls) {
     expect(savedIds(call)).toEqual(['101', '102']);
@@ -226,7 +232,7 @@ test('Clear Canvas asks before replacing an open project', async () => {
 
   confirm.mockReturnValue(true);
   fireEvent.click(screen.getByRole('button', { name: /^clear canvas$/i }));
-  expect(screen.getByText('0 Nodes')).toBeInTheDocument();
+  expect(screen.getByText('0 parts')).toBeInTheDocument();
   await waitFor(() =>
     expect(savedIds(mockApi.update.mock.calls[mockApi.update.mock.calls.length - 1])).toEqual([]),
     { timeout: 3000 }
@@ -238,10 +244,10 @@ test('loading an example asks before replacing an open project', async () => {
   render(<App />);
   await openDemoProject();
 
-  fireEvent.click(screen.getByRole('button', { name: /examples/i }));
+  runCommand('Examples');
   fireEvent.click(screen.getAllByRole('button', { name: /load into canvas/i })[0]);
   expect(confirm).toHaveBeenCalledWith(expect.stringContaining('project "Demo"'));
-  expect(screen.getByText('2 Nodes')).toBeInTheDocument();
+  expect(screen.getByText('2 parts')).toBeInTheDocument();
 });
 
 test('cancelling a DigiCopilot apply keeps the project and reports nothing synthesized', async () => {
@@ -249,12 +255,12 @@ test('cancelling a DigiCopilot apply keeps the project and reports nothing synth
   render(<App />);
   await openDemoProject();
 
-  fireEvent.click(screen.getByRole('button', { name: /digicopilot/i }));
+  runCommand('DigiCopilot');
   fireEvent.click(screen.getByRole('button', { name: /^synthesize$/i }));
 
   expect(confirm).toHaveBeenCalledWith(expect.stringContaining('project "Demo"'));
   expect(screen.queryByText(/synthesized/i)).not.toBeInTheDocument();
-  expect(screen.getByText('2 Nodes')).toBeInTheDocument();
+  expect(screen.getByText('2 parts')).toBeInTheDocument();
 });
 
 test('accepting a DigiCopilot apply replaces the project and reports it', async () => {
@@ -262,11 +268,11 @@ test('accepting a DigiCopilot apply replaces the project and reports it', async 
   render(<App />);
   await openDemoProject();
 
-  fireEvent.click(screen.getByRole('button', { name: /digicopilot/i }));
+  runCommand('DigiCopilot');
   fireEvent.click(screen.getByRole('button', { name: /^synthesize$/i }));
 
   expect(screen.getByText(/synthesized cmos inverter schematic/i)).toBeInTheDocument();
-  expect(screen.getByText('6 Nodes')).toBeInTheDocument();
+  expect(screen.getByText('6 parts')).toBeInTheDocument();
 });
 
 /** Look inside an element, as a double-click on it does. */
@@ -295,7 +301,7 @@ test('simulation controls stay live inside a cell and are never saved', async ()
   fireEvent.click(screen.getByRole('button', { name: /silicon primitives/i }));
   fireEvent.click(screen.getByRole('button', { name: /add nmos transistor/i }));
   expect(screen.getByRole('alert')).toHaveTextContent(/ready-made cell cannot be changed/i);
-  expect(screen.getByText('6 Nodes')).toBeInTheDocument();
+  expect(screen.getByText('6 parts')).toBeInTheDocument();
 
   await waitPastAutosave();
   fireEvent.click(screen.getByText('Main circuit'));
@@ -316,7 +322,7 @@ test('a value edited inside a cell is refused and never reaches undo', async () 
   expect(screen.getByRole('alert')).toHaveTextContent(/ready-made cell cannot be changed/i);
   fireEvent.click(screen.getByText('Main circuit'));
   fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
-  expect(screen.getByText('2 Nodes')).toBeInTheDocument();
+  expect(screen.getByText('2 parts')).toBeInTheDocument();
 });
 
 test('undo after opening a project never restores the previous canvas', async () => {
@@ -324,10 +330,10 @@ test('undo after opening a project never restores the previous canvas', async ()
   fireEvent.click(screen.getByRole('button', { name: /silicon primitives/i }));
   fireEvent.click(screen.getByRole('button', { name: /add nmos transistor/i }));
   await openDemoProject();
-  expect(screen.getByText('2 Nodes')).toBeInTheDocument();
+  expect(screen.getByText('2 parts')).toBeInTheDocument();
 
   fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
-  expect(screen.getByText('2 Nodes')).toBeInTheDocument();
+  expect(screen.getByText('2 parts')).toBeInTheDocument();
   await waitPastAutosave();
   for (const call of mockApi.update.mock.calls) {
     expect(savedIds(call)).toEqual(['101', '102']);
@@ -352,9 +358,9 @@ test('undo after Clear Canvas never reuses an existing node id', async () => {
   addNmos();
   clearCanvas();
   fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
-  expect(screen.getByText('2 Nodes')).toBeInTheDocument();
+  expect(screen.getByText('2 parts')).toBeInTheDocument();
   addNmos();
-  expect(screen.getByText('3 Nodes')).toBeInTheDocument();
+  expect(screen.getByText('3 parts')).toBeInTheDocument();
 
   await waitFor(
     () => {
@@ -388,7 +394,7 @@ test('double-clicking a transistor inside a cell shows the refusal, not the edit
 
 /** Run DigiCopilot's "AI Routing" auto-placement, as a user would. */
 function runCopilotAutoRoute(): void {
-  fireEvent.click(screen.getByRole('button', { name: /digicopilot/i }));
+  runCommand('DigiCopilot');
   fireEvent.click(screen.getByRole('button', { name: /ai routing/i }));
   fireEvent.click(screen.getByRole('button', { name: /run ai auto-placement/i }));
 }
@@ -476,7 +482,7 @@ describe("the user's own elements", () => {
     fireEvent.click(screen.getByRole('button', { name: /add nmos transistor/i }));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    expect(screen.getByText('3 Nodes')).toBeInTheDocument();
+    expect(screen.getByText('3 parts')).toBeInTheDocument();
     expect(findElement('own')?.subcircuit.nodes).toHaveLength(4);
 
     await waitPastAutosave();
@@ -490,12 +496,12 @@ describe("the user's own elements", () => {
     fireEvent.click(screen.getByRole('button', { name: /add nmos transistor/i }));
     drillInto('own');
     fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
-    expect(screen.getByText('3 Nodes')).toBeInTheDocument();
+    expect(screen.getByText('3 parts')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /add pmos transistor/i }));
     fireEvent.click(screen.getByRole('button', { name: 'Main circuit' }));
-    expect(screen.getByText('4 Nodes')).toBeInTheDocument();
+    expect(screen.getByText('4 parts')).toBeInTheDocument();
     fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
-    expect(screen.getByText('3 Nodes')).toBeInTheDocument();
+    expect(screen.getByText('3 parts')).toBeInTheDocument();
     expect(findElement('own')?.subcircuit.nodes).toHaveLength(4);
   });
 
@@ -506,7 +512,7 @@ describe("the user's own elements", () => {
     fireEvent.click(screen.getByText('My Library'));
     fireEvent.click(screen.getByRole('button', { name: 'Add Mine' }));
     expect(screen.getByRole('alert')).toHaveTextContent('An element cannot contain itself.');
-    expect(screen.getByText('3 Nodes')).toBeInTheDocument();
+    expect(screen.getByText('3 parts')).toBeInTheDocument();
   });
 
   test('changes are kept when the tab closes while one is open', async () => {

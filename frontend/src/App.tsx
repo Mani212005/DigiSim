@@ -9,8 +9,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ReactFlow, {
   MiniMap,
-  ControlButton,
-  Controls,
   Background,
   BackgroundVariant,
   ConnectionMode,
@@ -53,6 +51,8 @@ import { changePart, unifySupplies } from './logic/wiring/supplies';
 
 import { useCanvasSimulation } from './hooks/useCanvasSimulation';
 import { useAuth } from './hooks/useAuth';
+import { Icon } from './ui/Icon';
+import { useTheme } from './ui/useTheme';
 import { useLibrary } from './hooks/useLibrary';
 import ElementPath from './components/ElementPath';
 import { OtherDraftBar } from './components/OtherDraftBar';
@@ -69,8 +69,11 @@ import DigiCopilotPanel from './components/hud/DigiCopilotPanel';
 import Pcb3DViewer from './components/canvas/Pcb3DViewer';
 import CircuitGalleryModal from './components/showcase/CircuitGalleryModal';
 import InteractiveTourModal from './components/onboarding/InteractiveTourModal';
-import CommandPaletteModal from './components/palette/CommandPaletteModal';
-import HotkeyCheatsheetModal, { HotkeyFloatingTrigger } from './components/hud/HotkeyCheatsheetModal';
+import { CommandBar } from './components/shell/CommandBar';
+import { Header } from './components/shell/Header';
+import { ZoomControls } from './components/shell/ZoomControls';
+import type { ShellActions } from './components/shell/shellActions';
+import HotkeyCheatsheetModal from './components/hud/HotkeyCheatsheetModal';
 import ComponentPropertiesModal from './components/hud/ComponentPropertiesModal';
 import { exportNetlist, placeNetlist } from './logic/netlistIO';
 import { downloadGerberFile } from './logic/gerberExport';
@@ -124,6 +127,9 @@ const AUTOSAVE_MAX_WAIT_MS = 10000;
 /** Wait before trying a failed save again. */
 const RETRY_MS = 8000;
 
+/** A circuit of more parts than this gets a small map in the corner. */
+const MAP_FROM_PARTS = 12;
+
 /** Shown when an edit is attempted while viewing the inside of a ready-made cell. */
 const CELL_READ_ONLY_MESSAGE =
   'A ready-made cell cannot be changed. You can try its inputs and switches. Go back to the main circuit to edit.';
@@ -134,19 +140,6 @@ const USED_NOT_EDITED: ReadonlySet<string> = new Set(['value', 'closed', 'percen
 /** Canvas changes that only reflect selection or measured size, never an edit. */
 const isViewOnlyChange = (change: NodeChange | EdgeChange): boolean =>
   change.type === 'select' || change.type === 'dimensions';
-
-/**
- * Human-readable label for the project autosave indicator.
- * @param status - Current autosave state
- * @returns Short label, or empty when there is nothing to report
- */
-const describeSaveStatus = (status: SaveStatus): string => {
-  if (status === 'saving') return 'Saving…';
-  if (status === 'saved') return 'Saved';
-  if (status === 'error') return 'Not saved yet';
-  if (status === 'conflict') return 'Changed elsewhere';
-  return '';
-};
 
 /** Sidebar palette definition: gate chips rendered with their schematic glyphs. */
 /** Analog parts palette: chip metadata + fresh-node parameter defaults. */
@@ -284,15 +277,14 @@ function App(): React.ReactElement {
   const [touchSelectMode, setTouchSelectMode] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   // Desktop toolbox: pinned = stays in layout; peek = hover overlay via ☰.
-  const [sidebarPinned, setSidebarPinned] = useState(true);
+  const [sidebarPinned, setSidebarPinned] = useState(false);
   const [sidebarPeek, setSidebarPeek] = useState(false);
   const [sidebarWidth, setSidebarWidth] = useState(250);
   const [sidebarView, setSidebarView] = useState<SidebarView>('menu');
   const [partsTab, setPartsTab] = useState<PartsTab>('silicon');
   const sidebarPeekTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [terminalOpen, setTerminalOpen] = useState(false);
-  // On a phone the netlist covers the canvas, so it starts closed there.
-  const [netlistOpen, setNetlistOpen] = useState(() => window.innerWidth > 768);
+  const [netlistOpen, setNetlistOpen] = useState(false);
   const [copilotOpen, setCopilotOpen] = useState(false);
   const [pcb3dOpen, setPcb3dOpen] = useState(false);
   const [netlistImportOpen, setNetlistImportOpen] = useState(false);
@@ -300,12 +292,12 @@ function App(): React.ReactElement {
   const [inventoryOpen, setInventoryOpen] = useState(false);
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
-  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [hotkeyCheatsheetOpen, setHotkeyCheatsheetOpen] = useState(false);
   const [propModalOpen, setPropModalOpen] = useState(false);
   const [selectedPropNode, setSelectedPropNode] = useState<DigiNode | null>(null);
-  const [exportDropdownOpen, setExportDropdownOpen] = useState(false);
-  const [activeMenu, setActiveMenu] = useState<'file' | 'simulate' | 'tools' | 'help' | null>(null);
+  const canvasElement = useRef<HTMLDivElement | null>(null);
+  const commandField = useRef<HTMLInputElement>(null);
+  const [theme, toggleTheme] = useTheme();
   const [activeTechNode, setActiveTechNode] = useState<TechNode>('180nm');
   const [isSimulating, setIsSimulating] = useState(true);
   const [wireMode, setWireMode] = useState(false);
@@ -368,21 +360,18 @@ function App(): React.ReactElement {
     const name =
       activeProject?.name.replace(/[^\w\- ]+/g, '').trim() || 'digisim_circuit';
     downloadSpiceNetlist(nodes, edges, name);
-    setExportDropdownOpen(false);
   }, [nodes, edges, activeProject]);
 
   const handleSpectreExport = useCallback(() => {
     const name =
       activeProject?.name.replace(/[^\w\- ]+/g, '').trim() || 'digisim_circuit';
     downloadSpectreNetlist(nodes, edges, name);
-    setExportDropdownOpen(false);
   }, [nodes, edges, activeProject]);
 
   const handleGerberExport = useCallback(() => {
     const name =
       activeProject?.name.replace(/[^\w\- ]+/g, '').trim() || 'digisim_top_copper';
     downloadGerberFile(nodes, edges, name);
-    setExportDropdownOpen(false);
   }, [nodes, edges, activeProject]);
 
   useEffect(() => {
@@ -398,16 +387,6 @@ function App(): React.ReactElement {
     window.addEventListener('digisim:open-node-properties', handleOpenProps);
     return () => window.removeEventListener('digisim:open-node-properties', handleOpenProps);
   }, [nodes, refuseCellEdit]);
-
-  // Close menus when clicking outside
-  useEffect(() => {
-    const closeMenus = () => {
-      setActiveMenu(null);
-      setExportDropdownOpen(false);
-    };
-    window.addEventListener('click', closeMenus);
-    return () => window.removeEventListener('click', closeMenus);
-  }, []);
 
   // Check on initial mount whether the user has completed the onboarding tour
 
@@ -496,6 +475,13 @@ function App(): React.ReactElement {
     step();
   };
 
+  /** A spot near the middle of what is in view, for a part that was not dropped somewhere. */
+  const spotInView = useCallback((): { x: number; y: number } => {
+    const { left = 0, top = 0, width = 0, height = 0 } = canvasElement.current?.getBoundingClientRect() ?? {};
+    const at = { x: left + width * (0.3 + 0.4 * Math.random()), y: top + height * (0.2 + 0.4 * Math.random()) };
+    return rfInstance?.screenToFlowPosition(at) ?? at;
+  }, [rfInstance]);
+
   const addNode = useCallback(
     (
       type: string,
@@ -506,7 +492,7 @@ function App(): React.ReactElement {
       if (refuseCellEdit()) return;
       const newNode: DigiNode = {
         id: newId(),
-        position: position || { x: 120 + Math.random() * 200, y: 80 + Math.random() * 220 },
+        position: position ?? spotInView(),
         data: { label, value: 0, ...ANALOG_DEFAULT_DATA[type], ...extraData },
         type,
       };
@@ -517,7 +503,7 @@ function App(): React.ReactElement {
       checkpoint();
       setNodes((nds) => unifySupplies(nds.concat(newNode)));
     },
-    [setNodes, refuseCellEdit, checkpoint, wouldContainItself]
+    [setNodes, refuseCellEdit, checkpoint, wouldContainItself, spotInView]
   );
 
   /**
@@ -532,8 +518,7 @@ function App(): React.ReactElement {
       const nodeId = newId();
       const newNode: DigiNode = {
         id: nodeId,
-        position:
-          position || { x: 160 + Math.random() * 240, y: 90 + Math.random() * 200 },
+        position: position ?? spotInView(),
         type: 'hardware',
         data: {
           label: component.canonical_name,
@@ -558,7 +543,7 @@ function App(): React.ReactElement {
           .catch(() => {});
       }
     },
-    [setNodes, libraryApi, updateNodeData, refuseCellEdit, checkpoint]
+    [setNodes, libraryApi, updateNodeData, refuseCellEdit, checkpoint, spotInView]
   );
 
   /**
@@ -924,7 +909,6 @@ function App(): React.ReactElement {
     onProblem: setNotice,
   });
 
-  const canvasElement = useRef<HTMLDivElement | null>(null);
   const { guide, onPointerDown, connection } = useWiring({
     canvas: canvasElement,
     flow: rfInstance,
@@ -950,7 +934,7 @@ function App(): React.ReactElement {
     if (hasMoved) checkpoint(before);
   }, [checkpoint]);
 
-  // Global Keyboard Shortcuts (Cmd+K, Cmd+J, Cmd+Z, Cmd+Shift+Z, Cmd+D, Delete, Space, ?, W, P, Esc)
+  // Global Keyboard Shortcuts (Cmd+J, Cmd+Z, Cmd+Shift+Z, Cmd+D, Delete, Space, ?, W, P, Esc)
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       const target = event.target as HTMLElement | null;
@@ -960,13 +944,6 @@ function App(): React.ReactElement {
           target.tagName === 'TEXTAREA' ||
           target.tagName === 'SELECT' ||
           target.isContentEditable);
-
-      // Cmd+K / Ctrl+K: Command Palette
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault();
-        setCommandPaletteOpen((open) => !open);
-        return;
-      }
 
       // Ctrl/Cmd+J toggles the bottom terminal (like a code editor).
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'j') {
@@ -999,14 +976,12 @@ function App(): React.ReactElement {
         event.preventDefault();
         setHotkeyCheatsheetOpen((open) => !open);
       } else if (event.key === 'Escape') {
-        if (commandPaletteOpen) {
-          setCommandPaletteOpen(false);
-        } else if (hotkeyCheatsheetOpen) {
+        if (hotkeyCheatsheetOpen) {
           setHotkeyCheatsheetOpen(false);
         } else if (path.length > 0) {
           leaveTo(path.length - 1);
         }
-      } else if (event.code === 'Space') {
+      } else if (event.code === 'Space' && !target?.closest('button')) {
         event.preventDefault();
         setIsSimulating((sim) => !sim);
       } else if (event.key.toLowerCase() === 'w') {
@@ -1020,7 +995,6 @@ function App(): React.ReactElement {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [
-    commandPaletteOpen,
     hotkeyCheatsheetOpen,
     path.length,
     leaveTo,
@@ -1106,416 +1080,59 @@ function App(): React.ReactElement {
 
   const liveEdges = useMemo(() => drawnWires(nodes, edges, guide?.edgeId), [nodes, edges, guide?.edgeId]);
 
-  // In the Export dropdown, and in the File menu where the header has no room for it.
-  const exportItems = (
-    <>
-      <button
-        type="button"
-        className="nav-dropdown-item"
-        onClick={handleNetlistExport}
-      >
-        <span>📄 Export JSON Netlist</span>
-      </button>
-      <button
-        type="button"
-        className="nav-dropdown-item"
-        onClick={handleSpiceExport}
-      >
-        <span>⚡ Export SPICE (.cir)</span>
-      </button>
-      <button
-        type="button"
-        className="nav-dropdown-item"
-        onClick={handleSpectreExport}
-      >
-        <span>🏛 Export Cadence Spectre</span>
-      </button>
-      <div className="nav-dropdown-sep" />
-      <button
-        type="button"
-        className="nav-dropdown-item"
-        onClick={handleGerberExport}
-      >
-        <span>🖨 Export Gerber RS-274X</span>
-      </button>
-    </>
-  );
+  const selectedCell = selectedParts.length === 1 && selectedParts[0].type === 'subckt' ? selectedParts[0] : undefined;
+  const actions: ShellActions = {
+    isRunning: isSimulating,
+    toggleRun: () => setIsSimulating((running) => !running),
+    step: stepSimulation,
+    restart,
+    undo: canUndo ? undo : undefined,
+    redo: canRedo ? redo : undefined,
+    openProjects: () => setProjectsOpen(true),
+    openInventory: activeProject ? () => setInventoryOpen(true) : undefined,
+    closeProject: activeProject ? closeProject : undefined,
+    openExamples: () => setGalleryOpen(true),
+    importNetlist: () => setNetlistImportOpen(true),
+    exportJson: handleNetlistExport,
+    exportSpice: handleSpiceExport,
+    exportSpectre: handleSpectreExport,
+    exportGerber: handleGerberExport,
+    clearCanvas,
+    addPart: (type, label, data) => addNode(type, label, undefined, data),
+    boardParts: libraryComponents,
+    addBoardPart: addHardwareNode,
+    elements: libraryElements,
+    process: activeTechNode,
+    setProcess: handleSwitchPDK,
+    toggleNetlist: () => setNetlistOpen((open) => !open),
+    toggleTerminal: () => setTerminalOpen((open) => !open),
+    toggleAssistant: () => setCopilotOpen((open) => !open),
+    toggleBoardView: () => setPcb3dOpen((open) => !open),
+    toggleWireMode: () => setWireMode((on) => !on),
+    toggleProbeMode: () => setProbeMode((on) => !on),
+    fitView: fitCanvas,
+    openSelected: selectedCell && (() => {
+      const { cellName = 'INVERTER', params = {} } = selectedCell.data;
+      window.dispatchEvent(new CustomEvent('digisim:drilldown', { detail: { cellName, params } }));
+    }),
+    leaveElement: path.length > 0 ? () => leaveTo(path.length - 1) : undefined,
+    openGuide: () => setTourOpen(true),
+    openShortcuts: () => setHotkeyCheatsheetOpen(true),
+    theme,
+    toggleTheme,
+  };
 
   return (
     <div className="app-container">
-      <header className="navbar">
-        {/* Left Section: Brand & Toolbar Menus */}
-        <div className="navbar-left">
-          <div className="navbar-brand" title="DigiSim Virtuoso EDA Workstation">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-              <rect x="3" y="3" width="18" height="18" rx="3" />
-              <path d="M9 3v18M15 3v18" />
-            </svg>
-            <span>DigiSim</span>
-            <span className="brand-tag">v2.0 Pro</span>
-          </div>
-
-          <div className="nav-divider" />
-
-          {/* Professional Menu Toolbar Dropdowns */}
-          <nav className="nav-menu-bar" onClick={(e) => e.stopPropagation()}>
-            {/* File Menu */}
-            <div className="nav-menu-item">
-              <button
-                type="button"
-                className={`nav-menu-btn ${activeMenu === 'file' ? 'nav-menu-btn--active' : ''}`}
-                onClick={() => setActiveMenu((m) => (m === 'file' ? null : 'file'))}
-              >
-                File <span className="nav-menu-arrow">▾</span>
-              </button>
-              {activeMenu === 'file' && (
-                <div className="nav-dropdown">
-                  <button
-                    type="button"
-                    className="nav-dropdown-item"
-                    onClick={() => {
-                      setNetlistImportOpen(true);
-                      setActiveMenu(null);
-                    }}
-                  >
-                    <span>📥 Import Netlist</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="nav-dropdown-item"
-                    onClick={() => {
-                      setProjectsOpen(true);
-                      setActiveMenu(null);
-                    }}
-                  >
-                    <span>📁 Projects Manager</span>
-                  </button>
-                  {activeProject && (
-                    <button
-                      type="button"
-                      className="nav-dropdown-item"
-                      onClick={() => {
-                        setInventoryOpen(true);
-                        setActiveMenu(null);
-                      }}
-                    >
-                      <span>🧾 Project Inventory</span>
-                    </button>
-                  )}
-                  <div className="nav-dropdown-narrow" onClick={() => setActiveMenu(null)}>
-                    <div className="nav-dropdown-sep" />
-                    {exportItems}
-                  </div>
-                  <div className="nav-dropdown-sep" />
-                  <button
-                    type="button"
-                    className="nav-dropdown-item"
-                    onClick={() => {
-                      clearCanvas();
-                      setActiveMenu(null);
-                    }}
-                  >
-                    <span>🗑 Clear Canvas</span>
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {/* Simulate Menu */}
-            <div className="nav-menu-item">
-              <button
-                type="button"
-                className={`nav-menu-btn ${activeMenu === 'simulate' ? 'nav-menu-btn--active' : ''}`}
-                onClick={() => setActiveMenu((m) => (m === 'simulate' ? null : 'simulate'))}
-              >
-                Simulate <span className="nav-menu-arrow">▾</span>
-              </button>
-              {activeMenu === 'simulate' && (
-                <div className="nav-dropdown">
-                  <button
-                    type="button"
-                    className="nav-dropdown-item"
-                    onClick={() => {
-                      setIsSimulating((s) => !s);
-                      setActiveMenu(null);
-                    }}
-                  >
-                    <span>{isSimulating ? '⏸ Pause Simulation' : '▶ Run Simulation'}</span>
-                    <span className="nav-dropdown-kbd">Space</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="nav-dropdown-item"
-                    onClick={() => {
-                      stepSimulation();
-                      setActiveMenu(null);
-                    }}
-                  >
-                    <span>⏭ Single Step</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="nav-dropdown-item"
-                    onClick={() => {
-                      restart();
-                      setActiveMenu(null);
-                    }}
-                  >
-                    <span>↺ Reset Simulation</span>
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {/* Tools Menu */}
-            <div className="nav-menu-item">
-              <button
-                type="button"
-                className={`nav-menu-btn ${activeMenu === 'tools' ? 'nav-menu-btn--active' : ''}`}
-                onClick={() => setActiveMenu((m) => (m === 'tools' ? null : 'tools'))}
-              >
-                Tools <span className="nav-menu-arrow">▾</span>
-              </button>
-              {activeMenu === 'tools' && (
-                <div className="nav-dropdown">
-                  <button
-                    type="button"
-                    className="nav-dropdown-item"
-                    onClick={() => {
-                      setCommandPaletteOpen(true);
-                      setActiveMenu(null);
-                    }}
-                  >
-                    <span>⌘ Command Palette</span>
-                    <span className="nav-dropdown-kbd">⌘K</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="nav-dropdown-item"
-                    onClick={() => {
-                      setCopilotOpen((o) => !o);
-                      setActiveMenu(null);
-                    }}
-                  >
-                    <span>🤖 DigiCopilot AI</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="nav-dropdown-item"
-                    onClick={() => {
-                      setPcb3dOpen((o) => !o);
-                      setActiveMenu(null);
-                    }}
-                  >
-                    <span>🧊 3D PCB View</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="nav-dropdown-item"
-                    onClick={() => {
-                      setTerminalOpen((o) => !o);
-                      setActiveMenu(null);
-                    }}
-                  >
-                    <span>⌘ Interactive Terminal</span>
-                    <span className="nav-dropdown-kbd">Ctrl+J</span>
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {/* Help Menu */}
-            <div className="nav-menu-item">
-              <button
-                type="button"
-                className={`nav-menu-btn ${activeMenu === 'help' ? 'nav-menu-btn--active' : ''}`}
-                onClick={() => setActiveMenu((m) => (m === 'help' ? null : 'help'))}
-              >
-                Help <span className="nav-menu-arrow">▾</span>
-              </button>
-              {activeMenu === 'help' && (
-                <div className="nav-dropdown">
-                  <button
-                    type="button"
-                    className="nav-dropdown-item"
-                    onClick={() => {
-                      setGalleryOpen(true);
-                      setActiveMenu(null);
-                    }}
-                  >
-                    <span>🚀 Examples Showcase</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="nav-dropdown-item"
-                    onClick={() => {
-                      setTourOpen(true);
-                      setActiveMenu(null);
-                    }}
-                  >
-                    <span>💡 60-Sec Interactive Guide</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="nav-dropdown-item"
-                    onClick={() => {
-                      setHotkeyCheatsheetOpen(true);
-                      setActiveMenu(null);
-                    }}
-                  >
-                    <span>⌨ Keyboard Shortcuts</span>
-                    <span className="nav-dropdown-kbd">?</span>
-                  </button>
-                </div>
-              )}
-            </div>
-          </nav>
-        </div>
-
-        {/* Center Section: Transport Controls & Status */}
-        <div className="navbar-center">
-          <div className="nav-transport-pill">
-            <button
-              type="button"
-              className={`nav-transport-btn ${isSimulating ? 'nav-transport-btn--run' : 'nav-transport-btn--paused'}`}
-              onClick={() => setIsSimulating((sim) => !sim)}
-              title="Run / Pause Simulation (Space)"
-            >
-              {isSimulating ? (
-                <>
-                  <span className="pulse-dot" />
-                  <span>Running</span>
-                </>
-              ) : (
-                <>
-                  <span>▶</span>
-                  <span>Run</span>
-                </>
-              )}
-            </button>
-            <button
-              type="button"
-              className="nav-transport-btn"
-              onClick={stepSimulation}
-              title="Single Time Step"
-            >
-              ⏭
-            </button>
-            <button
-              type="button"
-              className="nav-transport-btn"
-              onClick={restart}
-              title="Reset Simulation (↺)"
-            >
-              ↺
-            </button>
-          </div>
-
-          <div className="stat-chip" title="Canvas Elements Count">
-            <span>{nodes.length} Nodes</span>
-          </div>
-
-          {activeProject && (
-            <span className="stat-chip project-chip" title="Active Project">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" /></svg>
-              <span className="project-chip__name" title={activeProject.name}>{activeProject.name}</span>
-              {saveStatus !== 'idle' && (
-                <span className="save-status" title="Project save status">
-                  {describeSaveStatus(saveStatus)}
-                </span>
-              )}
-              <button
-                className="logout-btn"
-                onClick={closeProject}
-                title="Close Project"
-              >
-                ✕
-              </button>
-            </span>
-          )}
-        </div>
-
-        {/* Right Section: Quick Triggers, Export Dropdown, and User Profile */}
-        <div className="navbar-right">
-          <button
-            type="button"
-            className="nav-tool-btn nav-tool-btn--showcase"
-            onClick={() => setGalleryOpen(true)}
-            title="Explore 1-click playable example circuits"
-          >
-            🚀 Examples
-          </button>
-
-          <button
-            type="button"
-            className={`nav-tool-btn nav-tool-btn--copilot ${copilotOpen ? 'nav-tool-btn--active' : ''}`}
-            onClick={() => setCopilotOpen((o) => !o)}
-            title="DigiCopilot AI EDA Assistant"
-          >
-            🤖 DigiCopilot
-          </button>
-
-          <button
-            type="button"
-            className={`nav-tool-btn nav-tool-btn--optional ${pcb3dOpen ? 'nav-tool-btn--active' : ''}`}
-            onClick={() => setPcb3dOpen((o) => !o)}
-            title="Interactive 3D PCB View"
-          >
-            🧊 3D PCB
-          </button>
-
-          <button
-            type="button"
-            className="nav-tool-btn nav-tool-btn--optional"
-            onClick={() => setCommandPaletteOpen(true)}
-            title="Command Palette (⌘K / Ctrl+K)"
-          >
-            ⌘K
-          </button>
-
-          <div className="nav-divider" />
-
-          {/* Export Dropdown on Side */}
-          <div className="nav-export-wrap" onClick={(e) => e.stopPropagation()}>
-            <button
-              type="button"
-              className="nav-export-btn"
-              onClick={() => setExportDropdownOpen((o) => !o)}
-              title="Export Circuit Netlists and Manufacturing Files"
-            >
-              <span>Export</span>
-              <span className="nav-menu-arrow">▾</span>
-            </button>
-            {exportDropdownOpen && (
-              <div className="nav-dropdown" style={{ right: 0, left: 'auto' }}>
-                {exportItems}
-              </div>
-            )}
-          </div>
-
-          <div className="nav-divider" />
-
-          {/* User Auth Section */}
-          <div className="nav-user-section">
-            {user ? (
-              <div className="user-chip-logged">
-                <span className="user-chip__email" title={user.email ?? undefined}>👤 {user.email}</span>
-                <button className="btn-logout-link" onClick={signOut} title="Sign out">
-                  Sign out
-                </button>
-              </div>
-            ) : isGuest ? (
-              <div className="user-chip-guest">
-                <span>👤 Guest</span>
-                <button className="btn-login-accent" onClick={openSignIn} title="Sign in or create an account">
-                  Sign in
-                </button>
-              </div>
-            ) : null}
-          </div>
-
-        </div>
-      </header>
+      <Header
+        actions={actions}
+        projectName={activeProject?.name}
+        saveStatus={activeProject ? saveStatus : 'idle'}
+        account={user ? user.email ?? 'Signed in' : undefined}
+        isGuest={isGuest}
+        onSignIn={openSignIn}
+        onSignOut={signOut}
+      />
       {inventoryOpen && activeProject && (
         <InventoryModal
           folderId={activeProject.id}
@@ -1562,49 +1179,17 @@ function App(): React.ReactElement {
           }}
         />
       )}
-      <CommandPaletteModal
-        open={commandPaletteOpen}
-        onClose={() => setCommandPaletteOpen(false)}
-        onAddComponent={(type, label, extra) => addNode(type, label, undefined, extra)}
-        onAddHardwareNode={addHardwareNode}
-        onSwitchPDK={handleSwitchPDK}
-        onRunSimulation={() => setIsSimulating(true)}
-        onStepSimulation={stepSimulation}
-        onResetSimulation={restart}
-        onOpenPcb3D={() => setPcb3dOpen(true)}
-        onOpenCopilot={() => setCopilotOpen(true)}
-        onExportSpice={handleSpiceExport}
-        onExportGerber={handleGerberExport}
-        onExportJson={handleNetlistExport}
-        onToggleTerminal={() => setTerminalOpen((open) => !open)}
-        onToggleWireMode={() => setWireMode((wm) => !wm)}
-        onToggleProbeMode={() => setProbeMode((pm) => !pm)}
-        onDrillDown={() => {
-          const subckt = nodes.find((n) => n.selected && n.type === 'subckt');
-          if (subckt) {
-            const { cellName = 'INVERTER', params = {} } = subckt.data;
-            window.dispatchEvent(new CustomEvent('digisim:drilldown', { detail: { cellName, params } }));
-          }
-        }}
-        onPopHierarchy={() => leaveTo(path.length - 1)}
-        onFitView={() => rfInstance?.fitView({ padding: 0.15 })}
-        onClearCanvas={clearCanvas}
-        onOpenHotkeyCheatsheet={() => setHotkeyCheatsheetOpen(true)}
-        libraryComponents={libraryComponents}
-        activeTechNode={activeTechNode}
-      />
       <HotkeyCheatsheetModal
         open={hotkeyCheatsheetOpen}
         onClose={() => setHotkeyCheatsheetOpen(false)}
-        onOpenCommandPalette={() => setCommandPaletteOpen(true)}
-        onToggleSimulation={() => setIsSimulating((sim) => !sim)}
-        onToggleWireMode={() => setWireMode((wm) => !wm)}
-        onToggleProbeMode={() => setProbeMode((pm) => !pm)}
+        onOpenCommandPalette={() => commandField.current?.focus()}
+        onToggleSimulation={actions.toggleRun}
+        onToggleWireMode={actions.toggleWireMode}
+        onToggleProbeMode={actions.toggleProbeMode}
         onUndo={undo}
-        onPopHierarchy={() => leaveTo(path.length - 1)}
-        onToggleTerminal={() => setTerminalOpen((open) => !open)}
+        onPopHierarchy={actions.leaveElement}
+        onToggleTerminal={actions.toggleTerminal}
       />
-      <HotkeyFloatingTrigger onClick={() => setHotkeyCheatsheetOpen(true)} />
       <div className="content-wrapper">
         <Sidebar
           sidebarOpen={sidebarOpen}
@@ -1644,13 +1229,6 @@ function App(): React.ReactElement {
           )}
           <OtherDraftBar {...otherDraft} />
           <ElementPath path={path} isReadOnly={isReadOnly} onLeaveTo={leaveTo} />
-          <CircuitHealthBar
-            nodes={nodes}
-            edges={edges}
-            paused={!isSimulating}
-            fastestClock={fastestClock}
-            onAutoFix={(fixedNodes, fixedEdges) => editCircuit({ nodes: fixedNodes, edges: fixedEdges })}
-          />
         <div
           ref={canvasElement}
           className="reactflow-wrapper"
@@ -1662,6 +1240,15 @@ function App(): React.ReactElement {
           onTouchEnd={isTouch ? cancelLongPress : undefined}
           style={{ position: 'relative' }}
         >
+          <CircuitHealthBar
+            nodes={nodes}
+            edges={edges}
+            paused={!isSimulating}
+            fastestClock={fastestClock}
+            onAutoFix={(fixedNodes, fixedEdges) => editCircuit({ nodes: fixedNodes, edges: fixedEdges })}
+          />
+          <ZoomControls onFit={fitCanvas} />
+          <CommandBar actions={actions} field={commandField} />
           <InteractiveProbeTooltip nodes={nodes} edges={edges} visible={!guide} />
           <DigiCopilotPanel
             open={copilotOpen}
@@ -1691,7 +1278,7 @@ function App(): React.ReactElement {
               className="select-mode-chip"
               onClick={() => setTouchSelectMode(false)}
             >
-              ▣ Selection mode — tap to exit
+              Selecting. Tap to stop
             </button>
           )}
           {wireMode && (
@@ -1699,7 +1286,7 @@ function App(): React.ReactElement {
               className="select-mode-chip"
               onClick={() => setWireMode(false)}
             >
-              ✎ Wire mode — tap to exit
+              Wire mode. Click to stop
             </button>
           )}
           {probeMode && (
@@ -1707,7 +1294,7 @@ function App(): React.ReactElement {
               className="select-mode-chip"
               onClick={() => setProbeMode(false)}
             >
-              🔍 Probe mode — tap to exit
+              Probe mode. Click to stop
             </button>
           )}
           {!isReadOnly && (
@@ -1743,7 +1330,7 @@ function App(): React.ReactElement {
             <div className="detect-error" role="alert">
               {notice}
               <button className="detect-error-dismiss" aria-label="Dismiss" onClick={() => setNotice(null)}>
-                ✕
+                <Icon name="close" size={14} />
               </button>
             </div>
           )}
@@ -1792,19 +1379,12 @@ function App(): React.ReactElement {
             nodesConnectable={!isReadOnly}
             proOptions={{ hideAttribution: true }}
           >
-            <MiniMap
+            {nodes.length > MAP_FROM_PARTS && <MiniMap
+              position="bottom-left"
               pannable
               zoomable
               nodeClassName={(n) => (n.data?.value === 1 ? 'is-high' : '')}
-            />
-            <Controls>
-              <ControlButton onClick={undo} disabled={!canUndo} title="Undo" aria-label="Undo">
-                <svg viewBox="0 0 24 24"><path d="M12 5a7 7 0 1 1-6.3 10l1.8-.9A5 5 0 1 0 12 7H8v3L3 6l5-4v3z" /></svg>
-              </ControlButton>
-              <ControlButton onClick={redo} disabled={!canRedo} title="Redo" aria-label="Redo">
-                <svg viewBox="0 0 24 24"><path d="M12 5a7 7 0 1 0 6.3 10l-1.8-.9A5 5 0 1 1 12 7h4v3l5-4-5-4v3z" /></svg>
-              </ControlButton>
-            </Controls>
+            />}
             <WireGuide guide={guide} />
             <Background variant={BackgroundVariant.Dots} gap={24} size={1.5} />
           </ReactFlow>
