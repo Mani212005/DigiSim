@@ -120,7 +120,7 @@ const screenshotCapture = process.env.NODE_ENV === 'development'
 const edgeTypes = { wire: WireEdge };
 
 /** Half the size of most parts. */
-const HALF_PART = { x: 45, y: 32 };
+const HALF_PART = { x: 30, y: 22 };
 
 /** Named after what they give, and there are many of each, so nobody looks for one. */
 const SUPPLY_TYPES: ReadonlySet<string> = new Set(['vdd', 'ground']);
