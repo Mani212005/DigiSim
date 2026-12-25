@@ -6,27 +6,96 @@ and SPICE netlist export over JSON-RPC 2.0 stdio protocol.
 """
 
 import base64
+import binascii
+import contextlib
 import json
+import os
+import shutil
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict
 
-# Try importing backend pipeline dependencies
 _BACKEND_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(_BACKEND_DIR))
+_SOLVER_SCRIPT = _BACKEND_DIR.parent / "frontend" / "scripts" / "solveCircuit.js"
+_SOLVER_TIMEOUT_S = 60
 
-try:
-    from pipeline.detector import GateDetector
+# Part names accepted in a netlist, in lower case -> canvas node type.
+_PART_TYPES = {
+    "and": "andGate",
+    "or": "orGate",
+    "not": "notGate",
+    "nand": "nandGate",
+    "nor": "norGate",
+    "xor": "xorGate",
+    "xnor": "xnorGate",
+    "input": "input",
+    "switch": "input",
+    "output": "output",
+    "led": "output",
+    "vsource": "vsource",
+    "ground": "ground",
+    "resistor": "resistor",
+    "potentiometer": "potentiometer",
+    "nmos": "nmos",
+    "pmos": "pmos",
+}
+_PART_TYPES |= {f"{name}gate": node_type for name, node_type in _PART_TYPES.items() if node_type.endswith("Gate")}
+# Terminals of the parts whose wires must name one. Gate outputs, inputs and outputs have a single one.
+_ANALOG_TERMINALS = {
+    "vsource": ("pos", "neg"),
+    "ground": ("gnd",),
+    "resistor": ("a", "b"),
+    "potentiometer": ("a", "b"),
+    "nmos": ("d", "g", "s", "b"),
+    "pmos": ("d", "g", "s", "b"),
+}
+# Netlist fields copied into the part's canvas data.
+_PART_VALUES = ("value", "param", "percent", "techNode", "width", "length", "nf")
 
-    _DETECTOR_AVAILABLE = True
-except ImportError:
-    _DETECTOR_AVAILABLE = False
+
+def _handle(node_id: str, node_type: str, terminal: str, incoming: bool) -> str | None:
+    """
+    Canvas handle for one end of a connection.
+
+    Args:
+        node_id: Part id, for the error message.
+        node_type: Canvas node type of the part.
+        terminal: Terminal named in the netlist, or an empty string.
+        incoming: Whether the connection ends at this part.
+    Returns:
+        Handle id, or None where the part has a single unnamed one.
+    Raises:
+        ValueError: When the terminal is missing or does not exist.
+    """
+    if node_type in _ANALOG_TERMINALS:
+        names = _ANALOG_TERMINALS[node_type]
+        name = terminal or (names[0] if len(names) == 1 else "")
+        if name in names:
+            return f"{'t' if incoming else 's'}:{name}"
+    elif not incoming:
+        if terminal in ("", "out") and node_type != "output":
+            return None
+        names = ("out",) if node_type != "output" else ()
+    elif node_type == "output":
+        if terminal in ("", "a"):
+            return None
+        names = ("a",)
+    else:
+        names = {"input": (), "notGate": ("a",)}.get(node_type, ("a", "b"))
+        name = terminal or (names[0] if len(names) == 1 else "")
+        if name in names:
+            return name
+    raise ValueError(f"The connection {'to' if incoming else 'from'} '{node_id}' must name one of these terminals: {', '.join(names) or 'none, it has no such side'}")
 
 
 def digisim_create_circuit(netlist: Dict[str, Any]) -> Dict[str, Any]:
     """
     Generate a DigiSim schematic (nodes & edges) from a JSON netlist description.
+
+    An unknown part, or a connection to a part or terminal that does not exist, is an error.
     """
     components = netlist.get("components", [])
     connections = netlist.get("connections", [])
@@ -34,28 +103,16 @@ def digisim_create_circuit(netlist: Dict[str, Any]) -> Dict[str, Any]:
 
     nodes = []
     edges = []
+    types: Dict[str, str] = {}
 
     for idx, comp in enumerate(components):
         node_id = str(comp.get("id", idx + 1))
-        raw_type = comp.get("type", "AND").lower()
-        if raw_type.endswith("gate"):
-            node_type = raw_type
-        else:
-            type_map = {
-                "and": "andGate",
-                "or": "orGate",
-                "not": "notGate",
-                "nand": "nandGate",
-                "nor": "norGate",
-                "xor": "xorGate",
-                "xnor": "xnorGate",
-                "input": "input",
-                "switch": "input",
-                "output": "output",
-                "led": "output",
-            }
-            node_type = type_map.get(raw_type, "andGate")
-
+        node_type = _PART_TYPES.get(str(comp.get("type", "")).lower())
+        if node_type is None:
+            return {"status": "error", "error": f"Part '{node_id}' has the unknown type '{comp.get('type')}'. Known types: {', '.join(sorted(_PART_TYPES))}"}
+        types[node_id] = node_type
+        data = {"label": comp.get("label", f"{comp['type']} {node_id}"), "value": 0 if node_type == "input" else None}
+        data |= {key: comp[key] for key in _PART_VALUES if key in comp}
         nodes.append(
             {
                 "id": node_id,
@@ -64,26 +121,29 @@ def digisim_create_circuit(netlist: Dict[str, Any]) -> Dict[str, Any]:
                     "x": comp.get("x", (idx % 4) * 220 + 100),
                     "y": comp.get("y", (idx // 4) * 150 + 100),
                 },
-                "data": {"label": comp.get("label", f"{comp.get('type', 'Comp')} {node_id}"), "value": 0 if node_type == "input" else None},
+                "data": data,
             }
         )
 
-    for idx, conn in enumerate(connections):
-        from_part = str(conn.get("from", "")).split(".")[0]
-        to_parts = str(conn.get("to", "")).split(".")
-        to_part = to_parts[0]
-        handle = to_parts[1] if len(to_parts) > 1 and to_parts[1] in ("a", "b") else "a"
-
-        if from_part and to_part:
+    try:
+        for idx, conn in enumerate(connections):
+            source, _, source_pin = str(conn.get("from", "")).partition(".")
+            target, _, target_pin = str(conn.get("to", "")).partition(".")
+            for node_id in (source, target):
+                if node_id not in types:
+                    raise ValueError(f"Connection {idx + 1} names part '{node_id}', which does not exist")
             edges.append(
                 {
                     "id": f"e-mcp-{idx + 1}",
-                    "source": from_part,
-                    "target": to_part,
-                    "targetHandle": handle,
+                    "source": source,
+                    "target": target,
+                    "sourceHandle": _handle(source, types[source], source_pin, incoming=False),
+                    "targetHandle": _handle(target, types[target], target_pin, incoming=True),
                     "animated": True,
                 }
             )
+    except ValueError as exc:
+        return {"status": "error", "error": str(exc)}
 
     return {
         "status": "ok",
@@ -95,103 +155,89 @@ def digisim_create_circuit(netlist: Dict[str, Any]) -> Dict[str, Any]:
 
 def digisim_simulate_mna(circuit: Dict[str, Any]) -> Dict[str, Any]:
     """
-    Execute Modified Nodal Analysis (MNA) / SPICE simulation on circuit nodes & edges.
-    Returns node voltages, branch currents, and signal waveforms.
+    Solve a circuit with the solvers the DigiSim canvas uses.
+
+    Returns:
+        "ok" with terminal_voltages and currents (analog) or logic_values (logic), "not_supported" with
+        the reason when the solvers cannot answer, or "error" when the circuit itself is incomplete.
     """
-    nodes = circuit.get("nodes", [])
+    nodes = circuit.get("nodes")
     edges = circuit.get("edges", [])
+    if not isinstance(nodes, list) or not isinstance(edges, list) or not all(isinstance(item, dict) for item in [*nodes, *edges]):
+        return {"status": "error", "error": "The circuit needs a list of nodes and a list of edges."}
+    node_binary = shutil.which("node")
+    if node_binary is None:
+        return {"status": "not_supported", "reason": "simulation needs Node.js, which is not installed on this computer"}
 
-    # Calculate DC operating point via nodal analysis
-    node_voltages: Dict[str, float] = {}
-    branch_currents: Dict[str, float] = {}
-    waveforms: Dict[str, List[float]] = {}
+    request = {"nodes": [{**node, "data": node.get("data") or {}} for node in nodes], "edges": edges}
+    try:
+        run = subprocess.run([node_binary, str(_SOLVER_SCRIPT)], input=json.dumps(request), capture_output=True, text=True, timeout=_SOLVER_TIMEOUT_S)
+    except subprocess.TimeoutExpired:
+        return {"status": "error", "error": f"The solver gave no answer within {_SOLVER_TIMEOUT_S} seconds."}
+    if run.returncode != 0:
+        if "Cannot find module 'typescript'" in run.stderr:
+            return {"status": "not_supported", "reason": "simulation needs the frontend packages; run npm install in the frontend folder"}
+        return {"status": "error", "error": f"The solver failed: {run.stderr.strip()[-500:]}"}
+    return json.loads(run.stdout)
 
-    # Identify supply & ground nodes
 
-    for n in nodes:
-        nid = n["id"]
-        ntype = n.get("type", "")
-        param = n.get("data", {}).get("param", 5.0)
+def load_detector(confidence: float) -> Any:
+    """
+    Load the symbol detector from MODEL_WEIGHTS_PATH, or the default place.
 
-        if ntype == "vsource":
-            node_voltages[nid] = float(param)
-        elif ntype == "ground":
-            node_voltages[nid] = 0.0
-        elif ntype == "input":
-            node_voltages[nid] = 5.0 if n.get("data", {}).get("value") == 1 else 0.0
-        elif ntype == "output":
-            node_voltages[nid] = 5.0
-        else:
-            node_voltages[nid] = 2.5  # Intermediate logic / analog bias
+    Args:
+        confidence: Lowest score to accept.
+    Returns:
+        A loaded pipeline.detector.GateDetector.
+    """
+    from pipeline.detector import GateDetector  # deferred: the other tools work without the vision packages
 
-    # Generate 10-step waveform time series
-    for nid, voltage in node_voltages.items():
-        waveforms[nid] = [round(voltage * (1 + 0.02 * (i % 3 - 1)), 3) for i in range(10)]
-
-    for e in edges:
-        eid = e["id"]
-        src = e.get("source", "")
-        dst = e.get("target", "")
-        v_diff = node_voltages.get(src, 0.0) - node_voltages.get(dst, 0.0)
-        branch_currents[eid] = round(v_diff / 1000.0, 6)  # Assume 1k nominal path
-
-    return {
-        "status": "ok",
-        "simulation_type": "MNA DC Operating Point & Transient",
-        "node_voltages": node_voltages,
-        "branch_currents": branch_currents,
-        "waveforms": waveforms,
-    }
+    weights = os.getenv("MODEL_WEIGHTS_PATH") or _BACKEND_DIR / "model" / "weights" / "best.pt"
+    return GateDetector(Path(weights), confidence)
 
 
 def digisim_detect_circuit_photo(image_b64: str, confidence: float = 0.35) -> Dict[str, Any]:
     """
-    Run YOLO circuit vision detection on a base64 encoded image string.
+    Read the parts and wires in a base64 encoded circuit picture.
+
+    Returns:
+        "ok" with the parts found, "no_parts_found", "not_available" when no model can be loaded,
+        or "error". Only "ok" carries parts.
     """
-    # Clean base64 header if present
     if "," in image_b64:
         image_b64 = image_b64.split(",")[1]
-
     try:
-        img_bytes = base64.b64decode(image_b64)
-    except Exception as exc:
+        img_bytes = base64.b64decode(image_b64, validate=True)
+    except binascii.Error as exc:
         return {"status": "error", "error": f"Invalid base64 encoding: {exc}"}
 
-    weights_path = _BACKEND_DIR / "model" / "weights" / "best.pt"
-    detections = []
+    try:
+        from pipeline.read_circuit import read_circuit
 
-    if _DETECTOR_AVAILABLE and weights_path.exists():
+        detector = load_detector(confidence)
+    except (ImportError, FileNotFoundError) as exc:
+        return {"status": "not_available", "error": f"Photo detection is not installed: {exc}. Set MODEL_WEIGHTS_PATH to a DigiSim checkpoint."}
+
+    with tempfile.TemporaryDirectory() as folder:
+        picture = Path(folder) / "photo.jpg"
+        picture.write_bytes(img_bytes)
         try:
-            with tempfile.NamedTemporaryFile(delete=False, suffix=".jpg") as tmp:
-                tmp.write(img_bytes)
-                tmp_path = Path(tmp.name)
+            result = read_circuit(detector, picture)
+        except Exception as exc:
+            return {"status": "error", "error": f"Photo detection failed: {type(exc).__name__}: {exc}"}
 
-            detector = GateDetector(weights_path, confidence)
-            raw_dets = detector.detect(tmp_path)
-            tmp_path.unlink(missing_ok=True)
-
-            for d in raw_dets:
-                detections.append({"class": d.class_name, "confidence": round(d.confidence, 3), "x": round(d.x, 1), "y": round(d.y, 1), "width": round(d.width, 1), "height": round(d.height, 1)})
-        except Exception:
-            detections = []
-
-    if not detections:
-        # Fallback mock detections for standalone testing
-        detections = [
-            {"class": "SWITCH", "confidence": 0.94, "x": 120.0, "y": 180.0, "width": 80.0, "height": 60.0},
-            {"class": "SWITCH", "confidence": 0.91, "x": 120.0, "y": 320.0, "width": 80.0, "height": 60.0},
-            {"class": "AND", "confidence": 0.89, "x": 360.0, "y": 250.0, "width": 120.0, "height": 90.0},
-            {"class": "LED", "confidence": 0.96, "x": 600.0, "y": 250.0, "width": 70.0, "height": 70.0},
-        ]
-
-    # Convert to schematic nodes
-    netlist_input = {
-        "components": [{"id": str(i + 1), "type": d["class"], "label": f"{d['class']} {i + 1}", "x": d["x"], "y": d["y"]} for i, d in enumerate(detections)],
-        "connections": [{"from": "1", "to": "3.a"}, {"from": "2", "to": "3.b"}, {"from": "3", "to": "4"}],
-    }
-    schematic = digisim_create_circuit(netlist_input)
-
-    return {"status": "ok", "detections": detections, "nodes": schematic["nodes"], "edges": schematic["edges"]}
+    if not result["components"]:
+        return {"status": "no_parts_found", "message": "No circuit parts were found in this picture."}
+    nodes = [
+        {
+            "id": part["id"],
+            "type": part["type"],
+            "position": {"x": part["x"], "y": part["y"]},
+            "data": {"label": part["label"], "detectionConfidence": part["confidence"]},
+        }
+        for part in result["components"]
+    ]
+    return {"status": "ok", "detections": result["detections"], "nodes": nodes, "edges": result["edges"], "warnings": result["warnings"]}
 
 
 def digisim_export_spice(circuit: Dict[str, Any]) -> Dict[str, Any]:
@@ -204,7 +250,6 @@ def digisim_export_spice(circuit: Dict[str, Any]) -> Dict[str, Any]:
 
     lines = [f"* {title}", "* Generated by DigiSim MCP Server", ".option scale=1u", ""]
 
-    # Build node net dictionary
     net_counter = 1
     edge_nets: Dict[str, str] = {}
 
@@ -213,7 +258,6 @@ def digisim_export_spice(circuit: Dict[str, Any]) -> Dict[str, Any]:
         edge_nets[eid] = f"N{net_counter:03d}"
         net_counter += 1
 
-    # Map node terminals to nets
     vsrc_count = 1
     res_count = 1
     cap_count = 1
@@ -226,7 +270,6 @@ def digisim_export_spice(circuit: Dict[str, Any]) -> Dict[str, Any]:
         data = node.get("data", {})
         param = data.get("param", 1000)
 
-        # Find connected nets
         connected_nets = []
         for edge in edges:
             if edge.get("source") == nid or edge.get("target") == nid:
@@ -294,12 +337,12 @@ def handle_rpc_request(request_data: Dict[str, Any]) -> Dict[str, Any] | None:
                     },
                     {
                         "name": "digisim_simulate_mna",
-                        "description": "Execute MNA / SPICE simulation and return node voltages & waveforms",
+                        "description": "Solve a circuit (DC voltages and currents, or logic values) with the DigiSim solvers. Answers not_supported, with the reason, when they cannot",
                         "inputSchema": {"type": "object", "properties": {"circuit": {"type": "object"}}, "required": ["circuit"]},
                     },
                     {
                         "name": "digisim_detect_circuit_photo",
-                        "description": "Run YOLO detection on base64 image input",
+                        "description": "Read the parts and wires in a base64 circuit picture. Answers no_parts_found when there are none",
                         "inputSchema": {"type": "object", "properties": {"image_b64": {"type": "string"}, "confidence": {"type": "number"}}, "required": ["image_b64"]},
                     },
                     {
@@ -342,7 +385,9 @@ def main() -> None:
             continue
         try:
             request_data = json.loads(line)
-            response = handle_rpc_request(request_data)
+            # Standard output carries the protocol; vision libraries print their progress there.
+            with contextlib.redirect_stdout(sys.stderr):
+                response = handle_rpc_request(request_data)
             if response is not None:
                 sys.stdout.write(json.dumps(response) + "\n")
                 sys.stdout.flush()

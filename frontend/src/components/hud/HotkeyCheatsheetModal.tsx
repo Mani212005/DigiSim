@@ -58,7 +58,6 @@ export function HotkeyCheatsheetModal({
     }
   }, [open]);
 
-  // Handle ESC inside the cheatsheet modal
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -73,7 +72,6 @@ export function HotkeyCheatsheetModal({
 
   const hotkeys = useMemo<HotkeyEntry[]>(() => {
     return [
-      // 1. General & Palette
       {
         id: 'hotkey-palette',
         category: 'General & Palette',
@@ -106,7 +104,6 @@ export function HotkeyCheatsheetModal({
         },
       },
 
-      // 2. Simulation Controls
       {
         id: 'hotkey-sim-toggle',
         category: 'Simulation',
@@ -134,7 +131,6 @@ export function HotkeyCheatsheetModal({
         description: 'Reset all node voltages, switch states, and logic levels to initial values',
       },
 
-      // 3. Canvas Editing & Tools
       {
         id: 'hotkey-wire-mode',
         category: 'Canvas & Editing',
@@ -193,7 +189,6 @@ export function HotkeyCheatsheetModal({
         description: 'Draw a selection marquee to group multiple components and wires',
       },
 
-      // 4. Hierarchy & Navigation
       {
         id: 'hotkey-drilldown',
         category: 'Hierarchy & Navigation',
@@ -252,7 +247,6 @@ export function HotkeyCheatsheetModal({
   return (
     <div className="hotkey-modal-backdrop" onClick={onClose} role="dialog" aria-modal="true" aria-label="Keyboard Shortcuts Cheatsheet">
       <div className="hotkey-modal-container" onClick={(e) => e.stopPropagation()}>
-        {/* Header */}
         <div className="hotkey-modal-head">
           <div className="hotkey-head-title">
             <span className="hotkey-head-icon">⌨️</span>
@@ -266,7 +260,6 @@ export function HotkeyCheatsheetModal({
           </button>
         </div>
 
-        {/* Search & Category Filter Bar */}
         <div className="hotkey-modal-filter-bar">
           <div className="hotkey-search-box">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -298,7 +291,6 @@ export function HotkeyCheatsheetModal({
           </div>
         </div>
 
-        {/* Shortcuts List */}
         <div className="hotkey-modal-body">
           {filteredHotkeys.length === 0 ? (
             <div className="hotkey-empty-state">
@@ -340,7 +332,6 @@ export function HotkeyCheatsheetModal({
           )}
         </div>
 
-        {/* Footer */}
         <div className="hotkey-modal-footer">
           <span>
             💡 Pro Tip: Press <kbd className="hotkey-kbd-mini">{cmdKey}+K</kbd> anywhere to open the universal Command Palette!

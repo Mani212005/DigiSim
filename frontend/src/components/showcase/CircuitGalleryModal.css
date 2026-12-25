@@ -400,14 +400,6 @@
   font-family: var(--font-mono);
 }
 
-.circuit-stat__val--accent {
-  color: #38bdf8;
-}
-
-.circuit-stat__val--gain {
-  color: #ec4899;
-}
-
 /* Features checklist */
 .circuit-card__features {
   list-style: none;

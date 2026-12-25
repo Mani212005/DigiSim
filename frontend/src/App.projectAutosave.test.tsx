@@ -258,7 +258,7 @@ test('accepting a DigiCopilot apply replaces the project and reports it', async 
   fireEvent.click(screen.getByRole('button', { name: /^synthesize$/i }));
 
   expect(screen.getByText(/synthesized cmos inverter schematic/i)).toBeInTheDocument();
-  expect(screen.getByText('4 Nodes')).toBeInTheDocument();
+  expect(screen.getByText('6 Nodes')).toBeInTheDocument();
 });
 
 /** Enter a packaged digital component whose insides hold a clickable input. */

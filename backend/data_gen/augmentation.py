@@ -107,7 +107,6 @@ def augment_once(img: np.ndarray, corners: np.ndarray, rng: np.random.Generator)
         ones = np.ones((*corners.shape[:2], 1))
         corners = np.concatenate([corners, ones], axis=2) @ mat.T
 
-    # Brightness / contrast.
     alpha = rng.uniform(0.75, 1.25)
     beta = rng.uniform(-25, 25)
     img = np.clip(img.astype(np.float64) * alpha + beta, 0, 255).astype(np.uint8)
@@ -120,7 +119,6 @@ def augment_once(img: np.ndarray, corners: np.ndarray, rng: np.random.Generator)
         mask[:, max(0, x0 - width) : x0] = rng.uniform(15, 45)
         img = np.clip(img.astype(np.float64) - mask[..., None], 0, 255).astype(np.uint8)
 
-    # Blur and sensor noise.
     if rng.random() < 0.5:
         k = int(rng.choice([3, 5]))
         img = cv2.GaussianBlur(img, (k, k), 0)

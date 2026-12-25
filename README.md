@@ -102,9 +102,11 @@ DigiSim includes a stdio Model Context Protocol (MCP) server allowing AI agents 
 
 ### Available MCP Tools
 - `digisim_create_circuit`: JSON netlist to schematic generator.
-- `digisim_simulate_mna`: Execute MNA / SPICE simulation and return node voltages & waveforms.
-- `digisim_detect_circuit_photo`: Run YOLO detection on base64 image input.
+- `digisim_simulate_mna`: Solve a circuit with the same solvers as the canvas: DC voltages and currents for analog circuits, logic values for gates and CMOS. Needs Node.js and the installed frontend packages.
+- `digisim_detect_circuit_photo`: Read the parts and wires in a base64 picture. Needs a detector checkpoint (`MODEL_WEIGHTS_PATH`).
 - `digisim_export_spice`: Generate SPICE netlist text from canvas JSON.
+
+A tool that cannot answer says so: the `status` is `not_supported`, `not_available`, `no_parts_found` or `error`, with the reason and without any values or parts.
 
 ### Registration Instructions
 To register DigiSim's MCP server with Claude Desktop or Antigravity, add the following to your `claude_desktop_config.json` or MCP settings:

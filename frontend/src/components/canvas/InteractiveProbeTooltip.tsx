@@ -1,17 +1,14 @@
 /**
  * @file InteractiveProbeTooltip.tsx
  * @description Floating interactive HUD tooltip rendered when hovering over any canvas
- * wire or node terminal. Displays live electrical readings: Voltage V(t) with color-coded
- * gauge from 0V -> VDD, Branch Current I(t) with uA/mA formatting, digital logic state (0/1/X),
- * and a mini SVG sparkline waveform showing the last 20 time samples.
+ * wire or node terminal. Displays the solved voltage (with a gauge from 0V -> VDD and a mini
+ * sparkline of the last samples), the solved current, and the digital logic state (0/1/X/Z).
+ * A value the solver does not have is shown as missing, never filled in.
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import type {
-  InteractiveProbeTooltipProps,
-  OperatingRegion,
-  ProbedElectricalState,
-} from '../../types';
+import { ANALOG_TYPES, terminalsOfNode } from '../../logic/simulation';
+import type { DigiEdge, DigiNode, InteractiveProbeTooltipProps, ProbedElectricalState } from '../../types';
 import './InteractiveProbeTooltip.css';
 
 const HISTORY_SAMPLE_COUNT = 20;
@@ -61,22 +58,99 @@ export function deriveLogicState(val: number | string | undefined, volts?: numbe
   return 'X';
 }
 
+/** Parts with one current, so a wire that is alone on a terminal carries it. */
+const TWO_TERMINAL_TYPES: ReadonlySet<string> = new Set([
+  'vsource',
+  'resistor',
+  'potentiometer',
+  'analogSwitch',
+  'led',
+]);
+
+/**
+ * Terminal name behind a wire handle.
+ * @param node - Part the wire ends on
+ * @param handle - Handle id, or none for a part's first terminal
+ * @returns Terminal name
+ */
+const terminalName = (node: DigiNode, handle: string | null | undefined): string =>
+  handle ? handle.replace(/^[ts]:/, '') : terminalsOfNode(node)[0] ?? '';
+
+/**
+ * Solved voltage at one terminal.
+ * @param node - Part
+ * @param terminal - Terminal name
+ * @returns Volts to ground, or undefined when the solver has none
+ */
+function terminalVoltage(node: DigiNode, terminal: string): number | undefined {
+  if (node.data.notSimulated) return undefined;
+  const solved = node.data.voltages?.[terminal];
+  if (solved !== undefined) return solved;
+  if (node.type === 'ground') return 0;
+  // Rails of a transistor logic circuit: the switch solver takes a supply's negative side as ground.
+  if (node.type === 'vsource' && !node.data.voltages) return terminal === 'neg' ? 0 : node.data.param;
+  return undefined;
+}
+
+/**
+ * Current in a wire, when one of its ends proves it: the wire is the only one on a terminal
+ * of a part whose current is solved. Where wires branch, the split is not known.
+ * @param edge - Probed wire
+ * @param edges - All wires
+ * @param nodeMap - Parts by id
+ * @returns Amps, or undefined
+ */
+function wireCurrent(edge: DigiEdge, edges: DigiEdge[], nodeMap: Map<string, DigiNode>): number | undefined {
+  for (const end of [
+    { id: edge.source, handle: edge.sourceHandle },
+    { id: edge.target, handle: edge.targetHandle },
+  ]) {
+    const node = nodeMap.get(end.id);
+    if (!node || node.data.current === undefined) continue;
+    const terminal = terminalName(node, end.handle);
+    const isFetChannel = (node.type === 'nmos' || node.type === 'pmos') && (terminal === 'd' || terminal === 's');
+    if (!TWO_TERMINAL_TYPES.has(node.type ?? '') && !isFetChannel) continue;
+    const wires = edges.filter(
+      (e) =>
+        (e.source === node.id && terminalName(node, e.sourceHandle) === terminal) ||
+        (e.target === node.id && terminalName(node, e.targetHandle) === terminal)
+    );
+    if (wires.length === 1) return node.data.current;
+  }
+  return undefined;
+}
+
+/**
+ * Logic level of a part, from its value for logic parts and from the voltage for analog ones.
+ * @param node - Probed part
+ * @param volts - Voltage at the probe, if known
+ * @returns '0' | '1' | 'X' | 'Z'
+ */
+const logicStateOf = (node: DigiNode | undefined, volts: number | undefined): '0' | '1' | 'X' | 'Z' =>
+  deriveLogicState(
+    volts !== undefined || ANALOG_TYPES.has(node?.type ?? '')
+      ? undefined
+      : (node?.data.value as string | number | undefined),
+    volts
+  );
+
 /**
  * Interactive Probe Tooltip Component.
  *
- * @param props - Schematic nodes, edges, sim solver outputs, and VDD reference
+ * @param props - Schematic nodes, edges, and VDD reference
  * @returns Floating glassmorphic HUD tooltip
  */
 export function InteractiveProbeTooltip({
   nodes,
   edges,
-  simOutputs,
-  vdd = DEFAULT_VDD,
+  vdd: defaultVdd = DEFAULT_VDD,
   visible = true,
 }: InteractiveProbeTooltipProps): React.ReactElement | null {
   const [probeState, setProbeState] = useState<ProbedElectricalState | null>(null);
   const [pos, setPos] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [isVisible, setIsVisible] = useState(false);
+
+  const vdd = Math.max(0, ...nodes.map((n) => (n.type === 'vsource' ? n.data.param ?? 0 : 0))) || defaultVdd;
 
   // History buffer for sparkline waveforms keyed by target ID
   const historyMapRef = useRef<Map<string, number[]>>(new Map());
@@ -98,55 +172,36 @@ export function InteractiveProbeTooltip({
   ): ProbedElectricalState | null => {
     const nodeMap = new Map(nodes.map((n) => [n.id, n]));
 
+    /** Add one reading to a target's history; without a reading there is none. */
+    const sample = (key: string, volts: number | undefined): number[] => {
+      if (volts === undefined) {
+        historyMapRef.current.delete(key);
+        return [];
+      }
+      const history = [...(historyMapRef.current.get(key) ?? []), volts].slice(-HISTORY_SAMPLE_COUNT);
+      historyMapRef.current.set(key, history);
+      return history;
+    };
+
     if (targetType === 'wire') {
       const edge = edges.find((e) => e.id === targetId);
       if (!edge) return null;
 
       const srcNode = nodeMap.get(edge.source);
       const tgtNode = nodeMap.get(edge.target);
-      const srcOut = simOutputs?.get(edge.source);
-
-      // Voltage calculation
-      let v = 0;
-      if (srcNode?.type === 'vsource') {
-        v = srcNode.data.param ?? vdd;
-      } else if (srcNode?.type === 'ground') {
-        v = 0;
-      } else if (srcNode?.data.voltageDrop !== undefined) {
-        v = srcNode.data.voltageDrop;
-      } else if (srcNode?.data.value === 1) {
-        v = vdd;
-      } else if (srcNode?.data.value === 0) {
-        v = 0;
-      }
-
-      // Current calculation
-      let i = srcOut?.current ?? srcNode?.data.current ?? tgtNode?.data.current ?? 0;
-      if (i === 0 && (srcNode?.data.value === 1 || tgtNode?.data.value === 1)) {
-        i = 0.005; // 5mA nominal digital flow
-      }
-
-      const logic = deriveLogicState(srcNode?.data.value as string | number | undefined, v);
-
-      // Get or update sample history
-      const histKey = `wire:${edge.id}`;
-      let hist = historyMapRef.current.get(histKey);
-      if (!hist || hist.length === 0) {
-        hist = Array(HISTORY_SAMPLE_COUNT).fill(v);
-      } else {
-        hist = [...hist.slice(1), v];
-      }
-      historyMapRef.current.set(histKey, hist);
+      const voltage =
+        (srcNode && terminalVoltage(srcNode, terminalName(srcNode, edge.sourceHandle))) ??
+        (tgtNode && terminalVoltage(tgtNode, terminalName(tgtNode, edge.targetHandle)));
 
       return {
         targetType: 'wire',
         targetId: edge.id,
         label: `Wire: ${srcNode?.data.label ?? edge.source} ➔ ${tgtNode?.data.label ?? edge.target}`,
         subLabel: `Net e${edge.source}-${edge.target}${edge.targetHandle ? ` (pin ${edge.targetHandle.toUpperCase()})` : ''}`,
-        voltage: v,
-        current: i,
-        logicState: logic,
-        history: hist,
+        voltage,
+        current: wireCurrent(edge, edges, nodeMap),
+        logicState: logicStateOf(srcNode, voltage),
+        history: sample(`wire:${edge.id}`, voltage),
         vdd,
         simWarning: srcNode?.data.simWarning ?? tgtNode?.data.simWarning,
       };
@@ -157,48 +212,21 @@ export function InteractiveProbeTooltip({
       if (!node) return null;
 
       const handle = extraId || (targetType === 'terminal' ? 'terminal' : 'main');
-      const out = simOutputs?.get(node.id);
-
-      let v = 0;
-      let i = out?.current ?? node.data.current ?? 0;
-      let region: OperatingRegion | undefined = out?.region ?? node.data.region;
-
-      if (node.type === 'vsource') {
-        v = handle === 'neg' ? 0 : (node.data.param ?? vdd);
-      } else if (node.type === 'ground') {
-        v = 0;
-      } else if (node.type === 'nmos' || node.type === 'pmos') {
-        v = node.data.voltageDrop ?? (out?.voltageDrop ?? 0);
-        region = node.data.region ?? out?.region ?? 'Saturation';
-      } else if (node.data.voltageDrop !== undefined) {
-        v = node.data.voltageDrop;
-      } else if (node.data.value === 1) {
-        v = vdd;
-      } else if (node.data.value === 0) {
-        v = 0;
-      }
-
-      const logic = deriveLogicState(node.data.value as string | number | undefined, v);
-
-      const histKey = `term:${node.id}:${handle}`;
-      let hist = historyMapRef.current.get(histKey);
-      if (!hist || hist.length === 0) {
-        hist = Array(HISTORY_SAMPLE_COUNT).fill(v);
-      } else {
-        hist = [...hist.slice(1), v];
-      }
-      historyMapRef.current.set(histKey, hist);
+      const voltage =
+        targetType === 'terminal' ? terminalVoltage(node, terminalName(node, extraId)) : node.data.voltageDrop;
 
       return {
         targetType,
         targetId: node.id,
         label: `${targetType === 'terminal' ? 'Terminal' : 'Node'}: ${node.data.label}`,
         subLabel: `${node.type?.toUpperCase()} [Port: ${handle.toUpperCase()}]`,
-        voltage: v,
-        current: i,
-        logicState: logic,
-        operatingRegion: region,
-        history: hist,
+        voltage,
+        current: node.data.current,
+        // The voltage across an analog part is not a level.
+        logicState:
+          targetType === 'node' && ANALOG_TYPES.has(node.type ?? '') ? undefined : logicStateOf(node, voltage),
+        operatingRegion: node.data.region,
+        history: sample(`term:${node.id}:${handle}`, voltage),
         vdd,
         resistance: node.type === 'resistor' ? node.data.param : undefined,
         simWarning: node.data.simWarning,
@@ -206,7 +234,7 @@ export function InteractiveProbeTooltip({
     }
 
     return null;
-  }, [nodes, edges, simOutputs, vdd]);
+  }, [nodes, edges, vdd]);
 
   // Attach global DOM pointer listeners on canvas elements
   useEffect(() => {
@@ -216,12 +244,13 @@ export function InteractiveProbeTooltip({
       const target = e.target as HTMLElement | SVGElement | null;
       if (!target) return;
 
-      // 1. Check for wire / edge hover
       const edgeEl = target.closest('.react-flow__edge');
       const edgePathEl = target.closest('.react-flow__edge-path');
 
       if (edgeEl || edgePathEl) {
         const edgeId =
+          // ReactFlow names a wire only in its test id.
+          edgeEl?.getAttribute('data-testid')?.replace(/^rf__edge-/, '') ||
           edgeEl?.getAttribute('data-id') ||
           edgeEl?.getAttribute('id') ||
           edgePathEl?.getAttribute('id')?.replace(/^edge-/, '') ||
@@ -239,7 +268,6 @@ export function InteractiveProbeTooltip({
         }
       }
 
-      // 2. Check for handle / terminal hover
       const handleEl = target.closest('.react-flow__handle');
       if (handleEl) {
         const nodeId = handleEl.getAttribute('data-nodeid') || handleEl.closest('.react-flow__node')?.getAttribute('data-id') || '';
@@ -257,7 +285,6 @@ export function InteractiveProbeTooltip({
         }
       }
 
-      // 3. Check for node body hover
       const nodeEl = target.closest('.react-flow__node');
       if (nodeEl && !target.closest('.nodrag') && !target.closest('input') && !target.closest('button')) {
         const nodeId = nodeEl.getAttribute('data-id') || '';
@@ -273,7 +300,6 @@ export function InteractiveProbeTooltip({
         }
       }
 
-      // If mouse moved outside probes
       activeTargetRef.current = null;
       setIsVisible(false);
     };
@@ -331,14 +357,13 @@ export function InteractiveProbeTooltip({
     top = pos.y - height - 16;
   }
 
-  // Calculate voltage gauge percentage
-  const gaugePercent = Math.min(100, Math.max(0, (probeState.voltage / (probeState.vdd || DEFAULT_VDD)) * 100));
+  const { voltage, current } = probeState;
+  const gaugePercent = Math.min(100, Math.max(0, ((voltage ?? 0) / (probeState.vdd || DEFAULT_VDD)) * 100));
 
-  // Build SVG Sparkline Waveform Path
   const svgWidth = 220;
   const svgHeight = 36;
   const padding = 4;
-  const samples = probeState.history.length > 0 ? probeState.history : [probeState.voltage];
+  const samples = probeState.history.length > 0 ? probeState.history : [0];
 
   const maxV = Math.max(probeState.vdd || DEFAULT_VDD, ...samples, 0.1);
   const minV = 0;
@@ -362,7 +387,6 @@ export function InteractiveProbeTooltip({
       data-testid="interactive-probe-tooltip"
       role="tooltip"
     >
-      {/* Header */}
       <div className="probe-header">
         <div className="probe-title-group">
           <div className="probe-badge-row">
@@ -371,6 +395,7 @@ export function InteractiveProbeTooltip({
           </div>
           {probeState.subLabel && <span className="probe-sublabel">{probeState.subLabel}</span>}
         </div>
+        {probeState.logicState && (
         <span
           className={`probe-logic-badge probe-logic--${probeState.logicState}`}
           data-testid="probe-logic"
@@ -378,30 +403,35 @@ export function InteractiveProbeTooltip({
         >
           {probeState.logicState === '1' ? 'HIGH (1)' : probeState.logicState === '0' ? 'LOW (0)' : probeState.logicState === 'Z' ? 'HI-Z' : 'UNDEF (X)'}
         </span>
+        )}
       </div>
 
-      {/* Numerical Readings Grid */}
       <div className="probe-readings-grid">
         <div className="probe-metric-card">
           <div className="probe-metric-label">
-            <span>Voltage V(t)</span>
+            <span>{probeState.targetType === 'node' ? 'Voltage across' : 'Voltage'}</span>
           </div>
           <div className="probe-metric-value probe-metric-value--volts" data-testid="probe-voltage">
-            {formatProbeVoltage(probeState.voltage)}
+            {voltage === undefined ? 'Not simulated' : formatProbeVoltage(voltage)}
           </div>
         </div>
 
         <div className="probe-metric-card">
           <div className="probe-metric-label">
-            <span>Current I(t)</span>
+            <span>Current</span>
           </div>
           <div className="probe-metric-value probe-metric-value--amps" data-testid="probe-current">
-            {formatProbeCurrent(probeState.current)}
+            {current !== undefined
+              ? formatProbeCurrent(current)
+              : voltage === undefined
+                ? 'Not simulated'
+                : 'Not known here'}
           </div>
         </div>
       </div>
 
-      {/* Voltage Gauge Progress Bar */}
+      {voltage !== undefined && (
+      <>
       <div className="probe-gauge-container">
         <div className="probe-gauge-header">
           <span>0V</span>
@@ -416,11 +446,10 @@ export function InteractiveProbeTooltip({
         </div>
       </div>
 
-      {/* Mini SVG Sparkline Waveform */}
       <div className="probe-waveform-container" data-testid="probe-sparkline">
         <div className="probe-waveform-header">
-          <span>Live Waveform (20 samples)</span>
-          <span>{formatProbeVoltage(probeState.voltage)}</span>
+          <span>Last {samples.length} sample{samples.length === 1 ? '' : 's'}</span>
+          <span>{formatProbeVoltage(voltage)}</span>
         </div>
         <svg
           className="probe-waveform-svg"
@@ -441,11 +470,9 @@ export function InteractiveProbeTooltip({
             </filter>
           </defs>
 
-          {/* Reference Grid lines */}
           <line x1="0" y1={svgHeight / 2} x2={svgWidth} y2={svgHeight / 2} stroke="rgba(255,255,255,0.08)" strokeDasharray="3,3" />
           <line x1="0" y1={svgHeight - padding} x2={svgWidth} y2={svgHeight - padding} stroke="rgba(255,255,255,0.12)" />
 
-          {/* Waveform Fill & Stroke */}
           <path d={areaD} fill="url(#sparkline-grad)" />
           <path
             d={pathD}
@@ -455,7 +482,6 @@ export function InteractiveProbeTooltip({
             filter="url(#glow-wave)"
           />
 
-          {/* Pulsing latest point */}
           <circle
             cx={lastPt.x}
             cy={lastPt.y}
@@ -465,8 +491,9 @@ export function InteractiveProbeTooltip({
           />
         </svg>
       </div>
+      </>
+      )}
 
-      {/* Diagnostics / Transistor Region Footer */}
       {(probeState.operatingRegion || probeState.simWarning || probeState.resistance) && (
         <div className="probe-footer">
           {probeState.operatingRegion && (

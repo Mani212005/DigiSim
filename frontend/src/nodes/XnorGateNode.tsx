@@ -10,8 +10,6 @@ import type { GateNodeProps } from '../types';
 
 /**
  * XNOR gate node component for the DigiSim canvas.
- * @param props - Node data from ReactFlow
- * @returns Rendered XNOR gate node
  */
 function XnorGateNode({ data }: GateNodeProps): React.ReactElement {
   return <GateShell type="xnor" data={data} inputs={2} />;

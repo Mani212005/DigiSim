@@ -13,26 +13,8 @@
 
 const fs = require('fs');
 const path = require('path');
-const Module = require('module');
-const ts = require('typescript');
-
-/**
- * Load switchLevel.ts as a CommonJS module.
- * @returns The module exports ({ solveSwitchNets, ... })
- */
-function loadSolver() {
-  const file = path.join(__dirname, '..', 'src', 'logic', 'simulation', 'switchLevel.ts');
-  const source = fs.readFileSync(file, 'utf8');
-  const { outputText } = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2019 },
-    fileName: file,
-  });
-  const mod = new Module(file, module);
-  mod.filename = file;
-  mod.paths = Module._nodeModulePaths(path.dirname(file));
-  mod._compile(outputText, file);
-  return mod.exports;
-}
+require('./requireTs');
+const solver = require('../src/logic/simulation/switchLevel');
 
 /**
  * Recursively list netlist JSON files under a directory.
@@ -208,7 +190,6 @@ function main() {
     return 2;
   }
   const jsonIdx = args.indexOf('--json');
-  const solver = loadSolver();
   // A dataset root also holds annotation JSON, so scan only its netlists/ subtree when present.
   const netlistDir = path.join(dir, 'netlists');
   const files = listNetlists(fs.existsSync(netlistDir) ? netlistDir : dir);

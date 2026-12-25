@@ -13,16 +13,15 @@ import type { AnalogNodeProps, HardwareNodeProps } from '../types';
 
 /**
  * Format amps for the readout line.
- * @param amps - Branch current in amperes
- * @returns Human string like '13.6 mA'
+ * @param amps - Branch current in amperes, if the solver has one
+ * @returns Human string like '13.6 mA', or '- mA' without a reading
  */
 const formatCurrent = (amps: number | undefined): string =>
-  `${((amps ?? 0) * 1000).toFixed(1)} mA`;
+  amps === undefined ? '- mA' : `${(amps * 1000).toFixed(1)} mA`;
 
 /**
  * DC voltage source with an editable volts parameter.
  * @param props - Node id, data, and the state updater
- * @returns Rendered battery node
  */
 export function VSourceNode({ id, data, updateNodeData }: AnalogNodeProps): React.ReactElement {
   return (
@@ -61,8 +60,6 @@ export function VSourceNode({ id, data, updateNodeData }: AnalogNodeProps): Reac
 
 /**
  * Ground reference node (single terminal, defines 0V for its island).
- * @param props - Node data
- * @returns Rendered ground node
  */
 export function GroundNode({ data }: HardwareNodeProps): React.ReactElement {
   return (
@@ -84,7 +81,6 @@ export function GroundNode({ data }: HardwareNodeProps): React.ReactElement {
 /**
  * Resistor with an editable ohms parameter.
  * @param props - Node id, data, and the state updater
- * @returns Rendered resistor node
  */
 export function ResistorNode({ id, data, updateNodeData }: AnalogNodeProps): React.ReactElement {
   return (
@@ -118,8 +114,6 @@ export function ResistorNode({ id, data, updateNodeData }: AnalogNodeProps): Rea
 
 /**
  * LED — glows with solver brightness; flags overcurrent via data.simWarning.
- * @param props - Node data
- * @returns Rendered LED node
  */
 export function LedNode({ data }: HardwareNodeProps): React.ReactElement {
   const brightness = data.brightness ?? 0;
@@ -149,7 +143,6 @@ export function LedNode({ data }: HardwareNodeProps): React.ReactElement {
 /**
  * SPST switch — click the glyph to open/close it.
  * @param props - Node id, data, and the state updater
- * @returns Rendered switch node
  */
 export function AnalogSwitchNode({ id, data, updateNodeData }: AnalogNodeProps): React.ReactElement {
   const closed = data.closed ?? false;
@@ -178,7 +171,6 @@ export function AnalogSwitchNode({ id, data, updateNodeData }: AnalogNodeProps):
 /**
  * Potentiometer (rheostat mode) — slider picks % of the max resistance.
  * @param props - Node id, data, and the state updater
- * @returns Rendered potentiometer node
  */
 export function PotentiometerNode({
   id,

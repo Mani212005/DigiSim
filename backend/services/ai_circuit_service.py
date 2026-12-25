@@ -4,12 +4,27 @@ Purpose: Multimodal integration using Gemini Vision for photo-to-subcircuit gene
 """
 
 import base64
+import binascii
 import json
 import os
-import typing
 from typing import Any, Dict
 
 import google.generativeai as genai
+
+
+class PhotoToPartError(Exception):
+    """No part could be read; carries the message for the user and the HTTP status to answer with."""
+
+    def __init__(self, message: str, status: int) -> None:
+        """
+        Keep the message and status.
+
+        Args:
+            message: What went wrong, in words for the user.
+            status: HTTP status for the response.
+        """
+        super().__init__(message)
+        self.status = status
 
 
 def generate_subcircuit_from_photo(image_b64: str, prompt: str = "") -> Dict[str, Any]:
@@ -22,22 +37,19 @@ def generate_subcircuit_from_photo(image_b64: str, prompt: str = "") -> Dict[str
 
     Returns:
         Structured JSON response containing component pins and subcircuit netlist.
+
+    Raises:
+        PhotoToPartError: When the service is not set up, the image is broken or the model gives no usable answer.
     """
     api_key = os.getenv("GEMINI_API_KEY", "")
     if not api_key:
-        return _fallback_mock_response()
+        raise PhotoToPartError("Reading a part from a photo is not set up on this server (GEMINI_API_KEY is missing).", 503)
+    try:
+        image_bytes = base64.b64decode(image_b64, validate=True)
+    except binascii.Error as exc:
+        raise PhotoToPartError("The image could not be decoded.", 400) from exc
 
     genai.configure(api_key=api_key)
-    # Gemini 3.1 Pro (or fallback to 1.5 Pro)
-    model_name = "gemini-1.5-pro"  # Use available model
-
-    try:
-        model = genai.GenerativeModel(model_name)
-    except Exception:
-        # Fallback if model not available
-        return _fallback_mock_response()
-
-    image_bytes = base64.b64decode(image_b64)
     image_parts = [{"mime_type": "image/jpeg", "data": image_bytes}]
 
     sys_prompt = (
@@ -59,48 +71,17 @@ def generate_subcircuit_from_photo(image_b64: str, prompt: str = "") -> Dict[str
     )
 
     try:
+        model = genai.GenerativeModel("gemini-1.5-pro")
         response = model.generate_content([sys_prompt, image_parts[0], prompt])
         text = response.text.strip()
         if text.startswith("```json"):
             text = text[7:]
         if text.endswith("```"):
             text = text[:-3]
-        return typing.cast(Dict[str, Any], json.loads(text))
-    except Exception as e:
-        print(f"Gemini API Error: {e}")
-        return _fallback_mock_response()
-
-
-def _fallback_mock_response() -> Dict[str, Any]:
-    """
-    Provides a mock synthesis response if the AI API is unavailable.
-
-    Returns:
-        Mock structured JSON for an 8-bit ALU.
-    """
-    return {
-        "componentName": "AI Synthesized 8-bit ALU",
-        "category": "Processors / MCUs",
-        "confidence": 0.85,
-        "unverifiedPins": ["CLK", "CARRY_OUT"],
-        "pins": [
-            {"id": "a", "label": "A", "type": "INPUT", "side": "LEFT"},
-            {"id": "b", "label": "B", "type": "INPUT", "side": "LEFT"},
-            {"id": "out", "label": "OUT", "type": "OUTPUT", "side": "RIGHT"},
-            {"id": "clk", "label": "CLK", "type": "INPUT", "side": "TOP"},
-            {"id": "cout", "label": "CARRY_OUT", "type": "OUTPUT", "side": "BOTTOM"},
-        ],
-        "subcircuit": {
-            "nodes": [
-                {"id": "a", "type": "input", "position": {"x": 0, "y": 0}, "data": {"label": "a", "value": 0}},
-                {"id": "b", "type": "input", "position": {"x": 0, "y": 50}, "data": {"label": "b", "value": 0}},
-                {"id": "and1", "type": "andGate", "position": {"x": 100, "y": 25}, "data": {"label": "AND", "value": 0}},
-                {"id": "out", "type": "output", "position": {"x": 200, "y": 25}, "data": {"label": "out", "value": 0}},
-            ],
-            "edges": [
-                {"id": "e1", "source": "a", "target": "and1", "sourceHandle": "s:val", "targetHandle": "a"},
-                {"id": "e2", "source": "b", "target": "and1", "sourceHandle": "s:val", "targetHandle": "b"},
-                {"id": "e3", "source": "and1", "target": "out", "sourceHandle": "s:val", "targetHandle": "val"},
-            ],
-        },
-    }
+        part = json.loads(text)
+    except Exception as exc:
+        print(f"Gemini API Error: {exc}")
+        raise PhotoToPartError("The AI service could not read a part from this photo.", 502) from exc
+    if not isinstance(part, dict) or not isinstance(part.get("pins"), list) or not isinstance(part.get("subcircuit"), dict):
+        raise PhotoToPartError("The AI service gave an answer that is not a part.", 502)
+    return part

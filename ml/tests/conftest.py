@@ -1,14 +1,8 @@
 """
 Module: conftest.py
-Purpose: Shared pytest fixtures for the ml/ evaluation-harness tests: small hand-built CMOS netlists
-         (inverter, NAND) in the netlist JSON schema of ml/eval_netlist.py and helpers to write them to disk.
+Purpose: Shared helper for the ml/ evaluation-harness tests: a small hand-built CMOS NAND netlist
+         in the netlist JSON schema of ml/eval_netlist.py.
 """
-
-import json
-from collections.abc import Callable
-from pathlib import Path
-
-import pytest
 
 
 def nand_netlist(with_boxes: bool = False, prefix: str = "", shift: float = 0.0) -> dict:
@@ -40,24 +34,3 @@ def nand_netlist(with_boxes: bool = False, prefix: str = "", shift: float = 0.0)
         [f"{p}MN2:s", f"{p}GND:gnd"],
     ]
     return {"components": comps, "nets": nets}
-
-
-@pytest.fixture
-def write_netlist(tmp_path: Path) -> Callable[[str, str, dict], Path]:
-    """
-    Factory that writes a netlist dict to <tmp>/<dir>/<stem>.json.
-
-    Args:
-        tmp_path: pytest temporary directory.
-    Returns:
-        Callable (directory name, stem, netlist dict) -> directory path.
-    """
-
-    def _write(directory: str, stem: str, netlist: dict) -> Path:
-        """Serialize the supplied netlist and return its containing directory."""
-        folder = tmp_path / directory
-        folder.mkdir(exist_ok=True)
-        (folder / f"{stem}.json").write_text(json.dumps(netlist))
-        return folder
-
-    return _write

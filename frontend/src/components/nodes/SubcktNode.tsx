@@ -53,7 +53,6 @@ export function SubcktNode({ id, data, updateNodeData, onDrillDown }: SubcktNode
     if (onDrillDown) {
       onDrillDown(cellName, instanceParams);
     } else {
-      // Dispatch a custom event if prop isn't directly passed
       const event = new CustomEvent('digisim:drilldown', {
         detail: { cellName, params: instanceParams, nodeId: id },
         bubbles: true,
@@ -64,7 +63,6 @@ export function SubcktNode({ id, data, updateNodeData, onDrillDown }: SubcktNode
 
   return (
     <div className="subckt-node" onDoubleClick={handleDrillDownClick}>
-      {/* Dynamic Port Handles */}
       {ports.map((port) => {
         const pos = port.side ? POSITION_BY_PORT_SIDE[port.side] : DEFAULT_SIDE_BY_DIRECTION[port.direction];
         const isTarget = port.direction === 'in' || port.direction === 'inout';
@@ -87,7 +85,6 @@ export function SubcktNode({ id, data, updateNodeData, onDrillDown }: SubcktNode
         <span className="subckt-cellname">:{cellName}</span>
       </div>
 
-      {/* Parameter Pass-Through Editor */}
       <div className="subckt-params nodrag">
         <div className="subckt-params-title">PARAMS</div>
         {Object.entries(instanceParams).map(([key, val]) => (
@@ -103,7 +100,6 @@ export function SubcktNode({ id, data, updateNodeData, onDrillDown }: SubcktNode
         ))}
       </div>
 
-      {/* Push / Drill-Down Action Button */}
       <div className="subckt-actions nodrag">
         <button
           className="subckt-btn-drill"

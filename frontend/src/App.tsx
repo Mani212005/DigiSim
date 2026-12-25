@@ -69,6 +69,7 @@ import CustomComponentNode from './components/nodes/CustomComponentNode';
 import { CellRegistry } from './logic/hierarchy/CellRegistry';
 
 import { useLogicSimulation } from './hooks/useLogicSimulation';
+import { readingsDiffer } from './logic/simulation';
 import { useAuth } from './hooks/useAuth';
 import { useLibrary } from './hooks/useLibrary';
 import { PackageSubcircuitModal } from './components/PackageSubcircuitModal';
@@ -714,14 +715,7 @@ function App(): React.ReactElement {
     // solve results). simulate() is deterministic, so this settles in one pass.
     const hasChanges = simulatedNodes.some((simNode, index) => {
       const original = nodes[index];
-      return (
-        original &&
-        (simNode.data.value !== original.data.value ||
-          simNode.data.current !== original.data.current ||
-          simNode.data.voltageDrop !== original.data.voltageDrop ||
-          simNode.data.brightness !== original.data.brightness ||
-          simNode.data.simWarning !== original.data.simWarning)
-      );
+      return original && readingsDiffer(original.data, simNode.data);
     });
 
     if (hasChanges) {
@@ -1262,41 +1256,8 @@ function App(): React.ReactElement {
     );
   }, [selectedNodes, setNodes, setEdges]);
 
-  /** Insert an ADC Buffer node connected to the given analog node, rewiring outgoing edges cleanly. */
-  const handleInsertAdcBuffer = useCallback(
-    (nodeId: string) => {
-      const target = nodes.find((n) => n.id === nodeId);
-      if (!target) return;
 
-      const bufferNodeId = `adc_buf_${Date.now()}`;
-      const bufferNode: DigiNode = {
-        id: bufferNodeId,
-        type: 'input',
-        position: { x: target.position.x + 180, y: target.position.y },
-        data: { label: 'ADC Buffer', value: 1, hasAdcBuffer: true },
-      };
 
-      const bufferInputEdge: DigiEdge = {
-        id: `e-${nodeId}-${bufferNodeId}`,
-        source: nodeId,
-        target: bufferNodeId,
-        animated: true,
-        className: 'edge-on',
-      };
-
-      const nextNodes = nodes
-        .map((n) => (n.id === nodeId ? { ...n, data: { ...n.data, hasAdcBuffer: true } } : n))
-        .concat(bufferNode);
-
-      const nextEdges = edges
-        .map((e) => (e.source === nodeId ? { ...e, source: bufferNodeId } : e))
-        .concat(bufferInputEdge);
-
-      setNodes(nextNodes);
-      setEdges(nextEdges);
-    },
-    [nodes, edges, setNodes, setEdges]
-  );
 
 
   /** Keep the hover-peeked toolbox open (cancel any scheduled close). */
@@ -2002,6 +1963,7 @@ function App(): React.ReactElement {
           <CircuitHealthBar
             nodes={nodes}
             edges={edges}
+            paused={!isSimulating}
             onAutoFix={(fixedNodes, fixedEdges) => {
               setNodes(fixedNodes);
               setEdges(fixedEdges);
@@ -2080,7 +2042,6 @@ function App(): React.ReactElement {
               node={selectedNodes[0]}
               updateNodeData={updateNodeData}
               onDelete={deleteSelection}
-              onInsertAdcBuffer={handleInsertAdcBuffer}
             />
           )}
           {openingProject && (

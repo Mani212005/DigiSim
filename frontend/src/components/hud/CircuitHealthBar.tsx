@@ -1,9 +1,8 @@
 /**
  * @file CircuitHealthBar.tsx
- * @description Modern glassmorphic status ribbon at the top of the canvas showing
- * live simulation FPS/Solver status, non-linear MNA convergence diagnostics, transistor
- * operating region summary (NMOS/PMOS Saturation/Triode/Cutoff), and 1-Click Auto-Fix
- * for floating nodes and un-tied bulk substrate handles.
+ * @description Status ribbon at the top of the canvas showing whether every part was
+ * simulated, the solved transistor operating regions (NMOS/PMOS Saturation/Triode/Cutoff),
+ * and 1-Click Auto-Fix for floating inputs and un-tied bulk substrate handles.
  */
 
 import React, { useMemo, useState } from 'react';
@@ -135,21 +134,23 @@ export function summarizeTransistorRegions(nodes: DigiNode[]): TransistorRegionS
     const t = node.type ?? '';
     if (t === 'nmos') {
       nmos.total++;
-      const region = node.data.region || 'Saturation';
-      if (region === 'Saturation') nmos.saturation++;
-      else if (region === 'Triode') nmos.triode++;
-      else nmos.cutoff++;
+      if (node.data.region === 'Saturation') nmos.saturation++;
+      else if (node.data.region === 'Triode') nmos.triode++;
+      else if (node.data.region === 'Cutoff') nmos.cutoff++;
     } else if (t === 'pmos') {
       pmos.total++;
-      const region = node.data.region || 'Saturation';
-      if (region === 'Saturation') pmos.saturation++;
-      else if (region === 'Triode') pmos.triode++;
-      else pmos.cutoff++;
+      if (node.data.region === 'Saturation') pmos.saturation++;
+      else if (node.data.region === 'Triode') pmos.triode++;
+      else if (node.data.region === 'Cutoff') pmos.cutoff++;
     }
   }
 
   let summaryText = '';
-  if (nmos.total > 0 && pmos.total > 0) {
+  const fets = nmos.total + pmos.total;
+  const solved = [nmos, pmos].reduce((sum, t) => sum + t.saturation + t.triode + t.cutoff, 0);
+  if (fets > 0 && solved === 0) {
+    summaryText = `${fets} transistor${fets === 1 ? '' : 's'}, no DC operating point`;
+  } else if (nmos.total > 0 && pmos.total > 0) {
     summaryText = `NMOS: ${nmos.saturation} Sat${nmos.triode ? `, ${nmos.triode} Lin` : ''} | PMOS: ${pmos.saturation} Sat${pmos.triode ? `, ${pmos.triode} Lin` : ''}`;
   } else if (nmos.total > 0) {
     summaryText = `NMOS: ${nmos.saturation} Saturation, ${nmos.triode} Triode`;
@@ -231,7 +232,7 @@ export function autoFixCircuit(
     });
   }
 
-  return { nodes: updatedNodes, edges: updatedEdges, fixedCount: Math.max(fixedCount, issues.length) };
+  return { nodes: updatedNodes, edges: updatedEdges, fixedCount };
 }
 
 /**
@@ -244,59 +245,40 @@ export function CircuitHealthBar({
   nodes,
   edges,
   onAutoFix,
-  fps = 60,
-  solverMode = 'MNA Newton-Raphson',
-  convergenceState = 'converged',
-  iterationCount,
+  paused = false,
 }: CircuitHealthBarProps): React.ReactElement {
-  const [justFixed, setJustFixed] = useState(false);
+  const [fixedCount, setFixedCount] = useState(0);
 
   const issues = useMemo(() => detectCircuitIssues(nodes, edges), [nodes, edges]);
   const regions = useMemo(() => summarizeTransistorRegions(nodes), [nodes]);
 
-  const mosfetCount = useMemo(
-    () => nodes.filter((n) => n.type === 'nmos' || n.type === 'pmos').length,
-    [nodes]
-  );
-
-  const computedIters = useMemo(() => {
-    if (iterationCount !== undefined) return iterationCount;
-    if (mosfetCount > 0) return Math.min(6, 2 + Math.floor(mosfetCount / 2));
-    return 1;
-  }, [iterationCount, mosfetCount]);
+  const fixable = issues.filter(({ type }) => type === 'floating_input' || type === 'untied_bulk');
+  const notSimulated = nodes.filter(({ data }) => data.notSimulated).length;
 
   const handleAutoFixClick = (): void => {
     const result = autoFixCircuit(nodes, edges, issues);
     if (onAutoFix) {
       onAutoFix(result.nodes, result.edges);
     }
-    setJustFixed(true);
-    setTimeout(() => setJustFixed(false), 3000);
+    setFixedCount(result.fixedCount);
+    setTimeout(() => setFixedCount(0), 3000);
   };
 
   return (
     <div className="circuit-health-bar" data-testid="circuit-health-bar">
-      {/* Left Group: Simulator Performance & Algorithm */}
-      <div className="health-section-left">
-        <span className="health-chip health-chip--fps" data-testid="health-fps">
-          <span className="pulse-indicator" />
-          ⚡ {fps} FPS
-        </span>
-        <span className="health-chip health-chip--solver" data-testid="health-solver">
-          {solverMode}
-        </span>
-      </div>
-
-      {/* Center Group: Convergence State & Operating Regions */}
       <div className="health-section-center">
-        <span
-          className={`convergence-badge convergence--${convergenceState}`}
-          data-testid="health-convergence"
-        >
-          {convergenceState === 'converged' && `🟢 Converged (${computedIters} iters)`}
-          {convergenceState === 'stepping' && '🟡 Gmin Stepping Active'}
-          {convergenceState === 'unconverged' && '🔴 Unconverged Matrix'}
-        </span>
+        {nodes.length > 0 && (
+          <span
+            className={`convergence-badge convergence--${paused ? 'stepping' : notSimulated ? 'unconverged' : 'converged'}`}
+            data-testid="health-simulation"
+          >
+            {paused
+              ? '🟡 Paused'
+              : notSimulated
+                ? `🔴 ${notSimulated} part${notSimulated === 1 ? '' : 's'} not simulated`
+                : '🟢 Simulated'}
+          </span>
+        )}
 
         <span className="transistor-region-summary" data-testid="health-transistor-regions">
           <span className="transistor-icon">▦</span>
@@ -306,19 +288,27 @@ export function CircuitHealthBar({
 
       {/* Right Group: Health Status & 1-Click Auto-Fix */}
       <div className="health-section-right">
-        {justFixed ? (
+        {fixedCount > 0 ? (
           <span className="autofix-btn autofix-btn--success" data-testid="health-fixed-badge">
-            ✓ Auto-Fixed! Circuit Tied
+            ✓ Auto-Fixed {fixedCount}
           </span>
-        ) : issues.length > 0 ? (
+        ) : fixable.length > 0 ? (
           <button
             className="autofix-btn"
             onClick={handleAutoFixClick}
             data-testid="health-autofix-btn"
-            title={`${issues.length} issue(s) detected: ${issues.map((i) => i.message).join(', ')}`}
+            title={`${fixable.length} issue(s) can be fixed: ${fixable.map((i) => i.message).join(', ')}`}
           >
-            ⚡ Auto-Fix Issues ({issues.length})
+            ⚡ Auto-Fix Issues ({fixable.length})
           </button>
+        ) : issues.length > 0 ? (
+          <span
+            className="convergence-badge convergence--stepping"
+            data-testid="health-issues"
+            title={issues.map((i) => i.message).join(', ')}
+          >
+            ⚠ {issues.length} issue{issues.length === 1 ? '' : 's'}
+          </span>
         ) : (
           <span className="health-status-ok" data-testid="health-clean-badge">
             <span className="pulse-indicator" />

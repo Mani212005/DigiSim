@@ -17,14 +17,6 @@ export interface CellPort {
   side?: PortSide;
 }
 
-/** Parameter definition for a cell. */
-export interface CellParameter {
-  name: string;
-  defaultValue: number | string;
-  type: 'number' | 'string';
-  description?: string;
-}
-
 /** A cellview representation (schematic graph, symbol layout, or SPICE netlist). */
 export interface CellView {
   viewType: ViewType;
@@ -45,12 +37,4 @@ export interface CellDefinition {
   ports: CellPort[];
   parameters: Record<string, number | string>;
   views: Partial<Record<ViewType, CellView>>;
-}
-
-/** Sub-circuit instance node data stored in ReactFlow nodes. */
-export interface SubcktNodeData {
-  cellName: string;
-  libraryName?: string;
-  /** Instance parameter overrides (e.g., W_p=1.2u) */
-  params: Record<string, number | string>;
 }

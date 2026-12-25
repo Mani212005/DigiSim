@@ -133,7 +133,6 @@ const runSimulationWithCycleGuard = (
     }
   }
 
-  // Load custom components for hierarchy
   const customComponents = loadCustomComponents();
 
   while (changed && iterations < MAX_ITERATIONS) {
@@ -212,8 +211,7 @@ const runSimulationWithCycleGuard = (
             const newVisited = new Set(visitedSubcircuits);
             newVisited.add(node.data.subcircuitRef);
 
-            // Connect external values via targetHandles
-            // edge.targetHandle e.g. "t:pin-xyz"
+            // Handles look like "t:<pin id>".
             const pinValues = new Map<DigiNode, number | string>();
             let memoable = true;
             for (const edge of incomingEdges) {
@@ -229,9 +227,7 @@ const runSimulationWithCycleGuard = (
                 }
               }
               if (typeof val !== 'number' && typeof val !== 'string') memoable = false;
-              // find the internal node that corresponds to this input pin
-              // The internal nodes should have some identifier for the pin. Let's assume input nodes have label === pinId or data.id === pinId
-              // The easiest convention is that inside the subcircuit, the input node's id or label matches pinId.
+              // A cell's input node carries the pin id as its own id or as its label.
               const internalIn = internalInputNodes.find(n => n.id === pinId || n.data.label === pinId);
               if (internalIn) {
                 pinValues.set(internalIn, val);
@@ -257,7 +253,6 @@ const runSimulationWithCycleGuard = (
                 pinValues.has(n) ? { ...n, data: { ...n.data, value: pinValues.get(n) } } : n
               ) as DigiNode[];
 
-              // run recursive simulation
               const simulatedInternal = runSimulationWithCycleGuard(internalNodes, def.subcircuit.edges, timeSeconds, newVisited);
 
               // Map internal outputs back to external output pins
@@ -286,7 +281,6 @@ const runSimulationWithCycleGuard = (
         newVal = evaluateGate(node.type, inputs as (string | number)[], oldVal as string | number | undefined);
       }
 
-      // Check if value changed
       const oldVal = node.data.value;
       let isDifferent = false;
       if (typeof newVal === 'object' && typeof oldVal === 'object' && newVal !== null && oldVal !== null) {
@@ -305,8 +299,7 @@ const runSimulationWithCycleGuard = (
   }
 
   // Switch-level CMOS pass: hand-wired NMOS/PMOS + supplies resolve to
-  // digital levels on output probes. Only definitive 0/1 override the
-  // gate pass, so pure gate circuits are untouched.
+  // digital levels on output probes. Pure gate circuits are untouched.
   if (newNodes.some((n) => n.type === 'nmos' || n.type === 'pmos')) {
     try {
       const liveMap = new Map<string, DigiNode>(newNodes.map((node) => [node.id, node]));
@@ -314,10 +307,16 @@ const runSimulationWithCycleGuard = (
       for (const node of newNodes) {
         if (node.type !== 'output') continue;
         const sw = solved.get(`${node.id}`);
-        if (sw === 0 || sw === 1) {
-          if (node.data.value !== sw) node.data.value = sw;
-        } else if (sw === 'X') {
-          if (node.data.value !== 'X') node.data.value = 'X';
+        if (sw === 'Z') {
+          // Only a probe on a transistor floats; on a gate, the gate pass has the answer.
+          const onTransistor = currentEdges.some(({ source, target }) => {
+            if (source !== node.id && target !== node.id) return false;
+            const other = nodeMap.get(source === node.id ? target : source)?.type;
+            return other === 'nmos' || other === 'pmos';
+          });
+          if (onTransistor) node.data.value = 'Z';
+        } else if (sw !== undefined) {
+          node.data.value = sw;
         }
       }
     } catch (e) {
