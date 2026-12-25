@@ -8,9 +8,11 @@
  */
 
 import React, { useMemo, useRef, useState } from 'react';
-import { buildNetlist, findCircuits } from '../logic/circuitAnalysis';
+import { buildAllNetlists } from '../logic/circuitAnalysis';
+import { sameCircuitInputs, sameLogicNode } from '../logic/circuitCompare';
+import { libraryVersion } from '../logic/library/personalLibrary';
 import { generateSpiceNetlist, generateSpectreNetlist } from '../logic/simulation/netlistSpice';
-import type { NetlistPanelProps } from '../types';
+import type { DigiEdge, DigiNode, NetlistCircuit, NetlistPanelProps } from '../types';
 import './NetlistPanel.css';
 
 /**
@@ -31,13 +33,45 @@ function NetlistPanel({
   const [format, setFormat] = useState<'logic' | 'spice' | 'spectre'>('logic');
   const peekTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const spiceText = useMemo(() => generateSpiceNetlist(nodes, edges), [nodes, edges]);
-  const spectreText = useMemo(() => generateSpectreNetlist(nodes, edges), [nodes, edges]);
+  const visible = open || peek;
+  const libVer = libraryVersion();
+
+  const logicCache = useRef<{ nodes: DigiNode[]; edges: DigiEdge[]; libVer: number; value: NetlistCircuit[] } | null>(null);
+  const spiceCache = useRef<{ nodes: DigiNode[]; edges: DigiEdge[]; libVer: number; value: string } | null>(null);
+  const spectreCache = useRef<{ nodes: DigiNode[]; edges: DigiEdge[]; libVer: number; value: string } | null>(null);
+
+  const spiceText = useMemo(() => {
+    if (!visible || format !== 'spice') return '';
+    const prev = spiceCache.current;
+    if (prev && prev.libVer === libVer && sameCircuitInputs(prev.nodes, nodes, prev.edges, edges)) {
+      return prev.value;
+    }
+    const value = generateSpiceNetlist(nodes, edges);
+    spiceCache.current = { nodes, edges, libVer, value };
+    return value;
+  }, [visible, format, nodes, edges, libVer]);
+
+  const spectreText = useMemo(() => {
+    if (!visible || format !== 'spectre') return '';
+    const prev = spectreCache.current;
+    if (prev && prev.libVer === libVer && sameCircuitInputs(prev.nodes, nodes, prev.edges, edges)) {
+      return prev.value;
+    }
+    const value = generateSpectreNetlist(nodes, edges);
+    spectreCache.current = { nodes, edges, libVer, value };
+    return value;
+  }, [visible, format, nodes, edges, libVer]);
 
   const netlists = useMemo(() => {
-    const circuits = findCircuits(nodes, edges);
-    return circuits.map((c) => buildNetlist(c, nodes, edges));
-  }, [nodes, edges]);
+    if (!visible || format !== 'logic') return [];
+    const prev = logicCache.current;
+    if (prev && prev.libVer === libVer && sameCircuitInputs(prev.nodes, nodes, prev.edges, edges, sameLogicNode)) {
+      return prev.value;
+    }
+    const value = buildAllNetlists(nodes, edges);
+    logicCache.current = { nodes, edges, libVer, value };
+    return value;
+  }, [visible, format, nodes, edges, libVer]);
 
 
   /** Keep the hover peek open (cancel any scheduled close). */
@@ -78,8 +112,6 @@ function NetlistPanel({
     window.addEventListener('mousemove', onMove);
     window.addEventListener('mouseup', onUp);
   };
-
-  const visible = open || peek;
 
   return (
     <>
@@ -220,4 +252,4 @@ function NetlistPanel({
   );
 }
 
-export default NetlistPanel;
+export default React.memo(NetlistPanel);

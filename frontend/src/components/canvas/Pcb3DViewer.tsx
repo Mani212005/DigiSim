@@ -8,8 +8,10 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { electricalCircuit } from '../../logic/wiring/nets';
-import type { Pcb3DLayerVisibility, Pcb3DViewerProps } from '../../types';
+import type { DigiEdge, DigiNode, Pcb3DLayerVisibility, Pcb3DViewerProps } from '../../types';
 import './Pcb3DViewer.css';
+
+const EMPTY_CIRCUIT: { nodes: DigiNode[]; edges: DigiEdge[] } = { nodes: [], edges: [] };
 
 /**
  * 3D PCB multi-layer viewer component.
@@ -23,7 +25,10 @@ export function Pcb3DViewer({
   onClose,
 }: Pcb3DViewerProps): React.ReactElement | null {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const { nodes, edges } = useMemo(() => electricalCircuit(canvasNodes, canvasEdges), [canvasNodes, canvasEdges]);
+  const { nodes, edges } = useMemo(
+    () => (open ? electricalCircuit(canvasNodes, canvasEdges) : EMPTY_CIRCUIT),
+    [open, canvasNodes, canvasEdges]
+  );
 
   // 3D Orbit Camera state
   const [rotX, setRotX] = useState(0.65);
@@ -324,4 +329,4 @@ export function Pcb3DViewer({
   );
 }
 
-export default Pcb3DViewer;
+export default React.memo(Pcb3DViewer);

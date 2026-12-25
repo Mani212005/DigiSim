@@ -152,13 +152,15 @@ function ConfigView({
   );
 }
 
+const EMPTY_CIRCUITS: Circuit[] = [];
+
 /**
  * Bottom terminal panel with auto + user tabs.
  * @param props - Live nodes/edges, open state, and close handler
  * @returns Rendered terminal panel, or null when closed
  */
 function TerminalPanel({ nodes, edges, open, onClose }: TerminalPanelProps): React.ReactElement | null {
-  const circuits = useMemo(() => findCircuits(nodes, edges), [nodes, edges]);
+  const circuits = useMemo(() => (open ? findCircuits(nodes, edges) : EMPTY_CIRCUITS), [open, nodes, edges]);
   const circuitById = useMemo(() => new Map(circuits.map((c) => [c.id, c])), [circuits]);
 
   // Auto tabs: two per runnable circuit, always reflecting current circuits.
@@ -302,4 +304,4 @@ function TerminalPanel({ nodes, edges, open, onClose }: TerminalPanelProps): Rea
   );
 }
 
-export default TerminalPanel;
+export default React.memo(TerminalPanel);
