@@ -11,7 +11,6 @@ import type { InputNodeProps } from '../types';
 /**
  * Clickable toggle-switch input node that flips its value between 0 and 1.
  * @param props - Node id, data, and the shared updateNodeData callback
- * @returns Rendered input node
  */
 function InputNode({ data, id, updateNodeData }: InputNodeProps): React.ReactElement {
   const active = data.value === 1;

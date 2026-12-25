@@ -244,7 +244,6 @@ export function InteractiveProbeTooltip({
       const target = e.target as HTMLElement | SVGElement | null;
       if (!target) return;
 
-      // 1. Check for wire / edge hover
       const edgeEl = target.closest('.react-flow__edge');
       const edgePathEl = target.closest('.react-flow__edge-path');
 
@@ -269,7 +268,6 @@ export function InteractiveProbeTooltip({
         }
       }
 
-      // 2. Check for handle / terminal hover
       const handleEl = target.closest('.react-flow__handle');
       if (handleEl) {
         const nodeId = handleEl.getAttribute('data-nodeid') || handleEl.closest('.react-flow__node')?.getAttribute('data-id') || '';
@@ -287,7 +285,6 @@ export function InteractiveProbeTooltip({
         }
       }
 
-      // 3. Check for node body hover
       const nodeEl = target.closest('.react-flow__node');
       if (nodeEl && !target.closest('.nodrag') && !target.closest('input') && !target.closest('button')) {
         const nodeId = nodeEl.getAttribute('data-id') || '';
@@ -303,7 +300,6 @@ export function InteractiveProbeTooltip({
         }
       }
 
-      // If mouse moved outside probes
       activeTargetRef.current = null;
       setIsVisible(false);
     };
@@ -361,11 +357,9 @@ export function InteractiveProbeTooltip({
     top = pos.y - height - 16;
   }
 
-  // Calculate voltage gauge percentage
   const { voltage, current } = probeState;
   const gaugePercent = Math.min(100, Math.max(0, ((voltage ?? 0) / (probeState.vdd || DEFAULT_VDD)) * 100));
 
-  // Build SVG Sparkline Waveform Path
   const svgWidth = 220;
   const svgHeight = 36;
   const padding = 4;
@@ -393,7 +387,6 @@ export function InteractiveProbeTooltip({
       data-testid="interactive-probe-tooltip"
       role="tooltip"
     >
-      {/* Header */}
       <div className="probe-header">
         <div className="probe-title-group">
           <div className="probe-badge-row">
@@ -413,7 +406,6 @@ export function InteractiveProbeTooltip({
         )}
       </div>
 
-      {/* Numerical Readings Grid */}
       <div className="probe-readings-grid">
         <div className="probe-metric-card">
           <div className="probe-metric-label">
@@ -478,11 +470,9 @@ export function InteractiveProbeTooltip({
             </filter>
           </defs>
 
-          {/* Reference Grid lines */}
           <line x1="0" y1={svgHeight / 2} x2={svgWidth} y2={svgHeight / 2} stroke="rgba(255,255,255,0.08)" strokeDasharray="3,3" />
           <line x1="0" y1={svgHeight - padding} x2={svgWidth} y2={svgHeight - padding} stroke="rgba(255,255,255,0.12)" />
 
-          {/* Waveform Fill & Stroke */}
           <path d={areaD} fill="url(#sparkline-grad)" />
           <path
             d={pathD}
@@ -492,7 +482,6 @@ export function InteractiveProbeTooltip({
             filter="url(#glow-wave)"
           />
 
-          {/* Pulsing latest point */}
           <circle
             cx={lastPt.x}
             cy={lastPt.y}
@@ -505,7 +494,6 @@ export function InteractiveProbeTooltip({
       </>
       )}
 
-      {/* Diagnostics / Transistor Region Footer */}
       {(probeState.operatingRegion || probeState.simWarning || probeState.resistance) && (
         <div className="probe-footer">
           {probeState.operatingRegion && (

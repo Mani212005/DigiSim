@@ -127,7 +127,6 @@ export function CommandPaletteModal({
   const inputRef = useRef<HTMLInputElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
 
-  // Focus input on open
   useEffect(() => {
     if (open) {
       setSearch('');
@@ -136,10 +135,8 @@ export function CommandPaletteModal({
     }
   }, [open]);
 
-  // Build full registry of commands
   const allCommands = useMemo<CommandItem[]>(() => {
     const commands: CommandItem[] = [
-      // --- 1. ALL CIRCUIT COMPONENTS ---
       {
         id: 'comp-nmos',
         title: 'NMOS Transistor',
@@ -277,7 +274,6 @@ export function CommandPaletteModal({
         onSelect: () => onAddComponent('output', 'Output'),
       },
 
-      // --- 2. PDK TECHNOLOGY SWITCHER COMMANDS ---
       {
         id: 'pdk-350nm',
         title: 'Switch to 350nm CMOS',
@@ -319,7 +315,6 @@ export function CommandPaletteModal({
         onSelect: () => onSwitchPDK('28nm'),
       },
 
-      // --- 3. QUICK ACTIONS & SIMULATION ---
       {
         id: 'action-run',
         title: 'Run Simulation',
@@ -498,7 +493,6 @@ export function CommandPaletteModal({
     libraryComponents,
   ]);
 
-  // Filter commands using fuzzy matching
   const filteredCommands = useMemo(() => {
     const q = search.trim();
     if (!q) return allCommands;
@@ -548,7 +542,6 @@ export function CommandPaletteModal({
     setSelectedIndex((prev) => (prev >= filteredCommands.length ? 0 : prev));
   }, [filteredCommands]);
 
-  // Execute selected command
   const executeCommand = useCallback(
     (cmd: CommandItem) => {
       onClose();
@@ -557,7 +550,6 @@ export function CommandPaletteModal({
     [onClose]
   );
 
-  // Keyboard navigation inside palette
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -579,7 +571,6 @@ export function CommandPaletteModal({
     [filteredCommands, selectedIndex, executeCommand, onClose]
   );
 
-  // Ensure selected item stays in view
   useEffect(() => {
     if (!listRef.current) return;
     const activeEl = listRef.current.querySelector('.cmd-item--selected') as HTMLElement | null;
@@ -593,7 +584,6 @@ export function CommandPaletteModal({
   return (
     <div className="cmd-palette-backdrop" onClick={onClose} role="dialog" aria-modal="true" aria-label="Command Palette">
       <div className="cmd-palette-modal" onClick={(e) => e.stopPropagation()} onKeyDown={handleKeyDown}>
-        {/* Search Header */}
         <div className="cmd-palette-search-box">
           <svg className="cmd-palette-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <circle cx="11" cy="11" r="8" />
@@ -615,7 +605,6 @@ export function CommandPaletteModal({
           <span className="cmd-palette-badge">ESC to close</span>
         </div>
 
-        {/* Results List */}
         <div className="cmd-palette-list" ref={listRef}>
           {filteredCommands.length === 0 ? (
             <div className="cmd-palette-empty">
@@ -653,7 +642,6 @@ export function CommandPaletteModal({
           )}
         </div>
 
-        {/* Palette Footer */}
         <div className="cmd-palette-footer">
           <span className="cmd-footer-hint">
             <kbd className="cmd-kbd-mini">↑</kbd> <kbd className="cmd-kbd-mini">↓</kbd> to navigate

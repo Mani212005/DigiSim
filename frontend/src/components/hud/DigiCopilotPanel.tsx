@@ -18,7 +18,6 @@ import './DigiCopilotPanel.css';
  * DigiCopilot HUD Assistant Panel.
  *
  * @param props - Schematic state, open flag, close handler, and schematic apply callback
- * @returns Rendered AI Copilot HUD panel
  */
 export function DigiCopilotPanel({
   nodes,

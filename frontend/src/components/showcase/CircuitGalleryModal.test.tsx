@@ -56,18 +56,15 @@ describe('CircuitGalleryModal', () => {
       />
     );
 
-    // Filter by CMOS ICs
     fireEvent.click(screen.getByRole('button', { name: /cmos ics/i }));
     expect(screen.getByText('180nm CMOS Inverter')).toBeInTheDocument();
     expect(screen.getByText('3-Stage CMOS Ring Oscillator')).toBeInTheDocument();
     expect(screen.queryByText('4-Bit Ripple Carry Full Adder')).not.toBeInTheDocument();
 
-    // Filter by Digital Logic
     fireEvent.click(screen.getByRole('button', { name: /digital logic/i }));
     expect(screen.getByText('4-Bit Ripple Carry Full Adder')).toBeInTheDocument();
     expect(screen.queryByText('180nm CMOS Inverter')).not.toBeInTheDocument();
 
-    // Filter by RF & High-Speed
     fireEvent.click(screen.getByRole('button', { name: /rf & high-speed/i }));
     expect(screen.getByText('LC Bandpass Filter & Eye Diagram')).toBeInTheDocument();
     expect(screen.queryByText('555 Timer Astable Multivibrator')).not.toBeInTheDocument();
@@ -88,7 +85,6 @@ describe('CircuitGalleryModal', () => {
     expect(screen.getByText('NMOS Differential Pair Amplifier')).toBeInTheDocument();
     expect(screen.queryByText('180nm CMOS Inverter')).not.toBeInTheDocument();
 
-    // Clear search
     fireEvent.click(screen.getByRole('button', { name: /clear search/i }));
     expect(screen.getByText('180nm CMOS Inverter')).toBeInTheDocument();
   });
@@ -121,7 +117,6 @@ describe('CircuitGalleryModal', () => {
 
     expect(screen.getByText(/no matching circuits found/i)).toBeInTheDocument();
 
-    // Clicking reset filters restores cards
     fireEvent.click(screen.getByRole('button', { name: /reset filters/i }));
     expect(screen.getByText('180nm CMOS Inverter')).toBeInTheDocument();
   });
