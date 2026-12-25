@@ -42,7 +42,7 @@ describe('CircuitGalleryModal', () => {
     expect(screen.getByText('180nm CMOS Inverter')).toBeInTheDocument();
     expect(screen.getByText('3-Stage CMOS Ring Oscillator')).toBeInTheDocument();
     expect(screen.getByText('NMOS Differential Pair Amplifier')).toBeInTheDocument();
-    expect(screen.getByText('4-Bit Ripple Carry Full Adder')).toBeInTheDocument();
+    expect(screen.getByText('2-Bit Ripple Carry Adder')).toBeInTheDocument();
     expect(screen.getByText('555 Timer Astable Multivibrator')).toBeInTheDocument();
     expect(screen.getByText('LC Bandpass Filter & Eye Diagram')).toBeInTheDocument();
   });
@@ -60,11 +60,11 @@ describe('CircuitGalleryModal', () => {
     fireEvent.click(screen.getByRole('button', { name: /cmos ics/i }));
     expect(screen.getByText('180nm CMOS Inverter')).toBeInTheDocument();
     expect(screen.getByText('3-Stage CMOS Ring Oscillator')).toBeInTheDocument();
-    expect(screen.queryByText('4-Bit Ripple Carry Full Adder')).not.toBeInTheDocument();
+    expect(screen.queryByText('2-Bit Ripple Carry Adder')).not.toBeInTheDocument();
 
     // Filter by Digital Logic
     fireEvent.click(screen.getByRole('button', { name: /digital logic/i }));
-    expect(screen.getByText('4-Bit Ripple Carry Full Adder')).toBeInTheDocument();
+    expect(screen.getByText('2-Bit Ripple Carry Adder')).toBeInTheDocument();
     expect(screen.queryByText('180nm CMOS Inverter')).not.toBeInTheDocument();
 
     // Filter by RF & High-Speed
