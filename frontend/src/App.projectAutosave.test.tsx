@@ -521,3 +521,14 @@ describe("the user's own elements", () => {
     expect(lastSaved()?.elements?.[0].subcircuit.nodes).toHaveLength(4);
   });
 });
+
+test('solving a circuit is not an edit, so opening a project saves nothing', async () => {
+  const folder = { id: 7, name: 'Demo', description: '', created_at: '', updated_at: '', revision: 1 };
+  const part = (id: string, type: string): DigiNode => ({ id, type, position: { x: 0, y: 0 }, data: { label: id, value: 0 } });
+  const edges = [{ id: 'e', source: '201', target: '202', targetHandle: 'a' }];
+  mockApi.get.mockResolvedValue({ ...folder, state: { nodes: [part('201', 'input'), part('202', 'notGate')], edges } });
+  render(<App />);
+  await openDemoProject();
+  await waitPastAutosave();
+  expect(mockApi.update).not.toHaveBeenCalled();
+});
