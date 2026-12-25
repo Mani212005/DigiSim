@@ -38,6 +38,7 @@ import { useNodeTypes } from './hooks/useNodeTypes';
 import { useCellNavigation, openElement } from './hooks/useCellNavigation';
 import { useCircuitHistory } from './hooks/useCircuitHistory';
 import { useCombine } from './hooks/useCombine';
+import { useDrafts } from './hooks/useDrafts';
 import { useLibraryElements } from './hooks/useLibraryElements';
 import { useWiring } from './hooks/useWiring';
 import { drawnWires } from './components/canvas/drawnWires';
@@ -54,6 +55,7 @@ import { readingsDiffer } from './logic/simulation';
 import { useAuth } from './hooks/useAuth';
 import { useLibrary } from './hooks/useLibrary';
 import ElementPath from './components/ElementPath';
+import { OtherDraftBar } from './components/OtherDraftBar';
 
 import TerminalPanel from './components/TerminalPanel';
 import NetlistPanel from './components/NetlistPanel';
@@ -75,13 +77,13 @@ import { exportNetlist, placeNetlist } from './logic/netlistIO';
 import { downloadGerberFile } from './logic/gerberExport';
 import { downloadSpiceNetlist, downloadSpectreNetlist } from './logic/simulation/netlistSpice';
 import { adoptElements, removeShippedCells } from './logic/library/personalLibrary';
+import { openDrafts } from './logic/drafts';
 import {
-  readDraft,
   readLastProject,
   readUnsaved,
-  saveDraft,
   saveLastProject,
   saveUnsaved,
+  textOf,
   toStoredCircuit,
 } from './logic/localWork';
 import { ProjectRequestError, useProjects } from './hooks/useProjects';
@@ -122,8 +124,6 @@ const AUTOSAVE_MS = 1500;
 const AUTOSAVE_MAX_WAIT_MS = 10000;
 /** Wait before trying a failed save again. */
 const RETRY_MS = 8000;
-/** How often the canvas is kept in this browser while no project is open. */
-const DRAFT_MS = 400;
 
 /** Shown when an edit is attempted while viewing the inside of a ready-made cell. */
 const CELL_READ_ONLY_MESSAGE =
@@ -170,8 +170,10 @@ const ANALOG_PALETTE: { type: string; label: string; name: string; hint: string 
 ];
 
 function App(): React.ReactElement {
+  const [notice, setNotice] = useState<string | null>(null);
+  const [drafts] = useState(openDrafts);
   const [draft] = useState(() => {
-    const kept = readDraft();
+    const kept = drafts.read();
     if (kept) reserveIds(kept);
     return kept;
   });
@@ -181,7 +183,6 @@ function App(): React.ReactElement {
   // refuseCellEdit itself before writing (DigiCopilot auto-arrange).
   const [nodes, setCanvasNodes, applyNodeChanges] = useNodesState(draft?.nodes ?? initialNodes);
   const [edges, setCanvasEdges, applyEdgeChanges] = useEdgesState(draft?.edges ?? initialEdges);
-  const [notice, setNotice] = useState<string | null>(null);
 
   /** Whether the canvas shows the inside of a ready-made cell. */
   const readOnlyRef = useRef(false);
@@ -661,6 +662,12 @@ function App(): React.ReactElement {
     [leaveTo, resetHistory, showLevel]
   );
 
+  /** The main circuit as it is stored, with what was done in an open element. */
+  const storedCircuit = useCallback((): ProjectState => {
+    storeOpenElement();
+    return toStoredCircuit(circuit.current.nodes, circuit.current.edges);
+  }, [storeOpenElement]);
+
   /**
    * Save the open project if it differs from what the server has. The browser
    * keeps a copy until the server confirms, so a lost connection, a closed tab or
@@ -670,11 +677,11 @@ function App(): React.ReactElement {
    */
   const saveProject = useCallback(
     async (project: ActiveProject, keepalive = false): Promise<void> => {
-      storeOpenElement();
-      const state = toStoredCircuit(circuit.current.nodes, circuit.current.edges);
-      const json = JSON.stringify(state);
+      const state = storedCircuit();
+      const json = textOf(state);
       if (json === savedJson.current) return;
-      saveUnsaved(project.id, { revision: revision.current, state });
+      const isKept = saveUnsaved(project.id, { revision: revision.current, state });
+      const whereKept = isKept ? 'Your changes are kept in this browser.' : 'This browser has no room to keep your changes: export the circuit.';
       setSaveStatus('saving');
       const run = saveQueue.current.then(async () => {
         if (json === savedJson.current) return;
@@ -698,18 +705,30 @@ function App(): React.ReactElement {
           setSaveStatus('conflict');
           setConflict(error.project);
         } else if (status === 401) {
-          setNotice('You were signed out. Sign in again to save. Your changes are kept in this browser.');
+          setNotice(`You were signed out. Sign in again to save. ${whereKept}`);
           openSignIn();
         } else if (status >= 400 && status < 500 && status !== 429) {
-          setNotice(`${(error as Error).message}. Your changes are kept in this browser.`);
+          setNotice(`${(error as Error).message}. ${whereKept}`);
         } else {
           setTimeout(() => setSaveAttempt((attempt) => attempt + 1), RETRY_MS);
         }
         throw error;
       }
     },
-    [projectsApi, openSignIn, storeOpenElement]
+    [projectsApi, openSignIn, storedCircuit]
   );
+
+  const looseCanvas = !activeProject && !openingProject;
+  const { keep: keepDraft, other: otherDraft } = useDrafts({
+    drafts,
+    isLoose: looseCanvas,
+    nodes: rootNodes,
+    edges: rootEdges,
+    elements: libraryElements,
+    stored: storedCircuit,
+    show: showCircuit,
+    onProblem: setNotice,
+  });
 
   /** Save now instead of waiting for the canvas to go quiet. */
   const flushPendingSave = useCallback(async () => {
@@ -717,11 +736,11 @@ function App(): React.ReactElement {
     saveTimer.current = null;
     waitingSince.current = null;
     if (!activeProject) {
-      saveDraft(toStoredCircuit(circuit.current.nodes, circuit.current.edges));
+      keepDraft();
     } else if (!conflict) {
       await saveProject(activeProject).catch(() => {} /* the browser copy stays */);
     }
-  }, [activeProject, conflict, saveProject]);
+  }, [activeProject, conflict, saveProject, keepDraft]);
 
   /** Make a project the open one, with the canvas already showing it. */
   const activateProject = useCallback(
@@ -748,10 +767,10 @@ function App(): React.ReactElement {
       setOpeningProject(true);
       try {
         const project = await projectsApi.get(folder.id);
-        const json = JSON.stringify(project.state);
+        const json = textOf(project.state);
         const local = dropLocalChanges ? null : readUnsaved(project.id);
         savedJson.current = json;
-        if (!local || JSON.stringify(local.state) === json) {
+        if (!local || textOf(local.state) === json) {
           saveUnsaved(project.id, null);
           showCircuit(project.state);
           activateProject(project);
@@ -783,18 +802,16 @@ function App(): React.ReactElement {
   const createProject = useCallback(
     async (name: string, description: string, keepCanvas: boolean) => {
       await flushPendingSave();
-      const state = keepCanvas
-        ? toStoredCircuit(circuit.current.nodes, circuit.current.edges)
-        : { nodes: [], edges: [] };
+      const state = keepCanvas ? storedCircuit() : { nodes: [], edges: [] };
       const project = await projectsApi.create(name, description, state);
       // The unsaved canvas now has a home, so it is no longer a loose draft.
-      if (keepCanvas && !activeProject) saveDraft(null);
-      savedJson.current = JSON.stringify(state);
+      if (keepCanvas && !activeProject) drafts.discard();
+      savedJson.current = textOf(state);
       if (!keepCanvas) showCircuit(state);
       activateProject(project);
       setProjectsOpen(false);
     },
-    [flushPendingSave, projectsApi, activeProject, showCircuit, activateProject]
+    [flushPendingSave, projectsApi, activeProject, showCircuit, activateProject, storedCircuit, drafts]
   );
 
   /** Go back to the loose canvas kept in this browser. */
@@ -804,8 +821,8 @@ function App(): React.ReactElement {
     setConflict(null);
     setSaveStatus('idle');
     saveLastProject(null);
-    showCircuit(readDraft() ?? { nodes: initialNodes, edges: initialEdges });
-  }, [showCircuit]);
+    showCircuit(drafts.read() ?? { nodes: initialNodes, edges: initialEdges });
+  }, [showCircuit, drafts]);
 
   /** Close the open project once it is saved. */
   const closeProject = useCallback(async () => {
@@ -827,16 +844,16 @@ function App(): React.ReactElement {
   /** Settle a conflict by keeping this browser's version as a new project. */
   const keepAsCopy = useCallback(async () => {
     if (!activeProject) return;
-    const state = toStoredCircuit(circuit.current.nodes, circuit.current.edges);
+    const state = storedCircuit();
     try {
       const copy = await projectsApi.create(`${activeProject.name.slice(0, 112)} (copy)`, '', state);
       saveUnsaved(activeProject.id, null);
-      savedJson.current = JSON.stringify(state);
+      savedJson.current = textOf(state);
       activateProject(copy);
     } catch (error) {
       setNotice(`Could not save a copy: ${error instanceof Error ? error.message : String(error)}`);
     }
-  }, [activeProject, projectsApi, activateProject]);
+  }, [activeProject, projectsApi, activateProject, storedCircuit]);
 
   // Debounced autosave of the main circuit while a project is open. Opening an element
   // only changes the view, so it saves nothing; editing it does. Runs again after a
@@ -855,30 +872,11 @@ function App(): React.ReactElement {
     };
   }, [rootNodes, rootEdges, libraryElements, activeProject, user, conflict, saveAttempt, saveProject]);
 
-  // Without a project, the canvas is kept in this browser. A steady timer, because
-  // a running simulation changes the canvas too often to wait for quiet.
-  const draftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const looseCanvas = !activeProject && !openingProject;
-  const looseCanvasRef = useRef(looseCanvas);
-  looseCanvasRef.current = looseCanvas;
-  useEffect(() => {
-    if (!looseCanvas || draftTimer.current) return;
-    draftTimer.current = setTimeout(() => {
-      draftTimer.current = null;
-      if (looseCanvasRef.current) {
-        saveDraft(toStoredCircuit(circuit.current.nodes, circuit.current.edges));
-      }
-    }, DRAFT_MS);
-  }, [rootNodes, rootEdges, libraryElements, looseCanvas]);
-
   // Last chance to save when the tab closes, reloads or goes to the background.
   useEffect(() => {
     const onHide = (): void => {
       if (!activeProject) {
-        if (looseCanvasRef.current) {
-          storeOpenElement();
-          saveDraft(toStoredCircuit(circuit.current.nodes, circuit.current.edges));
-        }
+        if (looseCanvas) keepDraft();
       } else if (!conflict) {
         saveProject(activeProject, true).catch(() => {} /* the browser copy stays */);
       }
@@ -892,7 +890,7 @@ function App(): React.ReactElement {
       window.removeEventListener('pagehide', onHide);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [activeProject, conflict, saveProject, storeOpenElement]);
+  }, [activeProject, conflict, saveProject, looseCanvas, keepDraft]);
 
   // A page that loads already signed in returns to the project that was open.
   // Signing in later leaves the canvas alone, so a guest keeps what they built,
@@ -1691,6 +1689,7 @@ function App(): React.ReactElement {
               </div>
             </div>
           )}
+          <OtherDraftBar {...otherDraft} />
           <ElementPath path={path} isReadOnly={isReadOnly} onLeaveTo={leaveTo} />
           <CircuitHealthBar
             nodes={nodes}
