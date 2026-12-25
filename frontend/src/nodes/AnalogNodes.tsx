@@ -1,6 +1,6 @@
 /**
  * @file AnalogNodes.tsx
- * @description The six analog part nodes (voltage source, ground, resistor,
+ * @description The analog part nodes (voltage source, supply, ground, resistor,
  * LED, switch, potentiometer) — thin wrappers around AnalogShell that draw
  * each part's schematic glyph and expose its editable parameters. Solver
  * outputs (data.current/brightness/simWarning) are display-only here; all
@@ -55,6 +55,36 @@ export function VSourceNode({ id, data, updateNodeData }: AnalogNodeProps): Reac
           min={0}
           max={48}
           step={0.5}
+          value={data.param ?? 5}
+          aria-label={`Voltage for ${data.label}`}
+          onChange={(e) => updateNodeData(id, { param: Number(e.target.value) })}
+        />
+        V
+      </label>
+    </AnalogShell>
+  );
+}
+
+/**
+ * Supply symbol: one pin, held at an editable voltage above ground.
+ * @param props - Node id, data, and the state updater
+ */
+export function SupplyNode({ id, data, updateNodeData }: AnalogNodeProps): React.ReactElement {
+  return (
+    <AnalogShell
+      data={data}
+      terminals={[{ terminal: 'vdd', side: 'bottom' }]}
+      glyph={
+        <svg width="30" height="20" viewBox="0 0 30 20" aria-hidden="true">
+          <line x1="5" y1="1" x2="25" y2="1" />
+          <line x1="15" y1="1" x2="15" y2="20" />
+        </svg>
+      }
+    >
+      <label className="analog-node__param nodrag">
+        <input
+          type="number"
+          step={0.1}
           value={data.param ?? 5}
           aria-label={`Voltage for ${data.label}`}
           onChange={(e) => updateNodeData(id, { param: Number(e.target.value) })}

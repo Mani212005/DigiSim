@@ -46,7 +46,7 @@ export function DigiCopilotPanel({
       const fet = { techNode: '180nm' as const, length: 0.18, nf: 1, autoBulk: true };
       newNodes = [
         { id: 'syn-in', position: { x: 100, y: 200 }, type: 'input', data: { label: 'IN', value: 0 } },
-        { id: 'syn-vdd', position: { x: 320, y: 0 }, type: 'vsource', data: { label: 'VDD', param: 1.8 } },
+        { id: 'syn-vdd', position: { x: 320, y: 0 }, type: 'vdd', data: { label: 'VDD', param: 1.8 } },
         { id: 'syn-p', position: { x: 320, y: 120 }, type: 'pmos', data: { label: 'MP', width: 2.4, ...fet } },
         { id: 'syn-n', position: { x: 320, y: 280 }, type: 'nmos', data: { label: 'MN', width: 1.2, ...fet } },
         { id: 'syn-gnd', position: { x: 340, y: 440 }, type: 'ground', data: { label: 'GND' } },
@@ -55,8 +55,7 @@ export function DigiCopilotPanel({
       newEdges = [
         { id: 'syn-e1', source: 'syn-in', target: 'syn-p', targetHandle: 't:g' },
         { id: 'syn-e2', source: 'syn-in', target: 'syn-n', targetHandle: 't:g' },
-        { id: 'syn-e3', source: 'syn-vdd', sourceHandle: 's:pos', target: 'syn-p', targetHandle: 't:s' },
-        { id: 'syn-e4', source: 'syn-vdd', sourceHandle: 's:neg', target: 'syn-gnd', targetHandle: 't:gnd' },
+        { id: 'syn-e3', source: 'syn-vdd', sourceHandle: 's:vdd', target: 'syn-p', targetHandle: 't:s' },
         { id: 'syn-e5', source: 'syn-n', sourceHandle: 's:s', target: 'syn-gnd', targetHandle: 't:gnd' },
         { id: 'syn-e6', source: 'syn-p', sourceHandle: 's:d', target: 'syn-out' },
         { id: 'syn-e7', source: 'syn-n', sourceHandle: 's:d', target: 'syn-out' },

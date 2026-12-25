@@ -12,6 +12,7 @@ import type { DigiEdge, DigiNode } from '../../types';
 /** Node types solved by the analog MNA engine. */
 export const ANALOG_TYPES: ReadonlySet<string> = new Set([
   'vsource',
+  'vdd',
   'ground',
   'resistor',
   'led',

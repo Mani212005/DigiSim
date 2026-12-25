@@ -101,7 +101,7 @@ export function detectCircuitIssues(canvasNodes: DigiNode[], canvasEdges: DigiEd
     }
 
     // 3. Isolated node with zero connections (excluding standalone voltage sources or grounds)
-    if (!nodeConnectedEdges.has(node.id) && t !== 'ground' && t !== 'vsource') {
+    if (!nodeConnectedEdges.has(node.id) && !['ground', 'vsource', 'vdd'].includes(t)) {
       issues.push({
         id: `float-node-${node.id}`,
         type: 'floating_node',

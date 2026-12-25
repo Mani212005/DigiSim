@@ -18,6 +18,7 @@
 import type { AnalogOutputs, DigiEdge, DigiNode, LibraryPin, MosfetOutputs, PinConfig, TechNode } from '../../types';
 import { PDKManager } from '../pdk/PDKManager';
 import { CellRegistry } from '../hierarchy/CellRegistry';
+import { isSupply, supplyConflict, supplyVolts } from '../wiring/supplies';
 
 /** LED piecewise model: off below VF, then a resistive segment. */
 const LED_VF = 1.9;
@@ -54,6 +55,7 @@ const DEFAULT_LOGIC_V = 3.3;
 /** Terminal names per analog node type (index 0 = 'a' side, 1 = 'b' side). */
 const TERMINALS: Record<string, string[]> = {
   vsource: ['pos', 'neg'],
+  vdd: ['vdd'],
   resistor: ['a', 'b'],
   led: ['anode', 'cathode'],
   analogSwitch: ['a', 'b'],
@@ -80,6 +82,18 @@ export function terminalsOfNode(node: DigiNode): readonly string[] {
     return ['in', 'out', 'vdd', 'vss'];
   }
   return TERMINALS[node.type ?? ''] ?? ['a', 'b'];
+}
+
+/** Net that supply symbols return to, whether or not a ground symbol is drawn. */
+const IMPLICIT_GROUND = 'ground';
+
+/** An ideal voltage between two terminals. */
+interface Source {
+  pos: string;
+  neg: string;
+  volts: number;
+  /** Symbols that make up this source; several when supply symbols are wired together. */
+  nodeIds: string[];
 }
 
 /** Voltages at a MOSFET's terminals. */
@@ -196,6 +210,9 @@ export function solveAnalogIsland(
   const cell = nodes.find((n) => n.type === 'subckt');
   if (cell) return unsolved(`${cell.data.label} is a cell, and cells have no analog model`);
 
+  const conflict = supplyConflict(nodes);
+  if (conflict) return unsolved(conflict);
+
   const nodeById = new Map(nodes.map((n) => [n.id, n]));
 
   // --- Electrical nets: union-find over "<nodeId>/<terminal>" keys ----------
@@ -206,6 +223,7 @@ export function solveAnalogIsland(
       parent.set(key, key);
     }
   }
+  if (nodes.some(isSupply)) parent.set(IMPLICIT_GROUND, IMPLICIT_GROUND);
   const find = (key: string): string => {
     let root = key;
     while (parent.get(root) !== root) root = parent.get(root)!;
@@ -239,7 +257,7 @@ export function solveAnalogIsland(
   }
 
   // Ground is one global net: ground symbols + every board GND pin.
-  const groundKeys: string[] = [];
+  const groundKeys: string[] = parent.has(IMPLICIT_GROUND) ? [IMPLICIT_GROUND] : [];
   for (const node of nodes) {
     if (node.type === 'ground') groundKeys.push(`${node.id}/gnd`);
     if (node.type === 'hardware') {
@@ -275,10 +293,22 @@ export function solveAnalogIsland(
     netOf.set(key, rootIndex.get(root)!);
   });
 
-  const sources = nodes.filter((n) => n.type === 'vsource');
-  const firstSource = sources[0];
+  const sources = nodes
+    .filter((n) => n.type === 'vsource')
+    .map(({ id, data }): Source => ({ pos: `${id}/pos`, neg: `${id}/neg`, volts: data.param ?? DEFAULT_VSOURCE_V, nodeIds: [id] }));
+  // Supply symbols that are wired together are one source, not two that fight.
+  const supplySources = new Map<string, Source>();
+  for (const node of nodes.filter(isSupply)) {
+    const pos = `${node.id}/vdd`;
+    const key = `${find(pos)} ${supplyVolts(node)}`;
+    const same = supplySources.get(key);
+    if (same) same.nodeIds.push(node.id);
+    else supplySources.set(key, { pos, neg: IMPLICIT_GROUND, volts: supplyVolts(node), nodeIds: [node.id] });
+  }
+  sources.push(...Array.from(supplySources.values()));
+  const sourceOf = (nodeId: string): number => sources.findIndex(({ nodeIds }) => nodeIds.includes(nodeId));
   const referenceKey =
-    groundKeys[0] ?? (firstSource ? `${firstSource.id}/neg` : roots[0]);
+    groundKeys[0] ?? sources[0]?.neg ?? roots[0];
   const referenceNet = referenceKey !== undefined ? netOf.get(referenceKey)! : 0;
 
   const netCount = roots.length;
@@ -405,8 +435,8 @@ export function solveAnalogIsland(
       // Voltage sources: extra current unknown per source, V(pos) - V(neg) = V.
       sources.forEach((source, sourceIndex) => {
         const row = netCount - 1 + sourceIndex;
-        const pos = varOfKey(`${source.id}/pos`);
-        const neg = varOfKey(`${source.id}/neg`);
+        const pos = varOfKey(source.pos);
+        const neg = varOfKey(source.neg);
         if (pos >= 0) {
           matrix[pos][row] += 1;
           matrix[row][pos] += 1;
@@ -415,7 +445,7 @@ export function solveAnalogIsland(
           matrix[neg][row] -= 1;
           matrix[row][neg] -= 1;
         }
-        rhs[row] = source.data.param ?? DEFAULT_VSOURCE_V;
+        rhs[row] = source.volts;
       });
       // Tiny leak to reference keeps floating nets from making it singular.
       for (let net = 0; net < netCount; net++) {
@@ -464,13 +494,12 @@ export function solveAnalogIsland(
         join(`${node.id}/a`, `${node.id}/b`);
       } else if (type === 'led' && ledOn.get(node.id)) {
         join(`${node.id}/anode`, `${node.id}/cathode`);
-      } else if (type === 'vsource') {
-        join(`${node.id}/pos`, `${node.id}/neg`);
       } else if (type === 'nmos' || type === 'pmos') {
         const { region } = fetOperatingPoint(node, fetVoltages(node.id)).op;
         if (region !== 'Cutoff') join(`${node.id}/d`, `${node.id}/s`);
       }
     }
+    for (const { pos, neg } of sources) join(pos, neg);
     for (const { nodeId, terminal } of drives) {
       link[linkOf(netOf.get(`${nodeId}/${terminal}`)!)] = linkOf(referenceNet);
     }
@@ -516,10 +545,12 @@ export function solveAnalogIsland(
         out.region = op.region;
         out.vth = op.vth;
         out.cdf = op.cdf;
-      } else if (type === 'vsource') {
-        const sourceIndex = sources.findIndex((s) => s.id === node.id);
-        out.current = Math.abs(voltages[netCount - 1 + sourceIndex] ?? 0);
-        out.voltageDrop = node.data.param ?? DEFAULT_VSOURCE_V;
+      } else if (type === 'vsource' || type === 'vdd') {
+        const index = sourceOf(node.id);
+        const { volts, nodeIds } = sources[index];
+        // Symbols wired together share the current.
+        out.current = Math.abs(voltages[netCount - 1 + index] ?? 0) / nodeIds.length;
+        out.voltageDrop = volts;
       } else if (type === 'hardware') {
         // Board supply current: sum of what its driven pins push/sink.
         let total = 0;

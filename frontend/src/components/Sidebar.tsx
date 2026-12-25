@@ -80,6 +80,169 @@ export const ComponentTooltipCard: React.FC<{ info: ComponentTooltipInfo }> = ({
   </div>
 );
 
+/** Palette drawings by part type. */
+const PART_ICONS: Record<string, React.ReactElement> = {
+  nmos: (
+    <>
+      <line x1="6" y1="4" x2="6" y2="20" />
+      <line x1="10" y1="6" x2="10" y2="18" />
+      <path d="M10 8h8V4M10 16h8v4M10 12h8" />
+      <polygon points="12 12 15 10 15 14" fill="currentColor" />
+    </>
+  ),
+  pmos: (
+    <>
+      <line x1="4" y1="4" x2="4" y2="20" />
+      <circle cx="7" cy="12" r="2" />
+      <line x1="10" y1="6" x2="10" y2="18" />
+      <path d="M10 8h8V4M10 16h8v4M10 12h8" />
+      <polygon points="15 12 12 10 12 14" fill="currentColor" />
+    </>
+  ),
+  bjtNpn: (
+    <>
+      <line x1="4" y1="12" x2="10" y2="12" />
+      <line x1="10" y1="6" x2="10" y2="18" strokeWidth="2" />
+      <line x1="10" y1="9" x2="18" y2="4" />
+      <line x1="10" y1="15" x2="18" y2="20" />
+      <polygon points="15,17 18,20 13,20" fill="currentColor" />
+    </>
+  ),
+  bjtPnp: (
+    <>
+      <line x1="4" y1="12" x2="10" y2="12" />
+      <line x1="10" y1="6" x2="10" y2="18" strokeWidth="2" />
+      <line x1="10" y1="9" x2="18" y2="4" />
+      <line x1="10" y1="15" x2="18" y2="20" />
+      <polygon points="15,17 18,20 13,20" fill="currentColor" />
+    </>
+  ),
+  subckt: (
+    <>
+      <rect x="4" y="6" width="16" height="12" rx="2" />
+      <line x1="8" y1="10" x2="16" y2="10" />
+      <line x1="8" y1="14" x2="14" y2="14" />
+    </>
+  ),
+  vdd: (
+    <>
+      <line x1="6" y1="5" x2="18" y2="5" />
+      <line x1="12" y1="5" x2="12" y2="20" />
+    </>
+  ),
+  ground: (
+    <>
+      <line x1="12" y1="4" x2="12" y2="12" />
+      <line x1="6" y1="12" x2="18" y2="12" />
+      <line x1="8" y1="16" x2="16" y2="16" />
+      <line x1="10" y1="20" x2="14" y2="20" />
+    </>
+  ),
+  vsource: (
+    <>
+      <circle cx="12" cy="12" r="8" />
+      <line x1="12" y1="8" x2="12" y2="16" />
+      <line x1="8" y1="12" x2="16" y2="12" />
+    </>
+  ),
+  clockSource: (
+    <>
+      <circle cx="12" cy="12" r="8" />
+      <path d="M8 14V10H12V14H16V10" />
+    </>
+  ),
+  input: (
+    <>
+      <rect x="4" y="8" width="16" height="8" rx="4" />
+      <circle cx="8" cy="12" r="2" fill="currentColor" />
+    </>
+  ),
+  output: (
+    <>
+      <circle cx="12" cy="12" r="6" />
+      <line x1="12" y1="2" x2="12" y2="6" />
+      <line x1="12" y1="18" x2="12" y2="22" />
+      <line x1="2" y1="12" x2="6" y2="12" />
+      <line x1="18" y1="12" x2="22" y2="12" />
+    </>
+  ),
+  resistor: <polyline points="2 12 6 12 8 8 12 16 16 8 18 12 22 12" />,
+  capacitor: (
+    <>
+      <line x1="2" y1="12" x2="10" y2="12" />
+      <line x1="10" y1="6" x2="10" y2="18" strokeWidth="2" />
+      <line x1="14" y1="6" x2="14" y2="18" strokeWidth="2" />
+      <line x1="14" y1="12" x2="22" y2="12" />
+    </>
+  ),
+  inductor: <path d="M2 12 C6 6 10 6 10 12 C10 6 14 6 14 12 C14 6 18 6 18 12 L22 12" />,
+  potentiometer: (
+    <>
+      <polyline points="2 12 6 12 8 8 12 16 16 8 18 12 22 12" />
+      <line x1="12" y1="2" x2="12" y2="6" />
+      <polygon points="10 6 14 6 12 10" />
+    </>
+  ),
+  led: (
+    <>
+      <circle cx="12" cy="12" r="6" />
+      <line x1="12" y1="2" x2="12" y2="6" />
+      <line x1="12" y1="18" x2="12" y2="22" />
+      <line x1="2" y1="12" x2="6" y2="12" />
+      <line x1="18" y1="12" x2="22" y2="12" />
+    </>
+  ),
+  analogSwitch: (
+    <>
+      <rect x="4" y="8" width="16" height="8" rx="4" />
+      <circle cx="8" cy="12" r="2" fill="currentColor" />
+    </>
+  ),
+};
+
+/** Offered beside the transistors and among the sources, as no circuit works without them. */
+const SUPPLIES = { title: 'Supply & Ground', types: ['vdd', 'ground'] };
+/** Palette sections by tab. */
+const PART_SECTIONS = {
+  silicon: [
+    { title: 'CMOS Transistors (BSIM)', types: ['nmos', 'pmos'] },
+    SUPPLIES,
+    { title: 'Bipolar Transistors (BJT)', types: ['bjtNpn', 'bjtPnp'] },
+    { title: 'Hierarchical Subcircuits', types: ['subckt'] },
+  ],
+  passives: [
+    SUPPLIES,
+    { title: 'Voltage & Clock Sources', types: ['vsource', 'clockSource'] },
+    { title: 'Passive Elements', types: ['resistor', 'capacitor', 'inductor', 'potentiometer', 'led', 'analogSwitch'] },
+  ],
+};
+
+/** A part in the palette, to drag onto the canvas or click. */
+function PartChip({
+  type,
+  label,
+  name = label,
+  onPaletteDragStart,
+  addNode,
+}: { type: string; label: string; name?: string } & Pick<SidebarProps, 'onPaletteDragStart' | 'addNode'>): React.ReactElement {
+  return (
+    <div
+      role="button"
+      aria-label={`Add ${label}`}
+      className="component-chip"
+      draggable
+      onDragStart={(e) => onPaletteDragStart(e, type, label)}
+      onClick={() => addNode(type, label)}
+    >
+      <svg className="chip-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+        {PART_ICONS[type]}
+      </svg>
+      <span className="chip-label">{name}</span>
+      <ComponentTooltipCard info={COMPONENT_TOOLTIP_DATA[type]} />
+    </div>
+  );
+}
+
 export default function Sidebar({
   sidebarOpen,
   sidebarPinned,
@@ -223,238 +386,15 @@ export default function Sidebar({
             </div>
 
             <div className="sidebar-content">
-              {/* Tab 1: Silicon Active Devices (MOSFETs, BJTs, Hierarchy) */}
-              {activeTab === 'silicon' && (
-                <>
-                  <Accordion title="CMOS Transistors (BSIM)">
-                    {analogPalette
-                      .filter((p) => ['nmos', 'pmos'].includes(p.type))
-                      .map((part) => {
-                        const tipInfo = COMPONENT_TOOLTIP_DATA[part.type] ?? {
-                          name: part.label,
-                          category: 'MOSFET',
-                          description: `${part.label} (${part.hint})`,
-                          pins: '4 Pins: [D, G, S, B]',
-                        };
-                        return (
-                          <div
-                            key={part.type}
-                            role="button"
-                            aria-label={`Add ${part.label}`}
-                            className="component-chip"
-                            draggable
-                            onDragStart={(e) => onPaletteDragStart(e, part.type, part.label)}
-                            onClick={() => addNode(part.type, part.label)}
-                          >
-                            <svg className="chip-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                              {part.type === 'nmos' && (
-                                <>
-                                  <line x1="6" y1="4" x2="6" y2="20" />
-                                  <line x1="10" y1="6" x2="10" y2="18" />
-                                  <path d="M10 8h8V4M10 16h8v4M10 12h8" />
-                                  <polygon points="12 12 15 10 15 14" fill="currentColor" />
-                                </>
-                              )}
-                              {part.type === 'pmos' && (
-                                <>
-                                  <line x1="4" y1="4" x2="4" y2="20" />
-                                  <circle cx="7" cy="12" r="2" />
-                                  <line x1="10" y1="6" x2="10" y2="18" />
-                                  <path d="M10 8h8V4M10 16h8v4M10 12h8" />
-                                  <polygon points="15 12 12 10 12 14" fill="currentColor" />
-                                </>
-                              )}
-                            </svg>
-                            <span className="chip-label">{part.name}</span>
-                            <ComponentTooltipCard info={tipInfo} />
-                          </div>
-                        );
-                      })}
+              {(activeTab === 'silicon' || activeTab === 'passives') &&
+                PART_SECTIONS[activeTab].map(({ title, types }) => (
+                  <Accordion key={title} title={title}>
+                    {types.map((type) => {
+                      const part = analogPalette.find((entry) => entry.type === type);
+                      return part && <PartChip key={type} {...part} {...{ onPaletteDragStart, addNode }} />;
+                    })}
                   </Accordion>
-
-                  <Accordion title="Bipolar Transistors (BJT)">
-                    {analogPalette
-                      .filter((p) => ['bjtNpn', 'bjtPnp'].includes(p.type))
-                      .map((part) => {
-                        const tipInfo = COMPONENT_TOOLTIP_DATA[part.type] ?? {
-                          name: part.label,
-                          category: 'BJT',
-                          description: `${part.label} (${part.hint})`,
-                          pins: '3 Pins: [C, B, E]',
-                        };
-                        return (
-                          <div
-                            key={part.type}
-                            role="button"
-                            aria-label={`Add ${part.label}`}
-                            className="component-chip"
-                            draggable
-                            onDragStart={(e) => onPaletteDragStart(e, part.type, part.label)}
-                            onClick={() => addNode(part.type, part.label)}
-                          >
-                            <svg className="chip-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                              <line x1="4" y1="12" x2="10" y2="12" />
-                              <line x1="10" y1="6" x2="10" y2="18" strokeWidth="2" />
-                              <line x1="10" y1="9" x2="18" y2="4" />
-                              <line x1="10" y1="15" x2="18" y2="20" />
-                              <polygon points="15,17 18,20 13,20" fill="currentColor" />
-                            </svg>
-                            <span className="chip-label">{part.name}</span>
-                            <ComponentTooltipCard info={tipInfo} />
-                          </div>
-                        );
-                      })}
-                  </Accordion>
-
-                  <Accordion title="Hierarchical Subcircuits">
-                    {analogPalette
-                      .filter((p) => ['subckt'].includes(p.type))
-                      .map((part) => {
-                        const tipInfo = COMPONENT_TOOLTIP_DATA[part.type] ?? {
-                          name: part.label,
-                          category: 'HIERARCHY',
-                          description: `${part.label} (${part.hint})`,
-                          pins: 'Dynamic Ports',
-                        };
-                        return (
-                          <div
-                            key={part.type}
-                            role="button"
-                            aria-label={`Add ${part.label}`}
-                            className="component-chip"
-                            draggable
-                            onDragStart={(e) => onPaletteDragStart(e, part.type, part.label)}
-                            onClick={() => addNode(part.type, part.label)}
-                          >
-                            <svg className="chip-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                              <rect x="4" y="6" width="16" height="12" rx="2" />
-                              <line x1="8" y1="10" x2="16" y2="10" />
-                              <line x1="8" y1="14" x2="14" y2="14" />
-                            </svg>
-                            <span className="chip-label">{part.name}</span>
-                            <ComponentTooltipCard info={tipInfo} />
-                          </div>
-                        );
-                      })}
-                  </Accordion>
-                </>
-              )}
-
-              {/* Tab 2: Passives & Power References */}
-              {activeTab === 'passives' && (
-                <>
-                  <Accordion title="Power & Clock Sources">
-                    {analogPalette
-                      .filter((p) => ['vsource', 'ground', 'clockSource'].includes(p.type))
-                      .map((part) => {
-                        const tipInfo = COMPONENT_TOOLTIP_DATA[part.type] ?? {
-                          name: part.label,
-                          category: 'POWER & SIGNAL',
-                          description: `${part.label} (${part.hint})`,
-                          pins: '2 Pins',
-                        };
-                        return (
-                          <div
-                            key={part.type}
-                            role="button"
-                            aria-label={`Add ${part.label}`}
-                            className="component-chip"
-                            draggable
-                            onDragStart={(e) => onPaletteDragStart(e, part.type, part.label)}
-                            onClick={() => addNode(part.type, part.label)}
-                          >
-                            <svg className="chip-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                              {part.type === 'vsource' && (
-                                <>
-                                  <circle cx="12" cy="12" r="8" />
-                                  <line x1="12" y1="8" x2="12" y2="16" />
-                                  <line x1="8" y1="12" x2="16" y2="12" />
-                                </>
-                              )}
-                              {part.type === 'ground' && (
-                                <>
-                                  <line x1="12" y1="4" x2="12" y2="12" />
-                                  <line x1="6" y1="12" x2="18" y2="12" />
-                                  <line x1="8" y1="16" x2="16" y2="16" />
-                                  <line x1="10" y1="20" x2="14" y2="20" />
-                                </>
-                              )}
-                              {part.type === 'clockSource' && (
-                                <>
-                                  <circle cx="12" cy="12" r="8" />
-                                  <path d="M8 14V10H12V14H16V10" />
-                                </>
-                              )}
-                            </svg>
-                            <span className="chip-label">{part.name}</span>
-                            <ComponentTooltipCard info={tipInfo} />
-                          </div>
-                        );
-                      })}
-                  </Accordion>
-
-                  <Accordion title="Passive Elements">
-                    {analogPalette
-                      .filter((p) => ['resistor', 'capacitor', 'inductor', 'potentiometer', 'led', 'analogSwitch'].includes(p.type))
-                      .map((part) => {
-                        const tipInfo = COMPONENT_TOOLTIP_DATA[part.type] ?? {
-                          name: part.label,
-                          category: 'PASSIVE',
-                          description: `${part.label} (${part.hint})`,
-                          pins: '2 Pins',
-                        };
-                        return (
-                          <div
-                            key={part.type}
-                            role="button"
-                            aria-label={`Add ${part.label}`}
-                            className="component-chip"
-                            draggable
-                            onDragStart={(e) => onPaletteDragStart(e, part.type, part.label)}
-                            onClick={() => addNode(part.type, part.label)}
-                          >
-                            <svg className="chip-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                              {part.type === 'resistor' && <polyline points="2 12 6 12 8 8 12 16 16 8 18 12 22 12" />}
-                              {part.type === 'capacitor' && (
-                                <>
-                                  <line x1="2" y1="12" x2="10" y2="12" />
-                                  <line x1="10" y1="6" x2="10" y2="18" strokeWidth="2" />
-                                  <line x1="14" y1="6" x2="14" y2="18" strokeWidth="2" />
-                                  <line x1="14" y1="12" x2="22" y2="12" />
-                                </>
-                              )}
-                              {part.type === 'inductor' && <path d="M2 12 C6 6 10 6 10 12 C10 6 14 6 14 12 C14 6 18 6 18 12 L22 12" />}
-                              {part.type === 'potentiometer' && (
-                                <>
-                                  <polyline points="2 12 6 12 8 8 12 16 16 8 18 12 22 12" />
-                                  <line x1="12" y1="2" x2="12" y2="6" />
-                                  <polygon points="10 6 14 6 12 10" />
-                                </>
-                              )}
-                              {part.type === 'led' && (
-                                <>
-                                  <circle cx="12" cy="12" r="6" />
-                                  <line x1="12" y1="2" x2="12" y2="6" />
-                                  <line x1="12" y1="18" x2="12" y2="22" />
-                                  <line x1="2" y1="12" x2="6" y2="12" />
-                                  <line x1="18" y1="12" x2="22" y2="12" />
-                                </>
-                              )}
-                              {part.type === 'analogSwitch' && (
-                                <>
-                                  <rect x="4" y="8" width="16" height="8" rx="4" />
-                                  <circle cx="8" cy="12" r="2" fill="currentColor" />
-                                </>
-                              )}
-                            </svg>
-                            <span className="chip-label">{part.name}</span>
-                            <ComponentTooltipCard info={tipInfo} />
-                          </div>
-                        );
-                      })}
-                  </Accordion>
-                </>
-              )}
+                ))}
 
               {/* Tab 3: Digital Standard Cells & I/O */}
               {activeTab === 'custom' && (
@@ -467,40 +407,8 @@ export default function Sidebar({
               {activeTab === 'logic' && (
                 <>
                   <Accordion title="Digital I/O Terminals">
-                    <div
-                      role="button"
-                      aria-label="Add Input"
-                      className="component-chip pinned"
-                      draggable
-                      onDragStart={(e) => onPaletteDragStart(e, 'input', 'Input')}
-                      onClick={() => addNode('input', 'Input')}
-                    >
-                      <svg className="chip-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                        <rect x="4" y="8" width="16" height="8" rx="4" />
-                        <circle cx="8" cy="12" r="2" fill="currentColor" />
-                      </svg>
-                      <span className="chip-label">Input</span>
-                      <ComponentTooltipCard info={COMPONENT_TOOLTIP_DATA.input} />
-                    </div>
-
-                    <div
-                      role="button"
-                      aria-label="Add Output"
-                      className="component-chip pinned"
-                      draggable
-                      onDragStart={(e) => onPaletteDragStart(e, 'output', 'Output')}
-                      onClick={() => addNode('output', 'Output')}
-                    >
-                      <svg className="chip-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                        <circle cx="12" cy="12" r="6" />
-                        <line x1="12" y1="2" x2="12" y2="6" />
-                        <line x1="12" y1="18" x2="12" y2="22" />
-                        <line x1="2" y1="12" x2="6" y2="12" />
-                        <line x1="18" y1="12" x2="22" y2="12" />
-                      </svg>
-                      <span className="chip-label">Output</span>
-                      <ComponentTooltipCard info={COMPONENT_TOOLTIP_DATA.output} />
-                    </div>
+                    <PartChip type="input" label="Input" {...{ onPaletteDragStart, addNode }} />
+                    <PartChip type="output" label="Output" {...{ onPaletteDragStart, addNode }} />
                   </Accordion>
 
                   <Accordion title="Gates live in My Library">

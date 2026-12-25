@@ -11,6 +11,7 @@ import type { DigiEdge, DigiNode } from '../../types';
 import { evaluateGate } from './evaluateGate';
 import { electricalEdges, findNets } from '../wiring/nets';
 import { isJunction, pinRole, terminalOf } from '../wiring/pins';
+import { supplyVolts } from '../wiring/supplies';
 import { normalizeTerminal, solveSwitchNets } from './switchLevel';
 import type { SwitchValue } from './switchLevel';
 
@@ -91,6 +92,9 @@ const joinLevels = (levels: (number | string)[]): number | string => {
 
 /** Level a part puts on one of its outputs. */
 const levelAt = (node: DigiNode, handle: string | null | undefined): number | string => {
+  if (node.type === 'vdd') return supplyVolts(node) > 0 ? 1 : 0;
+  if (node.type === 'vsource') return terminalOf(handle) === 'neg' ? 0 : 1;
+  if (node.type === 'ground') return 0;
   const { value } = node.data;
   if (typeof value === 'object' && value !== null) return value[terminalOf(handle)] ?? 'Z';
   return value ?? 'Z';
@@ -161,7 +165,7 @@ const runSimulationWithCycleGuard = (
     iterations++;
 
     for (const node of newNodes) {
-      if (node.type === 'input' || node.type === 'clock' || node.type === 'clockSource' || node.type === 'vsource' || node.type === 'ground' || node.type === 'resistor' || node.type === 'potentiometer' || node.type === 'analogSwitch' || node.type === 'nmos' || node.type === 'pmos' || isJunction(node)) {
+      if (node.type === 'input' || node.type === 'clock' || node.type === 'clockSource' || node.type === 'vsource' || node.type === 'vdd' || node.type === 'ground' || node.type === 'resistor' || node.type === 'potentiometer' || node.type === 'analogSwitch' || node.type === 'nmos' || node.type === 'pmos' || isJunction(node)) {
         continue;
       }
 
@@ -179,32 +183,12 @@ const runSimulationWithCycleGuard = (
       // Update input port indicators for gate visual shell
       const edgeA = incomingEdges.find((e) => e.targetHandle === 'a') || incomingEdges[0];
       const edgeB = incomingEdges.find((e) => e.targetHandle === 'b') || incomingEdges[1];
-      let valA: number | string = 0;
-      let valB: number | string = 0;
-
-      if (edgeA) {
-        const srcA = nodeMap.get(edgeA.source);
-        if (srcA) {
-          if (srcA.type === 'customComponent' && typeof srcA.data.value === 'object' && srcA.data.value !== null) {
-             const outputPinId = edgeA.sourceHandle?.replace('s:', '');
-             valA = outputPinId ? ((srcA.data.value as Record<string, number | string>)[outputPinId] ?? 0) : 0;
-          } else {
-             valA = srcA.data.value !== undefined ? srcA.data.value as string | number : 0;
-          }
-        }
-      }
-      
-      if (edgeB) {
-        const srcB = nodeMap.get(edgeB.source);
-        if (srcB) {
-          if (srcB.type === 'customComponent' && typeof srcB.data.value === 'object' && srcB.data.value !== null) {
-             const outputPinId = edgeB.sourceHandle?.replace('s:', '');
-             valB = outputPinId ? ((srcB.data.value as Record<string, number | string>)[outputPinId] ?? 0) : 0;
-          } else {
-             valB = srcB.data.value !== undefined ? srcB.data.value as string | number : 0;
-          }
-        }
-      }
+      const levelOn = (edge: DigiEdge | undefined): number | string => {
+        const src = edge && nodeMap.get(edge.source);
+        return src ? levelAt(src, edge.sourceHandle) : 0;
+      };
+      const valA = levelOn(edgeA);
+      const valB = levelOn(edgeB);
 
       node.data.inputA = valA === 1 ? 1 : 0;
       node.data.a = valA === 1 ? 1 : 0;
@@ -231,38 +215,21 @@ const runSimulationWithCycleGuard = (
 
             // Handles look like "t:<pin id>".
             const pinValues = new Map<DigiNode, number | string>();
-            let memoable = true;
-            for (const edge of incomingEdges) {
-              const pinId = edge.targetHandle?.replace('t:', '');
-              const src = nodeMap.get(edge.source);
-              let val: number | string = 'Z';
-              if (src) {
-                if (src.type === 'customComponent' && typeof src.data.value === 'object' && src.data.value !== null) {
-                  const outId = edge.sourceHandle?.replace('s:', '');
-                  val = outId ? ((src.data.value as Record<string, number | string>)[outId] ?? 'Z') : 'Z';
-                } else {
-                  val = (src.data.value as string | number) ?? 'Z';
-                }
-              }
-              if (typeof val !== 'number' && typeof val !== 'string') memoable = false;
+            levelsByPin.forEach((levels, pin) => {
+              const pinId = typeof pin === 'string' ? terminalOf(pin) : undefined;
               // A cell's input node carries the pin id as its own id or as its label.
               const internalIn = internalInputNodes.find(n => n.id === pinId || n.data.label === pinId);
-              if (internalIn) {
-                pinValues.set(internalIn, val);
-              }
-            }
+              if (internalIn) pinValues.set(internalIn, joinLevels(levels));
+            });
 
             // The nested run is a pure function of the library, the cell, its
             // pin values, the clock (only when the cell contains one) and the
             // cycle-guard set, so identical calls share one result.
-            let memoKey = '';
-            if (memoable) {
-              const ref = node.data.subcircuitRef;
-              const parts: string[] = [ref, Array.from(newVisited).join('\u0001'), cellUsesClock(customComponents, ref) ? String(timeSeconds) : ''];
-              pinValues.forEach((val, internalIn) => parts.push(`${internalIn.id}\u0002${typeof val}\u0002${val}`));
-              memoKey = parts.join('\u0000');
-            }
-            const memoized = memoable ? subcircuitMemo.get(memoKey) : undefined;
+            const ref = node.data.subcircuitRef;
+            const parts: string[] = [ref, Array.from(newVisited).join('\u0001'), cellUsesClock(customComponents, ref) ? String(timeSeconds) : ''];
+            pinValues.forEach((val, internalIn) => parts.push(`${internalIn.id}\u0002${typeof val}\u0002${val}`));
+            const memoKey = parts.join('\u0000');
+            const memoized = subcircuitMemo.get(memoKey);
             let outputs: SubcircuitOutputs;
             if (memoized) {
               outputs = { ...memoized };
@@ -284,10 +251,8 @@ const runSimulationWithCycleGuard = (
                   outputs[outPin.id] = 'Z';
                 }
               }
-              if (memoable) {
-                if (subcircuitMemo.size >= MAX_MEMO_ENTRIES) subcircuitMemo.clear();
-                subcircuitMemo.set(memoKey, { ...outputs });
-              }
+              if (subcircuitMemo.size >= MAX_MEMO_ENTRIES) subcircuitMemo.clear();
+              subcircuitMemo.set(memoKey, { ...outputs });
             }
             newVal = outputs;
           } else {

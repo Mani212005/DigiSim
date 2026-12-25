@@ -43,6 +43,7 @@ import { WireGuide } from './components/canvas/WireGuide';
 import { newId, reserveIds } from './logic/circuitIds';
 import { duplicate, remove, settleJunctions } from './logic/wiring/editWires';
 import { isJunction } from './logic/wiring/pins';
+import { changePart, unifySupplies } from './logic/wiring/supplies';
 
 import { CellRegistry } from './logic/hierarchy/CellRegistry';
 
@@ -68,7 +69,7 @@ import InteractiveTourModal from './components/onboarding/InteractiveTourModal';
 import CommandPaletteModal from './components/palette/CommandPaletteModal';
 import HotkeyCheatsheetModal, { HotkeyFloatingTrigger } from './components/hud/HotkeyCheatsheetModal';
 import ComponentPropertiesModal from './components/hud/ComponentPropertiesModal';
-import { exportNetlist } from './logic/netlistIO';
+import { exportNetlist, placeNetlist } from './logic/netlistIO';
 import { downloadGerberFile } from './logic/gerberExport';
 import { downloadSpiceNetlist, downloadSpectreNetlist } from './logic/simulation/netlistSpice';
 import { ensureStandardCellsSeeded } from './logic/library/standardCells';
@@ -130,6 +131,9 @@ const CELL_READ_ONLY_MESSAGE =
 /** One level of cell navigation: the canvas that was showing before entering the cell. */
 type HierarchyLevel = { label: string; cellName: string; nodes: DigiNode[]; edges: DigiEdge[] };
 
+/** Values that change by using a circuit, not by editing it: they work inside a cell and are not undone. */
+const USED_NOT_EDITED: ReadonlySet<string> = new Set(['value', 'closed', 'percent', 'imageId']);
+
 /** Canvas changes that only reflect selection or measured size, never an edit. */
 const isViewOnlyChange = (change: NodeChange | EdgeChange): boolean =>
   change.type === 'select' || change.type === 'dimensions';
@@ -151,6 +155,7 @@ const describeSaveStatus = (status: SaveStatus): string => {
 /** Analog parts palette: chip metadata + fresh-node parameter defaults. */
 const ANALOG_PALETTE: { type: string; label: string; name: string; hint: string }[] = [
   { type: 'vsource', label: 'Voltage Source', name: 'Source', hint: '5V DC' },
+  { type: 'vdd', label: 'VDD', name: 'VDD', hint: '5V supply, one pin' },
   { type: 'ground', label: 'Ground', name: 'GND', hint: '0V reference' },
   { type: 'clockSource', label: 'Clock Generator', name: 'Clock', hint: '10 MHz Pulse' },
   { type: 'resistor', label: 'Resistor', name: 'Resistor', hint: '220Ω' },
@@ -581,12 +586,12 @@ function App(): React.ReactElement {
   }, [libraryApi]);
 
   const updateNodeData = useCallback<UpdateNodeData>((nodeId, newData) => {
-    setCanvasNodes((nds) =>
-      nds.map((node) =>
-        node.id === nodeId ? { ...node, data: { ...node.data, ...newData } } : node
-      )
-    );
-  }, [setCanvasNodes]);
+    if (!Object.keys(newData).every((key) => USED_NOT_EDITED.has(key))) {
+      if (refuseCellEdit()) return;
+      checkpoint(undefined, `${nodeId} ${Object.keys(newData)}`);
+    }
+    setCanvasNodes((nds) => changePart(nds, nodeId, newData));
+  }, [setCanvasNodes, refuseCellEdit, checkpoint]);
 
   const nodeTypes = useNodeTypes(updateNodeData, libraryApi);
 
@@ -643,7 +648,7 @@ function App(): React.ReactElement {
         data: { label, value: 0, ...ANALOG_DEFAULT_DATA[type], ...extraData },
         type,
       };
-      setNodes((nds) => nds.concat(newNode));
+      setNodes((nds) => unifySupplies(nds.concat(newNode)));
     },
     [setNodes, refuseCellEdit, checkpoint]
   );
@@ -1015,33 +1020,13 @@ function App(): React.ReactElement {
   }, [user, isGuest, activeProject, openProject, showDraft]);
 
   /**
-   * Place a parsed netlist onto the canvas (appended, never replacing) by
-   * remapping its local keys to fresh node ids.
+   * Place a parsed netlist onto the canvas (appended, never replacing).
    * @param payload - Validated netlist blueprints from the import dialog
    */
   const importNetlist = useCallback(
     (payload: NetlistImportPayload) => {
       setNetlistImportOpen(false);
-      const idByKey = new Map<string, string>();
-      const newNodes: DigiNode[] = payload.nodes.map((blueprint) => {
-        const nodeId = newId();
-        idByKey.set(blueprint.key, nodeId);
-        return {
-          id: nodeId,
-          position: { x: blueprint.x, y: blueprint.y },
-          data: { label: blueprint.label, value: 0 },
-          type: blueprint.type,
-        };
-      });
-      const newEdges: DigiEdge[] = payload.edges.map((e) => ({
-        id: `e${idByKey.get(e.sourceKey)}-${idByKey.get(e.targetKey)}-${e.targetHandle || 'in'}`,
-        source: idByKey.get(e.sourceKey) as string,
-        target: idByKey.get(e.targetKey) as string,
-        sourceHandle: null,
-        targetHandle: e.targetHandle,
-      }));
-      const { nodes: oldNodes, edges: oldEdges } = canvasCircuit.current;
-      editCircuit({ nodes: oldNodes.concat(newNodes), edges: oldEdges.concat(newEdges) });
+      editCircuit(placeNetlist(canvasCircuit.current, payload, newId));
       setTimeout(() => rfInstance?.fitView({ padding: 0.15 }), 60);
     },
     [editCircuit, rfInstance]

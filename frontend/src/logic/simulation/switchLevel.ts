@@ -2,7 +2,7 @@
  * @file switchLevel.ts
  * @description Switch-level CMOS logic solver for transistor-first DigiSim.
  * Treats NMOS (ON when gate=1) and PMOS (ON when gate=0) as ideal switches
- * between their drain/source terminals, with vsource/ground/inputs as drivers.
+ * between their drain/source terminals, with supplies/ground/inputs as drivers.
  * Lets hand-wired CMOS (e.g. a NAND from 2 PMOS + 2 NMOS) simulate to the
  * correct digital truth table without a full analog SPICE solve. Bulk
  * terminals are ignored (autoBulk ties them); mixed transistor+primitive-gate
@@ -10,6 +10,7 @@
  */
 
 import type { DigiEdge, DigiNode } from '../../types';
+import { supplyVolts } from '../wiring/supplies';
 
 /** Digital net value used by the switch solver. */
 export type SwitchValue = 0 | 1 | 'X' | 'Z';
@@ -19,6 +20,7 @@ const SWITCH_NODE_TYPES: ReadonlySet<string> = new Set([
   'input',
   'output',
   'vsource',
+  'vdd',
   'ground',
   'clockSource',
   'nmos',
@@ -71,6 +73,7 @@ function terminalKeyFor(
     }
     return `${node.id}/pos`;
   }
+  if (type === 'vdd') return `${node.id}/pos`;
   if (type === 'ground') return `${node.id}/gnd`;
   if (type === 'clockSource') {
     if (term === 'clk' || term === 'gnd') return `${node.id}/${term}`;
@@ -127,6 +130,8 @@ export function solveSwitchNets(
     } else if (type === 'vsource') {
       ensure(`${node.id}/pos`);
       ensure(`${node.id}/neg`);
+    } else if (type === 'vdd') {
+      ensure(`${node.id}/pos`);
     } else if (type === 'ground') {
       ensure(`${node.id}/gnd`);
     } else if (type === 'clockSource') {
@@ -211,6 +216,8 @@ export function solveSwitchNets(
     if (type === 'vsource') {
       setDriver(`${node.id}/pos`, 1);
       setDriver(`${node.id}/neg`, 0);
+    } else if (type === 'vdd') {
+      setDriver(`${node.id}/pos`, supplyVolts(node) > 0 ? 1 : 0);
     } else if (type === 'ground') {
       setDriver(`${node.id}/gnd`, 0);
     } else if (type === 'clockSource') {

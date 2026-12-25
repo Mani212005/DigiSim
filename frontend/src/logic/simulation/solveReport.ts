@@ -9,6 +9,7 @@
 import type { DigiEdge, DigiNode, SolveReport } from '../../types';
 import { electricalCircuit } from '../wiring/nets';
 import { isJunction } from '../wiring/pins';
+import { supplyConflict } from '../wiring/supplies';
 import { runSimulation } from './digital';
 import { partitionIslands } from './islands';
 import type { SimulationIsland } from './islands';
@@ -18,7 +19,7 @@ import { solveSwitchNets } from './switchLevel';
 const TWO_INPUT_GATES = ['andGate', 'orGate', 'nandGate', 'norGate', 'xorGate', 'xnorGate'];
 const GATES: ReadonlySet<string> = new Set([...TWO_INPUT_GATES, 'notGate']);
 /** Parts the switch-level solver treats as rails and transistors. */
-const SWITCH_PARTS: ReadonlySet<string> = new Set(['input', 'output', 'vsource', 'ground', 'nmos', 'pmos']);
+const SWITCH_PARTS: ReadonlySet<string> = new Set(['input', 'output', 'vsource', 'vdd', 'ground', 'nmos', 'pmos']);
 const SUPPORTED: ReadonlySet<string> = new Set([
   ...Array.from(GATES),
   ...Array.from(SWITCH_PARTS),
@@ -62,7 +63,7 @@ function terminals(node: DigiNode): readonly string[] {
 function checkPart(node: DigiNode): void {
   const { param, percent, closed, value } = node.data;
   const name = `"${node.id}"`;
-  if (node.type === 'vsource') {
+  if (node.type === 'vsource' || node.type === 'vdd') {
     check(Number.isFinite(param), `${name} needs its volts in data.param.`);
   } else if (node.type === 'resistor' || node.type === 'potentiometer') {
     check(Number.isFinite(param) && param! > 0, `${name} needs its ohms, above 0, in data.param.`);
@@ -194,6 +195,8 @@ export function solveCircuit(canvasNodes: DigiNode[], canvasEdges: DigiEdge[]): 
       }
       checkPart(node);
     }
+    const conflict = supplyConflict(nodes);
+    check(!conflict, `${conflict}. Supplies with one name are one net.`);
     for (const { source, target, sourceHandle, targetHandle } of edges) {
       terminalOf(byId.get(source)!, sourceHandle, true);
       terminalOf(byId.get(target)!, targetHandle, false);
