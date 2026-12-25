@@ -197,12 +197,6 @@ export interface GateShellProps {
   inputs?: number;
 }
 
-/** Props for the standalone palette glyph. */
-export interface GateGlyphProps {
-  type: GlyphType;
-  className?: string;
-}
-
 /** Props every gate node component receives from ReactFlow (only `data` is used). */
 export interface GateNodeProps {
   data: NodeData;
