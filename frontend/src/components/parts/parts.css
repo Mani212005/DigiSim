@@ -1,0 +1,524 @@
+/**
+ * @file parts.css
+ * @description Parts on the canvas: line, leads, words, and how they look while selected, far away
+ * and as real parts. A lead has the colour of what it carries.
+ */
+
+.part {
+  position: relative;
+  color: var(--text-strong);
+}
+
+/* The plate behind a selected part. It takes no room. */
+.react-flow__node.selected .part::before,
+.react-flow__node.selected .cell::before,
+.react-flow__node.selected .element-symbol::before {
+  content: '';
+  position: absolute;
+  inset: -9px;
+  border: 1.6px solid var(--selection);
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--text-strong) 6%, transparent);
+}
+
+.part__art {
+  position: relative;
+  display: block;
+  overflow: visible;
+  fill: none;
+  stroke: var(--text-strong);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---------- What a line carries ---------- */
+
+.lead,
+.react-flow__edge .react-flow__edge-path {
+  fill: none;
+  stroke: var(--signal-low);
+  stroke-width: 2.4;
+  transition: stroke var(--motion-quick);
+}
+
+.lead--high,
+.react-flow__edge.wire--high .react-flow__edge-path {
+  stroke: var(--signal-high);
+}
+
+.lead--voltage,
+.react-flow__edge.wire--voltage .react-flow__edge-path {
+  stroke: var(--signal-voltage);
+}
+
+.lead--conflict,
+.react-flow__edge.wire--conflict .react-flow__edge-path {
+  stroke: var(--problem);
+}
+
+.lead--open {
+  stroke: var(--text-strong);
+  stroke-width: 1.8;
+}
+
+/* Nothing drives it. */
+.react-flow__edge.wire--open .react-flow__edge-path {
+  stroke-dasharray: 5 5;
+}
+
+/* ---------- Pieces of the symbols ---------- */
+
+.art__plate {
+  stroke-width: 2.6;
+}
+
+.art__channel {
+  stroke: var(--signal-off);
+  stroke-width: 3.6;
+  transition: stroke var(--motion-quick);
+}
+
+.part--on .art__channel {
+  stroke: var(--text-strong);
+}
+
+.part--live .art__channel {
+  stroke: var(--signal-high);
+}
+
+.part--plain :is(.art__bulk, .pin--b) {
+  display: none;
+}
+
+.art__solid {
+  fill: currentColor;
+  stroke-width: 1;
+}
+
+.art__flat {
+  stroke: none;
+}
+
+.art__lens {
+  transition: fill var(--motion-move);
+}
+
+.part--led.part--on .art__lens {
+  fill: var(--signal-high);
+}
+
+.art__arm {
+  transform: rotate(-28deg);
+  transform-origin: 15.5px 19px;
+  transition: transform var(--motion-move) var(--ease-spring);
+}
+
+.part--on .art__arm {
+  transform: none;
+}
+
+.art__slide {
+  transition: transform var(--motion-move) var(--ease-spring);
+}
+
+.part--on .art__slide {
+  transform: translateX(12px);
+}
+
+.part__press,
+.io__press {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.part__press {
+  inset: 4px 8px;
+  border-radius: 6px;
+}
+
+/* ---------- Real parts ---------- */
+
+.part__real {
+  stroke: var(--part-line);
+  stroke-width: 1.1;
+  filter: drop-shadow(0 3px 4px var(--shadow-part));
+}
+
+.is-real :is(.lead, .react-flow__edge-path) {
+  stroke-width: 4 !important;
+}
+
+.is-real .lead--open {
+  stroke: var(--signal-low);
+}
+
+/* A chip is taller than its symbol. */
+.is-real .part--inside .part__words--name {
+  top: -7px;
+}
+
+.is-real .wire-flow {
+  stroke-width: 2.2;
+}
+
+.part__real .art__channel {
+  stroke-width: 3.6;
+}
+
+:is(.part__symbol, .part__real) {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: turn-over 200ms var(--ease-out);
+}
+
+@keyframes turn-over {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.part__symbol, .part__real) {
+    animation: none;
+  }
+}
+
+/* ---------- Words ---------- */
+
+.part__words {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.part__name {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.part__value {
+  color: var(--text-body);
+  font-size: 11.5px;
+}
+
+.part--around .part__words {
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.part--around .part__words--name {
+  bottom: calc(100% + 1px);
+}
+
+.part--around .part__words--value {
+  top: calc(100% + 1px);
+}
+
+.part--beside .part__words {
+  top: 50%;
+  left: calc(100% + 14px);
+  align-items: flex-start;
+  transform: translateY(-50%);
+}
+
+.part--inside .part__words {
+  right: 0;
+  left: 0;
+}
+
+.part--inside .part__words--name {
+  top: 0;
+}
+
+.part--inside .part__words--value {
+  top: calc(100% - 14px);
+}
+
+.part__warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  max-width: 190px;
+  color: var(--problem-text);
+  font-size: 11.5px;
+  white-space: normal;
+}
+
+.part__warning .icon {
+  flex: none;
+  margin-top: 1px;
+}
+
+.part__field {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 3px;
+  color: var(--text-body);
+  font-size: 11.5px;
+}
+
+.part__field input {
+  width: 62px;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid var(--line-firm);
+  border-radius: 6px;
+  background: var(--surface-canvas);
+  color: var(--text-strong);
+  font: inherit;
+}
+
+/* ---------- Input and Output ---------- */
+
+.part--io .part__words {
+  top: 0;
+  left: 2px;
+}
+
+.io__pill {
+  fill: var(--surface-canvas);
+  stroke: var(--signal-low);
+  stroke-width: 2;
+  transition: stroke var(--motion-quick);
+}
+
+.io__line {
+  stroke: var(--signal-low);
+  stroke-width: 2.4;
+  transition: stroke var(--motion-quick);
+}
+
+.io--high :is(.io__pill, .io__line) {
+  stroke: var(--signal-high);
+}
+
+.io--voltage :is(.io__pill, .io__line) {
+  stroke: var(--signal-voltage);
+}
+
+.io--conflict :is(.io__pill, .io__line) {
+  stroke: var(--problem);
+}
+
+.io__figure {
+  fill: currentColor;
+  stroke: none;
+  font-size: 14px;
+  font-weight: 700;
+  text-anchor: middle;
+}
+
+.io__figure--long {
+  font-size: 10.5px;
+}
+
+.io__contact {
+  fill: var(--surface-canvas);
+  stroke: var(--signal-low);
+}
+
+.io__contact--high {
+  stroke: var(--signal-high);
+}
+
+.io__arm {
+  stroke-width: 2.4;
+  transform: rotate(-24deg);
+  transform-origin: 54px 35.5px;
+  transition: transform var(--motion-move) var(--ease-spring);
+}
+
+.io--high .io__arm {
+  transform: rotate(24deg);
+}
+
+.io__pivot {
+  fill: currentColor;
+  stroke: none;
+}
+
+.io__press {
+  inset: 17px 0;
+  border-radius: 18px;
+}
+
+.io__lamp {
+  fill: var(--surface-canvas);
+  stroke: var(--signal-low);
+  stroke-width: 2;
+  transition: fill var(--motion-quick), stroke var(--motion-quick);
+}
+
+.io__rays {
+  stroke: var(--signal-high);
+  opacity: 0;
+  transition: opacity var(--motion-quick);
+}
+
+.io--high .io__lamp {
+  fill: var(--signal-high);
+  stroke: var(--signal-high);
+}
+
+.io--high .io__rays {
+  opacity: 1;
+}
+
+/* ---------- Pins ---------- */
+
+/* The handle is a point on the end of its lead. What can be hit and what is seen are drawn around it. */
+.react-flow__handle {
+  z-index: 25;
+  width: 2px;
+  min-width: 0;
+  height: 2px;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.react-flow__handle.pin {
+  right: auto;
+  bottom: auto;
+  transform: translate(-50%, -50%);
+}
+
+.react-flow__handle::before,
+.react-flow__handle::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+}
+
+.react-flow__handle::before {
+  inset: -7px;
+}
+
+.react-flow__handle::after {
+  inset: -3px;
+  border: 1.6px solid var(--text-strong);
+  background: var(--surface-canvas);
+  transition: transform var(--motion-quick), background var(--motion-quick), opacity var(--motion-quick);
+}
+
+.react-flow__handle:hover::after {
+  background: var(--text-strong);
+  transform: scale(1.25);
+}
+
+/* A wired pin is part of the line until someone is busy there. */
+.pin--wired::after {
+  opacity: 0;
+}
+
+:is(.react-flow__node:hover, .react-flow__node.selected, .is-wiring, .is-tool-wire) .pin--wired::after {
+  opacity: 1;
+}
+
+.is-tool-wire .react-flow__handle::before {
+  inset: -13px;
+}
+
+@media (pointer: coarse) {
+  .react-flow__handle::before {
+    inset: -13px;
+  }
+
+  .react-flow__handle::after {
+    inset: -5px;
+  }
+}
+
+/* ---------- Far away: fewer words ---------- */
+
+.is-far .react-flow__node:not(.selected, :hover) :is(.part__words--value, .part--around .part__words, .part--beside .part__words, .part--inside .part__words) {
+  visibility: hidden;
+}
+
+.is-far .part--io .part__name {
+  font-size: 22px;
+}
+
+.is-far .part--io .part__words {
+  top: -10px;
+}
+
+.is-far .wire-flow {
+  display: none;
+}
+
+/* ---------- Ready-made cell ---------- */
+
+.cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 116px;
+  height: 84px;
+  border: 2px solid var(--text-strong);
+  border-radius: 10px;
+  background: var(--surface-canvas);
+}
+
+.cell__pin {
+  position: absolute;
+  color: var(--text-body);
+  font-size: 10px;
+  line-height: 1;
+}
+
+.cell__pin--left {
+  left: 8px;
+  transform: translateY(-50%);
+}
+
+.cell__pin--right {
+  right: 8px;
+  transform: translateY(-50%);
+}
+
+.cell__pin--top {
+  top: 6px;
+  transform: translateX(-50%);
+}
+
+.cell__pin--bottom {
+  bottom: 6px;
+  transform: translateX(-50%);
+}
+
+.cell__more {
+  position: absolute;
+  top: calc(100% + 14px);
+  left: 50%;
+  display: grid;
+  gap: 4px;
+  transform: translateX(-50%);
+}
+
+.cell__more .part__field {
+  justify-content: space-between;
+  margin: 0;
+}
+
+.cell__open {
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--action);
+  color: var(--action-text);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}

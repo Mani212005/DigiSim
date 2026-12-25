@@ -7,16 +7,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import ReactFlow, {
-  MiniMap,
-  Background,
-  BackgroundVariant,
-  ConnectionMode,
-  ReactFlowProvider,
-  SelectionMode,
-  useNodesState,
-  useEdgesState,
-} from 'reactflow';
+import { ReactFlowProvider, useEdgesState, useNodesState } from 'reactflow';
 import type {
   EdgeChange,
   NodeChange,
@@ -40,11 +31,11 @@ import { useDrafts } from './hooks/useDrafts';
 import { useExports } from './hooks/useExports';
 import { useGraph } from './hooks/useGraph';
 import { useLibraryElements } from './hooks/useLibraryElements';
+import { TOOL_KEYS, useCanvasTools } from './hooks/useCanvasTools';
 import { useCanvasView } from './hooks/useCanvasView';
 import { useWiring } from './hooks/useWiring';
-import { WireEdge } from './components/canvas/WireEdge';
+import { Canvas } from './components/canvas/Canvas';
 import { useFitCircuit } from './components/canvas/fitCircuit';
-import { WireGuide } from './components/canvas/WireGuide';
 import { newId, reserveIds } from './logic/circuitIds';
 import { settleJunctions } from './logic/wiring/editWires';
 import { ELEMENT, dropLostWires } from './logic/library/elements';
@@ -54,6 +45,7 @@ import { changePart, unifySupplies } from './logic/wiring/supplies';
 import { useCanvasSimulation } from './hooks/useCanvasSimulation';
 import { useAuth } from './hooks/useAuth';
 import { Icon } from './ui/Icon';
+import { usePartLook } from './ui/usePartLook';
 import { useTheme } from './ui/useTheme';
 import { useLibrary } from './hooks/useLibrary';
 import ElementPath from './components/ElementPath';
@@ -118,8 +110,6 @@ const initialEdges: DigiEdge[] = [];
 const screenshotCapture = process.env.NODE_ENV === 'development'
   && process.env.REACT_APP_SCREENSHOT_CAPTURE === '1';
 
-const edgeTypes = { wire: WireEdge };
-
 /** Half the size of most parts. */
 const HALF_PART = { x: 30, y: 22 };
 
@@ -132,9 +122,6 @@ const AUTOSAVE_MS = 1500;
 const AUTOSAVE_MAX_WAIT_MS = 10000;
 /** Wait before trying a failed save again. */
 const RETRY_MS = 8000;
-
-/** A circuit of more parts than this gets a small map in the corner. */
-const MAP_FROM_PARTS = 12;
 
 /** Shown when an edit is attempted while viewing the inside of a ready-made cell. */
 const CELL_READ_ONLY_MESSAGE =
@@ -255,7 +242,6 @@ function App(): React.ReactElement {
     return () => window.removeEventListener('digisim:screenshot-canvas', loadScreenshotCanvas);
   }, [rfInstance, setCanvasNodes, setCanvasEdges]);
   const { user, isGuest, openSignIn, logout } = useAuth();
-  const [touchSelectMode, setTouchSelectMode] = useState(false);
   const [terminalOpen, setTerminalOpen] = useState(false);
   const [netlistOpen, setNetlistOpen] = useState(false);
   const [copilotOpen, setCopilotOpen] = useState(false);
@@ -273,8 +259,6 @@ function App(): React.ReactElement {
   const [theme, toggleTheme] = useTheme();
   const [activeTechNode, setActiveTechNode] = useState<TechNode>('180nm');
   const [isSimulating, setIsSimulating] = useState(true);
-  const [wireMode, setWireMode] = useState(false);
-  const [probeMode, setProbeMode] = useState(false);
   /** Counts the circuits that were put on the canvas, so that the graph starts again for each. */
   const [circuitNumber, setCircuitNumber] = useState(0);
   const [activeProject, setActiveProject] = useState<ActiveProject | null>(null);
@@ -334,20 +318,6 @@ function App(): React.ReactElement {
 
   const download = useExports(nodes, edges, activeProject?.name);
 
-  useEffect(() => {
-    const handleOpenProps = (e: Event) => {
-      if (refuseCellEdit()) return;
-      const customEvent = e as CustomEvent<{ nodeId: string }>;
-      const targetNode = nodes.find((n) => n.id === customEvent.detail?.nodeId);
-      if (targetNode) {
-        setSelectedPropNode(targetNode);
-        setPropModalOpen(true);
-      }
-    };
-    window.addEventListener('digisim:open-node-properties', handleOpenProps);
-    return () => window.removeEventListener('digisim:open-node-properties', handleOpenProps);
-  }, [nodes, refuseCellEdit]);
-
   /**
    * Load a curated sample circuit into the ReactFlow schematic canvas.
    * @param circuit - Selected sample circuit metadata, nodes, and edges
@@ -387,6 +357,9 @@ function App(): React.ReactElement {
   const libraryApi = useLibrary();
   const [libraryComponents, setLibraryComponents] = useState<LibraryComponent[]>([]);
   const isTouch = useIsTouch();
+  const tools = useCanvasTools(isTouch);
+  const { setTool } = tools;
+  const [isReal, toggleLook] = usePartLook();
 
   useEffect(removeShippedCells, []);
 
@@ -806,7 +779,7 @@ function App(): React.ReactElement {
   });
 
   const {
-    viewport, handleViewportMove, selectedNodes, selectedParts,
+    viewport, handleViewportMove, levels, selectedNodes, selectedParts,
     selectionAnchorNodes, deleteSelection, duplicateSelection, liveEdges,
     onDragStart, onDragStop,
   } = useCanvasView({ nodes, edges, guideEdgeId: guide?.edgeId, canvasCircuit, checkpoint, editCircuit });
@@ -843,7 +816,7 @@ function App(): React.ReactElement {
   }, [setCanvasNodes]);
 
   const { toggle: toggleGraph } = graph;
-  // Global Keyboard Shortcuts (Cmd+J, Z, Shift+Z, D, A and G, Delete, Space, 0, ?, G, W, P, Esc)
+  // Global Keyboard Shortcuts (Cmd+J, Z, Shift+Z, D, A and G, Delete, Space, 0, ?, G, V, W, H, Esc)
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       const target = event.target as HTMLElement | null;
@@ -902,12 +875,8 @@ function App(): React.ReactElement {
         fitNow();
       } else if (event.key.toLowerCase() === 'g') {
         toggleGraph();
-      } else if (event.key.toLowerCase() === 'w') {
-        event.preventDefault();
-        setWireMode((wm) => !wm);
-      } else if (event.key.toLowerCase() === 'p') {
-        event.preventDefault();
-        setProbeMode((pm) => !pm);
+      } else if (TOOL_KEYS[event.key.toLowerCase()]) {
+        setTool(TOOL_KEYS[event.key.toLowerCase()]);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -924,26 +893,8 @@ function App(): React.ReactElement {
     combineSelection,
     fitNow,
     toggleGraph,
+    setTool,
   ]);
-
-  // Long-press on the canvas (touch only) toggles drag-to-select mode.
-  const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  /**
-   * Arm the long-press timer that enables touch selection mode.
-   * @param event - Touch start on the canvas wrapper
-   */
-  const onWrapperTouchStart = useCallback((event: React.TouchEvent) => {
-    if (event.touches.length !== 1) return;
-    longPressTimer.current = setTimeout(() => {
-      setTouchSelectMode(true);
-      if (navigator.vibrate) navigator.vibrate(30);
-    }, 550);
-  }, []);
-
-  const cancelLongPress = useCallback(() => {
-    if (longPressTimer.current) clearTimeout(longPressTimer.current);
-  }, []);
 
   const clearCanvas = useCallback(() => {
     // Inside an element of the user, only that element is cleared.
@@ -995,8 +946,10 @@ function App(): React.ReactElement {
     toggleTerminal: () => setTerminalOpen((open) => !open),
     toggleAssistant: () => setCopilotOpen((open) => !open),
     toggleBoardView: () => setPcb3dOpen((open) => !open),
-    toggleWireMode: () => setWireMode((on) => !on),
-    toggleProbeMode: () => setProbeMode((on) => !on),
+    tool: tools.tool,
+    setTool,
+    isReal,
+    toggleLook,
     isGraphOpen: graph.isOpen,
     toggleGraph: graph.toggle,
     fitView: fitNow,
@@ -1063,8 +1016,6 @@ function App(): React.ReactElement {
         onClose={() => setHotkeyCheatsheetOpen(false)}
         onOpenCommandPalette={() => commandField.current?.focus()}
         onToggleSimulation={actions.toggleRun}
-        onToggleWireMode={actions.toggleWireMode}
-        onToggleProbeMode={actions.toggleProbeMode}
         onUndo={undo}
         onPopHierarchy={actions.leaveElement}
         onToggleTerminal={actions.toggleTerminal}
@@ -1094,9 +1045,7 @@ function App(): React.ReactElement {
           onClick={graph.onCanvasClick}
           onDrop={onCanvasDrop}
           onDragOver={onCanvasDragOver}
-          onTouchStart={isTouch ? onWrapperTouchStart : undefined}
-          onTouchMove={isTouch ? cancelLongPress : undefined}
-          onTouchEnd={isTouch ? cancelLongPress : undefined}
+          {...tools.touch}
           style={{ position: 'relative' }}
         >
           <CircuitHealthBar
@@ -1141,28 +1090,9 @@ function App(): React.ReactElement {
             nodes={nodes}
             edges={edges}
           />
-          {isTouch && touchSelectMode && (
-            <button
-              className="select-mode-chip"
-              onClick={() => setTouchSelectMode(false)}
-            >
+          {tools.isFingerSelecting && (
+            <button type="button" className="select-mode-chip" onClick={tools.stopFingerSelecting}>
               Selecting. Tap to stop
-            </button>
-          )}
-          {wireMode && (
-            <button
-              className="select-mode-chip"
-              onClick={() => setWireMode(false)}
-            >
-              Wire mode. Click to stop
-            </button>
-          )}
-          {probeMode && (
-            <button
-              className="select-mode-chip"
-              onClick={() => setProbeMode(false)}
-            >
-              Probe mode. Click to stop
             </button>
           )}
           {!isReadOnly && (
@@ -1199,56 +1129,28 @@ function App(): React.ReactElement {
             </div>
           )}
 
-          <ReactFlow
+          <Canvas
             nodes={nodes}
             edges={liveEdges}
+            levels={levels}
+            isReal={isReal}
+            updateNodeData={updateNodeData}
+            tools={tools}
+            isTouch={isTouch}
+            isReadOnly={isReadOnly}
+            guide={guide}
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
             {...connection}
             // While the graph is open, a click on a pin draws its voltage. Pulling still wires.
             connectOnClick={!graph.isOpen}
-            onNodeDragStart={onDragStart}
-            onNodeDragStop={onDragStop}
-            onSelectionDragStart={onDragStart}
-            onSelectionDragStop={onDragStop}
-            nodeDragThreshold={3}
+            onDragStart={onDragStart}
+            onDragStop={onDragStop}
             onInit={setRfInstance}
             onMove={handleViewportMove}
             nodeTypes={nodeTypes}
-            edgeTypes={edgeTypes}
             onNodeDoubleClick={handleNodeDoubleClick}
-            // Loose mode lets wires land on the stacked target+source handle
-            // pairs used by analog terminals and hardware pins (bidirectional).
-            connectionMode={ConnectionMode.Loose}
-            minZoom={0.02}
-            maxZoom={10.0}
-            panOnScroll={!isTouch}
-            zoomOnPinch
-            // Desktop: left-drag draws a selection box, middle/right-drag pans.
-            // Touch: single-finger pan stays off (conflicts with node drag);
-            // two-finger pinch pans/zooms, long-press enables drag-select.
-            selectionOnDrag={isTouch ? touchSelectMode : true}
-            panOnDrag={isTouch ? !touchSelectMode : [1, 2]}
-            selectionMode={SelectionMode.Partial}
-            multiSelectionKeyCode={['Shift', 'Meta', 'Control']}
-            deleteKeyCode={null} // The shortcuts delete, so that wires heal and undo works.
-            nodesDraggable={!isReadOnly}
-            // Cell nodes are not draggable, so they lose ReactFlow's "nopan"
-            // class and a double-click would zoom instead of reaching the
-            // properties editor's read-only refusal.
-            zoomOnDoubleClick={!isReadOnly}
-            nodesConnectable={!isReadOnly}
-            proOptions={{ hideAttribution: true }}
-          >
-            {nodes.length > MAP_FROM_PARTS && <MiniMap
-              position="bottom-left"
-              pannable
-              zoomable
-              nodeClassName={(n) => (n.data?.value === 1 ? 'is-high' : '')}
-            />}
-            <WireGuide guide={guide} />
-            <Background variant={BackgroundVariant.Dots} gap={24} size={1.5} />
-          </ReactFlow>
+          />
         </div>
         <ComponentPropertiesModal
           open={propModalOpen}

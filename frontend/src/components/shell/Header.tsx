@@ -95,6 +95,16 @@ export function Header({ actions, projectName, saveStatus, account, isGuest, onS
 
       <span className="header__space" />
 
+      <div className="look-switch" role="group" aria-label="How parts look">
+        {(['Symbols', 'Real parts'] as const).map((look) => {
+          const isShown = (look === 'Real parts') === actions.isReal;
+          return (
+            <button key={look} type="button" aria-pressed={isShown} onClick={isShown ? undefined : actions.toggleLook}>
+              {look}
+            </button>
+          );
+        })}
+      </div>
       <IconButton icon="undo" label="Undo" onClick={actions.undo} />
       <IconButton icon="redo" label="Redo" onClick={actions.redo} className="header__wide-only" />
       <Menu

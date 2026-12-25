@@ -7,22 +7,11 @@
 
 import React from 'react';
 import type { NodeData } from '../../types';
+import { BANDS, BODY, CERAMIC, DARK, GOLD, INK, LIVE, METAL, PAPER, PLUS_END, SHADE, SILVER } from './realColours';
 import './RealPart.css';
 
-const INK = '#2a2d32';
-const BODY = '#f1f2f4';
-const SHADE = '#dfe3e7';
-const METAL = '#e7eaed';
-const DARK = '#3b3f46';
-const PAPER = '#fdfdfd';
-const LIVE = 'var(--signal-high)';
-/** The resistor colour code, by digit. */
-const BANDS = ['#3b3f46', '#8a5a3c', '#d2392e', '#ee7d22', '#f0c419', '#2f9a4c', '#2d6fd6', '#8a55c4', '#8b9099', '#fafafa'];
-const GOLD = '#cfae4e';
-const SILVER = '#b9bec6';
-
 /** The values a drawing can show. */
-type PartValues = Pick<NodeData, 'param' | 'closed' | 'percent' | 'label'> & { pins?: { length: number } };
+export type PartValues = Pick<NodeData, 'param' | 'closed' | 'percent' | 'label'> & { pins?: { length: number } };
 
 /**
  * Split a value into the two digits and the power of ten that a maker prints on a part.
@@ -67,7 +56,7 @@ interface BoxProps {
   radius?: number;
 }
 
-function Box({ at: [x, y, width, height], fill = METAL, radius = 1 }: BoxProps): React.ReactElement {
+export function Box({ at: [x, y, width, height], fill = METAL, radius = 1 }: BoxProps): React.ReactElement {
   return <rect x={x} y={y} width={width} height={height} rx={radius} fill={fill} />;
 }
 
@@ -76,7 +65,7 @@ function Leg({ x, y, length, width = 8 }: { x: number; y: number; length: number
   return <Box at={[x - width / 2, y, width, length]} />;
 }
 
-function Print({ x = 100, y, size = 14, fill = INK, children }: { x?: number; y: number; size?: number; fill?: string; children: string }): React.ReactElement {
+export function Print({ x = 100, y, size = 14, fill = INK, children }: { x?: number; y: number; size?: number; fill?: string; children: string }): React.ReactElement {
   return (
     <text x={x} y={y} fontSize={size} fill={fill} stroke="none" textAnchor="middle" fontWeight={600}>
       {children}
@@ -170,13 +159,13 @@ const GATE_CHIPS: Record<string, string> = {
   andGate: '7408', orGate: '7432', notGate: '7404', nandGate: '7400', norGate: '7402', xorGate: '7486', xnorGate: '74266',
 };
 
-const DRAWINGS: Record<string, (values: PartValues) => React.ReactElement> = {
+export const DRAWINGS: Record<string, (values: PartValues) => React.ReactElement> = {
   resistor: ({ param = 220 }) => <Resistor ohms={param} />,
   capacitor: ({ param = 10 }) => (
     <>
       <Leg x={84} y={70} length={46} width={7} />
       <Leg x={116} y={70} length={46} width={7} />
-      <ellipse cx={100} cy={45} rx={42} ry={36} fill="#d5e4f8" />
+      <ellipse cx={100} cy={45} rx={42} ry={36} fill={CERAMIC} />
       <path fill="#b9d0ef" stroke="none" d="M60 55A42 36 0 0 0 140 55A50 30 0 0 1 60 55Z" />
       <Print y={51} size={19}>{capacitorCode(param)}</Print>
     </>
@@ -211,7 +200,7 @@ const DRAWINGS: Record<string, (values: PartValues) => React.ReactElement> = {
   potentiometer: ({ percent = 50 }) => (
     <>
       {[78, 100, 122].map((x) => <Leg key={x} x={x} y={84} length={32} />)}
-      <Box at={[58, 12, 84, 78]} fill="#d5e4f8" radius={6} />
+      <Box at={[58, 12, 84, 78]} fill={CERAMIC} radius={6} />
       <circle cx={100} cy={50} r={29} fill={METAL} />
       <g transform={`rotate(${-135 + percent * 2.7} 100 50)`}>
         <Box at={[95, 26, 10, 48]} fill={PAPER} radius={3} />
@@ -231,7 +220,7 @@ const DRAWINGS: Record<string, (values: PartValues) => React.ReactElement> = {
       <Box at={[164, 57, 28, 6]} />
       <Box at={[154, 49, 11, 22]} radius={2} />
       <Box at={[34, 36, 121, 48]} fill={BODY} radius={6} />
-      <path fill="#fbe08c" d="M116 36H149A6 6 0 0 1 155 42V78A6 6 0 0 1 149 84H116Z" />
+      <path fill={PLUS_END} d="M116 36H149A6 6 0 0 1 155 42V78A6 6 0 0 1 149 84H116Z" />
       <path fill="none" d="M129 60H143M136 53V67" />
       <Print x={75} y={65} size={16}>{`${param} V`}</Print>
     </>

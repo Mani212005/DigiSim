@@ -9,6 +9,7 @@ import type { ShellActions } from './shellActions';
 const base = {
   isRunning: true,
   isGraphOpen: false,
+  isReal: false,
   boardParts: [],
   elements: [{ id: 'half', name: 'Half adder', pins: ['A', 'B', 'S', 'C'] }],
   placed: [{ id: '7', name: 'Input', kind: 'Input' }, { id: '8', name: 'Enable', kind: 'Input' }],

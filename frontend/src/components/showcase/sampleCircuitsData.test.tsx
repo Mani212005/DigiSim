@@ -9,48 +9,16 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ReactFlowProvider } from 'reactflow';
 import { simulate } from '../../logic/simulation';
-import type { AnalogNodeProps, DigiNode, SampleCircuit } from '../../types';
-import AndGateNode from '../../nodes/AndGateNode';
-import {
-  AnalogSwitchNode,
-  GroundNode,
-  LedNode,
-  PotentiometerNode,
-  ResistorNode,
-  VSourceNode,
-} from '../../nodes/AnalogNodes';
-import InputNode from '../../nodes/InputNode';
-import NotGateNode from '../../nodes/NotGateNode';
-import OrGateNode from '../../nodes/OrGateNode';
-import OutputNode from '../../nodes/OutputNode';
-import XorGateNode from '../../nodes/XorGateNode';
-import NmosNode from '../nodes/NmosNode';
-import PmosNode from '../nodes/PmosNode';
+import type { DigiNode, SampleCircuit } from '../../types';
+import { PART_TYPES } from '../../hooks/useNodeTypes';
 import { SAMPLE_CIRCUITS } from './sampleCircuitsData';
-
-const NODE_TYPES: Record<string, React.ComponentType<AnalogNodeProps>> = {
-  input: InputNode,
-  output: OutputNode,
-  andGate: AndGateNode,
-  orGate: OrGateNode,
-  xorGate: XorGateNode,
-  notGate: NotGateNode,
-  vsource: VSourceNode,
-  ground: GroundNode,
-  resistor: ResistorNode,
-  potentiometer: PotentiometerNode,
-  analogSwitch: AnalogSwitchNode,
-  led: LedNode,
-  nmos: NmosNode,
-  pmos: PmosNode,
-};
 
 /** The terminals a part draws. An unnamed one, such as a gate output, is null. */
 function terminalsOf(node: DigiNode): { source: (string | null)[]; target: (string | null)[] } {
-  const Part = NODE_TYPES[node.type ?? ''];
+  const Part = PART_TYPES[node.type ?? ''] as React.ComponentType<Pick<DigiNode, 'id' | 'type' | 'data'>>;
   const view = renderToStaticMarkup(
     <ReactFlowProvider>
-      <Part id={node.id} data={node.data} updateNodeData={jest.fn()} />
+      <Part id={node.id} type={node.type} data={node.data} />
     </ReactFlowProvider>
   );
   const handles = view.match(/<div[^>]*react-flow__handle[^>]*>/g) ?? [];

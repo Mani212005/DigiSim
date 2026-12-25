@@ -100,6 +100,29 @@
   font-weight: 600;
 }
 
+.look-switch {
+  display: flex;
+  margin-right: 12px;
+  padding: 3px;
+  border-radius: 18px;
+  background: var(--surface-control);
+}
+
+.header .look-switch button {
+  height: 30px;
+  padding: 0 13px;
+  border-radius: 15px;
+  color: var(--text-body);
+  font-size: var(--type-small);
+  font-weight: 600;
+}
+
+.header .look-switch button[aria-pressed='true'] {
+  background: var(--surface-raised);
+  box-shadow: 0 1px 3px var(--shadow-part);
+  color: var(--text-strong);
+}
+
 .header .header__graph {
   gap: 7px;
   margin-left: 8px;
@@ -212,6 +235,13 @@
   color: var(--text-body);
   font-family: inherit;
   font-size: var(--type-small);
+}
+
+/* The command bar offers it too. */
+@media (max-width: 1000px) {
+  .look-switch {
+    display: none;
+  }
 }
 
 @media (max-width: 760px) {

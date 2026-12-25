@@ -17,6 +17,7 @@ const GLYPHS = {
   plus: <path d="M8 3.25V12.75M3.25 8H12.75" />,
   minus: <path d="M3.25 8H12.75" />,
   fit: <path d="M2.75 6V2.75H6M10 2.75H13.25V6M13.25 10V13.25H10M6 13.25H2.75V10" />,
+  hand: <path d="M5.5 8.5V4A1 1 0 0 1 7.5 4V7.25V2.9A1 1 0 0 1 9.5 2.9V7.25V3.9A1 1 0 0 1 11.5 3.9V7.75V5.6A1 1 0 0 1 13.5 5.6V9.5A4.25 4.25 0 0 1 9.25 13.75H8.6A4 4 0 0 1 5.5 12.3L2.9 9.2A1 1 0 0 1 4.4 7.9L5.5 9" />,
   graph: <path d="M1.75 11.75H4.5V4.25H8V11.75H11.5V4.25H14.25" />,
   pause: <path d="M5.75 3.75V12.25M10.25 3.75V12.25" strokeWidth={2} />,
   play: <path fill="currentColor" stroke="none" d="M5 3.25L12.5 8L5 12.75Z" />,

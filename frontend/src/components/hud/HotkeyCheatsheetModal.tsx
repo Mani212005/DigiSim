@@ -3,7 +3,7 @@
  * @description Interactive Hotkey and Keyboard Shortcuts Cheatsheet modal for DigiSim.
  * Accessible globally via '?' key (Shift+/) the Help menu or the command bar.
  * Details canvas editing shortcuts, simulation controls, hierarchy drill-down/pop,
- * command palette, wire/probe modes, and undo/redo operations.
+ * command palette, tools, and undo/redo operations.
  */
 
 import React, { useEffect, useMemo, useState } from 'react';
@@ -24,8 +24,6 @@ export interface HotkeyCheatsheetModalProps {
   onClose: () => void;
   onOpenCommandPalette?: () => void;
   onToggleSimulation?: () => void;
-  onToggleWireMode?: () => void;
-  onToggleProbeMode?: () => void;
   onUndo?: () => void;
   onPopHierarchy?: () => void;
   onToggleTerminal?: () => void;
@@ -36,8 +34,6 @@ export function HotkeyCheatsheetModal({
   onClose,
   onOpenCommandPalette,
   onToggleSimulation,
-  onToggleWireMode,
-  onToggleProbeMode,
   onUndo,
   onPopHierarchy,
   onToggleTerminal,
@@ -125,28 +121,11 @@ export function HotkeyCheatsheetModal({
         description: 'Show or hide the signals over time',
       },
       {
-        id: 'hotkey-wire-mode',
+        id: 'hotkey-tools',
         category: 'Canvas & Editing',
-        keys: ['W'],
-        label: 'Wire Mode',
-        description: 'Toggle schematic wire routing and connection assist mode',
-        actionText: 'Toggle Wire Mode',
-        onTrigger: () => {
-          onClose();
-          onToggleWireMode?.();
-        },
-      },
-      {
-        id: 'hotkey-probe-mode',
-        category: 'Canvas & Editing',
-        keys: ['P'],
-        label: 'Probe Mode / Inspector',
-        description: 'Inspect live voltage, current, and operating regions on nodes and pins',
-        actionText: 'Toggle Probe',
-        onTrigger: () => {
-          onClose();
-          onToggleProbeMode?.();
-        },
+        keys: ['V', 'W', 'H'],
+        label: 'Select, Wire and Pan Tool',
+        description: 'Choose what dragging on the canvas does',
       },
       {
         id: 'hotkey-delete',
@@ -216,7 +195,7 @@ export function HotkeyCheatsheetModal({
         description: 'Adjust canvas magnification from 20% to 250%',
       },
     ];
-  }, [cmdKey, onClose, onOpenCommandPalette, onToggleSimulation, onToggleWireMode, onToggleProbeMode, onUndo, onPopHierarchy, onToggleTerminal]);
+  }, [cmdKey, onClose, onOpenCommandPalette, onToggleSimulation, onUndo, onPopHierarchy, onToggleTerminal]);
 
   const categories = ['all', 'General & Palette', 'Simulation', 'Canvas & Editing', 'Hierarchy & Navigation'];
 

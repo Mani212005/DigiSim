@@ -1,13 +1,13 @@
 /**
  * @file drawnWires.ts
- * @description Turns the circuit's wires into what ReactFlow draws: a wire that carries a high level
- * lights up, one with current in it shows the flow, and the one about to be joined stands out. A
+ * @description Turns the circuit's wires into what ReactFlow draws: a wire has the colour of what it
+ * carries, one with current in it shows the flow, and the one about to be joined stands out. A
  * wire that looks as before stays the same object, so that it is not drawn again.
  */
 
 import type { DigiEdge, DigiNode } from '../../types';
-import { levelAt } from '../../logic/simulation/digital';
 import { isJunction } from '../../logic/wiring/pins';
+import type { CircuitLevels } from './levels';
 
 /** How the dashes move along a wire. */
 export interface WireFlow {
@@ -35,16 +35,14 @@ function flowOf(current: number): WireFlow | undefined {
 }
 
 /** Everything that decides how a wire looks. */
-function lookOf(edge: DigiEdge, byId: Map<string, DigiNode>, targetId?: string): { className: string; data?: WireFlow } {
+function lookOf(edge: DigiEdge, byId: Map<string, DigiNode>, levels: CircuitLevels, targetId?: string): { className: string; data?: WireFlow } {
   const [source, target] = [byId.get(edge.source), byId.get(edge.target)];
-  // A dot and an output show the level of their wire. Otherwise ask what drives it.
-  const reader = [source, target].find((node) => isJunction(node) || node?.type === 'output');
-  const isOn = (reader ? reader.data.value : source && levelAt(source, edge.sourceHandle)) === 1;
+  const level = levels.wires.get(edge.id) ?? 'open';
   const current = source?.data.current ?? (isJunction(source) ? target?.data.current : 0) ?? 0;
   return {
-    data: flowOf(current || (isOn ? LOGIC_CURRENT : 0)),
+    data: flowOf(current || (level === 'high' ? LOGIC_CURRENT : 0)),
     // "nopan" keeps ReactFlow from panning when a wire is grabbed by finger.
-    className: `nopan ${isOn ? 'edge-on' : 'edge-off'}${edge.id === targetId ? ' wire--target' : ''}`,
+    className: `nopan wire--${level}${edge.id === targetId ? ' wire--target' : ''}`,
   };
 }
 
@@ -55,14 +53,15 @@ const isSameFlow = (a: WireFlow | undefined, b: WireFlow | undefined): boolean =
  * Style every wire for the canvas.
  * @param nodes - Canvas nodes with their simulated levels
  * @param edges - Wires of the circuit
+ * @param levels - What every wire carries
  * @param targetId - Wire that the one being drawn would join
  * @param cache - The last result, which this call replaces
  * @returns The wires to hand to ReactFlow: the same array when nothing looks different
  */
-export function drawnWires(nodes: DigiNode[], edges: DigiEdge[], targetId?: string, cache?: DrawnWiresCache): DigiEdge[] {
+export function drawnWires(nodes: DigiNode[], edges: DigiEdge[], levels: CircuitLevels, targetId?: string, cache?: DrawnWiresCache): DigiEdge[] {
   const byId = new Map(nodes.map((node) => [node.id, node]));
   const drawn = edges.map((edge): DigiEdge => {
-    const { className, data } = lookOf(edge, byId, targetId);
+    const { className, data } = lookOf(edge, byId, levels, targetId);
     const last = cache?.byId.get(edge.id);
     if (last && last.raw === edge && last.styled.className === className && isSameFlow(last.styled.data, data)) return last.styled;
     // ReactFlow's own dashes would break up the wire.

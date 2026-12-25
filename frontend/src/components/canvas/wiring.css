@@ -10,7 +10,7 @@
 }
 
 /* The wire that the one being drawn would join. */
-.react-flow__edge.wire--target .react-flow__edge-path {
+.react-flow .react-flow__edge.wire--target .react-flow__edge-path {
   stroke: var(--selection);
   stroke-width: 4;
 }
@@ -62,8 +62,16 @@
   background: var(--signal-low);
 }
 
-.junction--joined.junction--on {
+.junction--joined.junction--high {
   background: var(--signal-high);
+}
+
+.junction--joined.junction--voltage {
+  background: var(--signal-voltage);
+}
+
+.junction--joined.junction--conflict {
+  background: var(--problem);
 }
 
 .react-flow__node-junction:hover .junction,
@@ -86,11 +94,12 @@
   transform: none !important;
 }
 
-.junction__pin::after {
-  content: '';
-  position: absolute;
+.react-flow__handle.junction__pin::before {
   inset: -11px;
-  border-radius: 50%;
+}
+
+.react-flow__handle.junction__pin::after {
+  display: none;
 }
 
 /* A selected dot moves when dragged; otherwise dragging pulls out a wire. */
