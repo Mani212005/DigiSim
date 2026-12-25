@@ -63,6 +63,7 @@ const OLD_COLOURS = [
   'components/showcase/CircuitGalleryModal.css',
   'components/showcase/CircuitGalleryModal.tsx',
   'components/showcase/sampleCircuitsData.ts',
+  'hooks/useCanvasView.ts',
   'index.css',
 ];
 const OLD_ICONS = [
