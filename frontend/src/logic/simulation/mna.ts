@@ -46,10 +46,10 @@ const MAX_STEP_V = 0.5;
 const SLOPE_V = 1e-6;
 
 /** Default part parameters when the node carries none. */
-export const DEFAULT_VSOURCE_V = 5;
-export const DEFAULT_RESISTOR_OHMS = 220;
-export const DEFAULT_POT_OHMS = 10000;
-export const DEFAULT_LOGIC_V = 3.3;
+const DEFAULT_VSOURCE_V = 5;
+const DEFAULT_RESISTOR_OHMS = 220;
+const DEFAULT_POT_OHMS = 10000;
+const DEFAULT_LOGIC_V = 3.3;
 
 /** Terminal names per analog node type (index 0 = 'a' side, 1 = 'b' side). */
 const TERMINALS: Record<string, string[]> = {
@@ -578,7 +578,7 @@ export function solveAnalogIsland(
  * @param rhs - Right-hand side (mutated)
  * @returns Solution vector, or null when the system has no unique solution
  */
-export function gaussianSolve(matrix: number[][], rhs: number[]): number[] | null {
+function gaussianSolve(matrix: number[][], rhs: number[]): number[] | null {
   const size = rhs.length;
   for (let col = 0; col < size; col++) {
     // Partial pivot: bring the largest remaining |entry| to the diagonal.
