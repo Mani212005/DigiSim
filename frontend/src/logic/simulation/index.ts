@@ -11,6 +11,7 @@
  */
 
 import type { DigiEdge, DigiNode, NodeData } from '../../types';
+import { electricalEdges } from '../wiring/nets';
 import { runSimulation } from './digital';
 import { ANALOG_TYPES, partitionIslands } from './islands';
 import { solveAnalogIsland } from './mna';
@@ -96,7 +97,7 @@ export function simulate(
   if (!hasAnalogParts && !hasUnmodelledParts) return result;
 
   const byId = new Map(result.map((node) => [node.id, node]));
-  for (const island of partitionIslands(nodes, edges)) {
+  for (const island of partitionIslands(nodes, electricalEdges(nodes, edges))) {
     const unmodelled = island.nodes.find(({ type }) => PARTS_WITHOUT_MODEL.has(type ?? ''));
     if (unmodelled) {
       const reason = `Not simulated: this circuit has ${PARTS_WITHOUT_MODEL.get(unmodelled.type ?? '')}, which DigiSim cannot simulate yet`;

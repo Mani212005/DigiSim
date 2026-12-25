@@ -260,12 +260,13 @@ export interface SampleImagesProps {
 
 /** Props for the floating multi-selection toolbar. */
 export interface SelectionToolbarProps {
-  selectedNodes: DigiNode[];
+  /** Nodes to float above: the selected parts, or the ends of the selected wires. */
+  anchorNodes: DigiNode[];
   viewport: Viewport;
   onDelete: () => void;
-  onDuplicate: () => void;
+  /** Left out when only wires are selected. */
+  onDuplicate?: () => void;
   onPackage?: () => void;
-
 }
 
 /** Props for the full-screen camera capture modal. */

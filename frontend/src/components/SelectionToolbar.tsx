@@ -1,49 +1,46 @@
 /**
  * @file SelectionToolbar.tsx
- * @description Floating contextual toolbar shown near the bounding box of the
- * current multi-node selection — offers Delete and Duplicate bulk actions.
- * Position is derived from the selection rect projected into screen space, so
- * it follows the selection through pan/zoom (App passes the live viewport).
+ * @description Floating toolbar above the current selection, with the actions for the selected
+ * parts or wires. It follows the selection through pan and zoom (App passes the live viewport).
  */
 
 import React from 'react';
 import { getRectOfNodes } from 'reactflow';
 import type { SelectionToolbarProps } from '../types';
+import './SelectionToolbar.css';
+
+/** Height of the toolbar plus a gap to the selection, in pixels. */
+const HEIGHT = 48;
 
 /**
  * Floating toolbar for the current selection.
- * @param props - Selected nodes, live viewport, and bulk action callbacks
+ * @param props - Nodes to float above, live viewport, and the actions that apply
  * @returns Rendered toolbar, or null without a selection
  */
 function SelectionToolbar({
-  selectedNodes,
+  anchorNodes,
   viewport,
   onDelete,
-  onDuplicate, onPackage,
+  onDuplicate,
+  onPackage,
 }: SelectionToolbarProps): React.ReactElement | null {
-  if (selectedNodes.length < 1) return null;
+  if (anchorNodes.length < 1) return null;
 
-  const rect = getRectOfNodes(selectedNodes);
+  const rect = getRectOfNodes(anchorNodes);
   // Project flow coordinates into wrapper-relative screen space.
   const screenX = (rect.x + rect.width / 2) * viewport.zoom + viewport.x;
   const screenY = rect.y * viewport.zoom + viewport.y;
 
   return (
     <div
-      className="floating-toolbar glass"
+      className="selection-actions"
       role="toolbar"
       aria-label="Selection actions"
-      style={{ left: screenX, top: Math.max(8, screenY - 52) }}
+      style={{ left: screenX, top: Math.max(8, screenY - HEIGHT) }}
     >
-      <span className="selection-toolbar__count" style={{ display: 'none' }}>{selectedNodes.length}</span>
-      {onPackage && <button className="toolbar-btn" title="Package as Component" onClick={onPackage}>📦</button>}
-
-      <button className="toolbar-btn" title="Duplicate" onClick={onDuplicate}>
-        ⧉
-      </button>
-      <button className="toolbar-btn" title="Delete" onClick={onDelete}>
-        ✕
-      </button>
+      {onPackage && <button onClick={onPackage}>Package</button>}
+      {onDuplicate && <button onClick={onDuplicate}>Duplicate</button>}
+      <button onClick={onDelete}>Delete</button>
     </div>
   );
 }

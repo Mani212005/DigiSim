@@ -7,22 +7,24 @@
  */
 
 import type { DigiEdge, DigiNode, NetlistSpiceOptions } from '../../types';
+import { electricalCircuit } from '../wiring/nets';
 import { terminalsOfNode } from './mna';
 
 /**
  * Maps terminal keys across nodes and edges into distinct electrical net names.
  * Reference / ground terminals are mapped to net '0'.
  *
- * @param nodes - Canvas node list
- * @param edges - Canvas edge list
+ * @param canvasNodes - Canvas node list
+ * @param canvasEdges - Canvas edge list
  * @returns Map from terminal key (`${nodeId}/${terminal}`) to net name (`N001`, `0`, etc.)
  */
 
 /** Map node terminal keys to electrical net identifiers. */
 export function buildNetMap(
-  nodes: DigiNode[],
-  edges: DigiEdge[]
+  canvasNodes: DigiNode[],
+  canvasEdges: DigiEdge[]
 ): Map<string, string> {
+  const { nodes, edges } = electricalCircuit(canvasNodes, canvasEdges);
   const parent = new Map<string, string>();
   for (const node of nodes) {
     for (const terminal of terminalsOfNode(node)) {

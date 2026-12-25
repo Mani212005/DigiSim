@@ -7,6 +7,8 @@
  */
 
 import { runSimulation } from './simulation';
+import { extract } from './wiring/editWires';
+import { electricalCircuit, electricalEdges } from './wiring/nets';
 import type {
   Circuit,
   CircuitGraphExport,
@@ -51,7 +53,7 @@ export function findCircuits(nodes: DigiNode[], edges: DigiEdge[]): Circuit[] {
     if (ra !== rb) parent.set(ra, rb);
   };
 
-  for (const edge of edges) {
+  for (const edge of electricalEdges(nodes, edges)) {
     if (parent.has(edge.source) && parent.has(edge.target)) {
       union(edge.source, edge.target);
     }
@@ -187,7 +189,7 @@ export function buildNetlist(
 ): NetlistCircuit {
   const nodeIds = new Set(circuit.nodeIds);
   const nodeById = new Map(nodes.map((n) => [n.id, n]));
-  const localEdges = edges.filter(
+  const localEdges = electricalEdges(nodes, edges).filter(
     (e) => nodeIds.has(e.source) && nodeIds.has(e.target)
   );
 
@@ -277,27 +279,25 @@ export function buildCircuitGraph(
   edges: DigiEdge[]
 ): CircuitGraphExport {
   const nodeIds = new Set(circuit.nodeIds);
-  const rawNodes = nodes.filter((n) => nodeIds.has(n.id));
-  const rawEdges = edges.filter(
-    (e) => nodeIds.has(e.source) && nodeIds.has(e.target)
-  );
+  const raw = extract({ nodes, edges }, nodeIds);
+  const parts = electricalCircuit(raw.nodes, raw.edges);
 
   return {
     clean: {
-      components: rawNodes.map((n) => ({
+      components: parts.nodes.map((n) => ({
         id: n.id,
         type: n.type ?? 'unknown',
         label: n.data.label,
         x: Math.round(n.position.x),
         y: Math.round(n.position.y),
       })),
-      connections: rawEdges.map((e) => ({
+      connections: parts.edges.map((e) => ({
         from: e.source,
         to: e.target,
         fromPort: e.sourceHandle ?? null,
         toPort: e.targetHandle ?? null,
       })),
     },
-    raw: { nodes: rawNodes, edges: rawEdges },
+    raw,
   };
 }

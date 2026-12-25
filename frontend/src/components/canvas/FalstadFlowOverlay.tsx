@@ -42,7 +42,7 @@ export function FalstadFlowOverlay({
       const tgtData = nodeOutputs.get(edge.target);
       const srcOut = simOutputs?.get(edge.source);
 
-      let current = srcOut?.current ?? srcData?.current ?? 0;
+      let current = srcOut?.current ?? srcData?.current ?? (edge.sourceHandle === 's:dot' ? tgtData?.current : 0) ?? 0;
       if (current === 0 && (srcData?.value === 1 || tgtData?.value === 1)) {
         current = 0.005; // Default digital logic signal flow
       }

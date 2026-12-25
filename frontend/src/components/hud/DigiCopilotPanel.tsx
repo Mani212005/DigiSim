@@ -12,6 +12,7 @@ import type {
   DigiNode,
   WlSuggestion,
 } from '../../types';
+import { isJunction } from '../../logic/wiring/pins';
 import './DigiCopilotPanel.css';
 
 /**
@@ -106,7 +107,10 @@ export function DigiCopilotPanel({
 
     const gridX = 220;
     const gridY = 140;
-    const arrangedNodes = nodes.map((node, i) => {
+    const parts = nodes.filter((node) => !isJunction(node));
+    const arrangedNodes = nodes.map((node) => {
+      if (isJunction(node)) return node;
+      const i = parts.indexOf(node);
       const col = i % 4;
       const row = Math.floor(i / 4);
       return {
@@ -119,7 +123,7 @@ export function DigiCopilotPanel({
     });
 
     if (onArrangeNodes && !onArrangeNodes(arrangedNodes)) return;
-    setStatusMsg(`Arranged ${nodes.length} components on a grid.`);
+    setStatusMsg(`Arranged ${parts.length} components on a grid.`);
   };
 
   /** Suggest widths of ten channel lengths, with the PMOS wider by the mobility ratio. */

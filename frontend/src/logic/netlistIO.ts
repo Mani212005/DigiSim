@@ -16,6 +16,7 @@ import type {
   NetlistImportNode,
   NetlistParseResult,
 } from '../types';
+import { electricalCircuit } from './wiring/nets';
 
 const LAYER_X = 260;
 const ROW_Y = 150;
@@ -26,10 +27,11 @@ function idOrder(id: string): number {
 }
 
 export function exportNetlist(
-  nodes: DigiNode[],
-  edges: DigiEdge[],
+  canvasNodes: DigiNode[],
+  canvasEdges: DigiEdge[],
   circuitName: string
 ): NetlistExportJSON {
+  const { nodes, edges } = electricalCircuit(canvasNodes, canvasEdges);
   const ordered = nodes.slice().sort((a, b) => idOrder(a.id) - idOrder(b.id));
   
   const validNodes = ordered.filter(n => n.type);

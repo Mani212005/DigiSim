@@ -6,6 +6,7 @@
  */
 
 import React, { useMemo, useState } from 'react';
+import { electricalCircuit } from '../../logic/wiring/nets';
 import type {
   CircuitHealthBarProps,
   CircuitHealthIssue,
@@ -18,11 +19,12 @@ import './CircuitHealthBar.css';
 /**
  * Detect electrical design issues (floating pins, un-tied bulks, unconnected nodes).
  *
- * @param nodes - Canvas nodes
- * @param edges - Canvas edges
+ * @param canvasNodes - Canvas nodes
+ * @param canvasEdges - Canvas edges
  * @returns List of detected issues
  */
-export function detectCircuitIssues(nodes: DigiNode[], edges: DigiEdge[]): CircuitHealthIssue[] {
+export function detectCircuitIssues(canvasNodes: DigiNode[], canvasEdges: DigiEdge[]): CircuitHealthIssue[] {
+  const { nodes, edges } = electricalCircuit(canvasNodes, canvasEdges);
   const issues: CircuitHealthIssue[] = [];
 
   const targetEdges = new Map<string, Set<string>>();
@@ -223,7 +225,7 @@ export function autoFixCircuit(
             id: edgeId,
             source: gndNode.id,
             target: issue.nodeId,
-            sourceHandle: 'gnd',
+            sourceHandle: 's:gnd',
             targetHandle: issue.handleId || null,
           });
           fixedCount++;
