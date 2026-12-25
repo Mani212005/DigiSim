@@ -2,26 +2,24 @@
  * @file useLogicSimulation.ts
  * @description Thin React hook over the simulation engine. All simulation
  * logic (digital gate evaluation and the analog MNA solver) lives in
- * src/logic/simulation/; this file only adapts it to a stable
- * hook-shaped API for App.tsx.
+ * src/logic/simulation/; this hook binds one isolated simulation session to
+ * each mounted canvas so unrelated callers cannot wipe its state.
  */
 
-import { useCallback } from 'react';
-import { simulate } from '../logic/simulation';
+import { useMemo } from 'react';
+import { createSimulationSession } from '../logic/simulation';
 import type { SimulateCircuit } from '../logic/simulation';
 
 export type { SimulateCircuit } from '../logic/simulation';
 
 /**
- * Hook that exposes simulateCircuit — call it with current nodes and edges to
- * get back a new nodes array with updated simulation outputs on every node.
+ * Hook that exposes a caller-scoped simulateCircuit function for a canvas.
  *
- * @returns The simulateCircuit function
+ * @returns The simulateCircuit function backed by this hook's own session
  */
 export const useLogicSimulation = (): { simulateCircuit: SimulateCircuit } => {
-  const simulateCircuit = useCallback<SimulateCircuit>(
-    (currentNodes, currentEdges, timeSeconds) =>
-      simulate(currentNodes, currentEdges, timeSeconds),
+  const simulateCircuit = useMemo<SimulateCircuit>(
+    () => createSimulationSession(),
     []
   );
 
