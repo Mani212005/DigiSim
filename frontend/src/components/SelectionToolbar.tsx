@@ -38,7 +38,7 @@ function SelectionToolbar({
       aria-label="Selection actions"
       style={{ '--x': `${screenX}px`, top: Math.max(8, screenY - HEIGHT) } as React.CSSProperties}
     >
-      {onPackage && <button onClick={onPackage}>Package</button>}
+      {onPackage && <button onClick={onPackage}>Combine</button>}
       {onDuplicate && <button onClick={onDuplicate}>Duplicate</button>}
       <button onClick={onDelete}>Delete</button>
     </div>

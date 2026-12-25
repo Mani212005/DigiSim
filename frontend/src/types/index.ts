@@ -169,14 +169,6 @@ export type GlyphType =
 /** Which page the toolbox sidebar is showing (menu = section picker). */
 export type SidebarView = 'menu' | 'gates' | 'analog' | 'library';
 
-/** One entry in the sidebar gate palette. */
-export interface PaletteEntry {
-  type: string;
-  label: string;
-  glyph: GlyphType;
-  name: string;
-}
-
 /** Drag payload carried from a sidebar chip to the canvas drop handler. */
 export type CanvasDropPayload =
   | { kind: 'palette'; type: string; label: string; subcircuitRef?: string }

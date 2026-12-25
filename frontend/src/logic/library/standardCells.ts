@@ -1,19 +1,12 @@
 /**
  * @file standardCells.ts
- * @description Transistor-first seeded standard cells for the personal library.
- * NOT/NAND/NOR are hand-wired CMOS (PMOS pull-up + NMOS pull-down with an
- * internal VDD/VSS), so they simulate through the switch-level solver.
- * AND/OR/XOR are hierarchical: they nest the transistor cells (AND = NAND+NOT,
- * OR = NOR+NOT, XOR = 4x NAND), proving cells reuse inside other cells down
- * to transistors. Ids are stable (`std-*`) so nesting references survive
- * reloads; seeding is versioned and idempotent.
+ * @description The ready-made gates that older versions put into every personal library. They are
+ * no longer offered, but saved circuits, elements built from them and the photo import still use
+ * them, so their ids and contents must not change. NOT/NAND/NOR are transistors with their own
+ * VDD and VSS; AND/OR/XOR are built from those.
  */
 
 import type { CustomComponentDefinition, DigiEdge, DigiNode } from '../../types';
-
-const SEED_VERSION = '1';
-const SEED_FLAG_KEY = 'digisim_std_cells_version';
-const LIB_KEY = 'customComponents';
 
 const NOT_DEF: CustomComponentDefinition = {
   id: 'std-not',
@@ -266,7 +259,7 @@ const XOR_DEF: CustomComponentDefinition = {
   updatedAt: '2026-01-01T00:00:00.000Z',
 };
 
-/** All seeded transistor-built standard cells, dependency order first. */
+/** All ready-made gates. */
 export const STANDARD_CELL_DEFS: CustomComponentDefinition[] = [
   NOT_DEF,
   NAND_DEF,
@@ -275,59 +268,3 @@ export const STANDARD_CELL_DEFS: CustomComponentDefinition[] = [
   OR_DEF,
   XOR_DEF,
 ];
-
-/**
- * Read the personal library registry from storage.
- * @returns Stored custom component definitions (empty when unavailable)
- */
-export function readLibrary(): CustomComponentDefinition[] {
-  try {
-    const raw = localStorage.getItem(LIB_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as CustomComponentDefinition[];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-/**
- * Seed missing standard cells into the personal library (idempotent).
- * First run inserts all six; later runs only fill gaps so user edits and
- * deletions of seeded cells are respected once the version flag is set.
- * @returns All personal library definitions including the seeds
- */
-export function ensureStandardCellsSeeded(): CustomComponentDefinition[] {
-  const existing = readLibrary();
-  const byId = new Map(existing.map((c) => [c.id, c]));
-  const flagged = (() => {
-    try {
-      return localStorage.getItem(SEED_FLAG_KEY) === SEED_VERSION;
-    } catch {
-      return true;
-    }
-  })();
-
-  let changed = false;
-  if (!flagged) {
-    for (const def of STANDARD_CELL_DEFS) {
-      if (!byId.has(def.id)) {
-        byId.set(def.id, def);
-        changed = true;
-      }
-    }
-    try {
-      localStorage.setItem(LIB_KEY, JSON.stringify(Array.from(byId.values())));
-      localStorage.setItem(SEED_FLAG_KEY, SEED_VERSION);
-    } catch {
-      /* storage unavailable */
-    }
-    try {
-      window.dispatchEvent(new Event('digisim:library_updated'));
-    } catch {
-      /* non-DOM test env */
-    }
-  }
-  void changed;
-  return Array.from(byId.values());
-}

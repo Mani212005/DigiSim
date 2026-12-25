@@ -1,11 +1,12 @@
 /**
  * @file ComponentLibraryPanel.tsx
- * @description Sidebar panel for managing the personal library of custom components.
+ * @description My Library: the elements a user made, to place again, export and import.
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import type { CustomComponentDefinition } from '../types';
-import { ensureStandardCellsSeeded } from '../logic/library/standardCells';
+import { useLibraryElements } from '../hooks/useLibraryElements';
+import { saveElements } from '../logic/library/personalLibrary';
 import './ComponentLibraryPanel.css';
 
 interface Props {
@@ -13,110 +14,106 @@ interface Props {
   addNode: (type: string, label: string, subcircuitRef: string) => void;
 }
 
-export function ComponentLibraryPanel({ onPaletteDragStart, addNode }: Props) {
-  const [components, setComponents] = useState<CustomComponentDefinition[]>([]);
+/**
+ * Read the elements in an exported library file.
+ * @param text - Contents of the file
+ * @returns The elements
+ * @throws When the file is not a library
+ */
+function parseLibraryFile(text: string): CustomComponentDefinition[] {
+  const parsed: unknown = JSON.parse(text);
+  const isElement = (entry: Partial<CustomComponentDefinition> | null): boolean =>
+    typeof entry?.id === 'string' &&
+    typeof entry.name === 'string' &&
+    Array.isArray(entry.pins) &&
+    Array.isArray(entry.subcircuit?.nodes) &&
+    Array.isArray(entry.subcircuit?.edges);
+  if (!Array.isArray(parsed) || !parsed.every(isElement)) throw new Error('not a library');
+  return parsed as CustomComponentDefinition[];
+}
+
+export function ComponentLibraryPanel({ onPaletteDragStart, addNode }: Props): React.ReactElement {
+  const elements = useLibraryElements();
   const [search, setSearch] = useState('');
+  const [problem, setProblem] = useState<string | null>(null);
 
-  const loadComponents = () => {
-    try {
-      ensureStandardCellsSeeded();
-      const raw = localStorage.getItem('customComponents');
-      if (raw) setComponents(JSON.parse(raw));
-      else setComponents([]);
-    } catch (e) {
-      console.error(e);
-    }
+  const handleExport = (): void => {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(elements, null, 2)], { type: 'application/json' }));
+    link.download = 'digisim_library.json';
+    link.click();
+    URL.revokeObjectURL(link.href);
   };
 
-  useEffect(() => {
-    loadComponents();
-    // Listen for custom event from modal
-    const listener = () => loadComponents();
-    window.addEventListener('digisim:library_updated', listener);
-    return () => window.removeEventListener('digisim:library_updated', listener);
-  }, []);
-
-  const handleExport = () => {
-    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(components, null, 2));
-    const dlAnchorElem = document.createElement('a');
-    dlAnchorElem.setAttribute("href", dataStr);
-    dlAnchorElem.setAttribute("download", "digisim_library.json");
-    dlAnchorElem.click();
-  };
-
-  const handleImport = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  const handleImport = async (event: React.ChangeEvent<HTMLInputElement>): Promise<void> => {
+    const input = event.target;
+    const file = input.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      try {
-        const imported = JSON.parse(event.target?.result as string);
-        const existingRaw = localStorage.getItem('customComponents');
-        const existing = existingRaw ? JSON.parse(existingRaw) : [];
-        const merged = [...existing, ...imported]; // Simplistic merge
-        // unique by id
-        const unique = Array.from(new Map(merged.map(item => [item.id, item])).values());
-        localStorage.setItem('customComponents', JSON.stringify(unique));
-        loadComponents();
-      } catch (err) {
-        alert("Failed to parse JSON");
-      }
-    };
-    reader.readAsText(file);
+    try {
+      const isStored = saveElements(parseLibraryFile(await file.text()));
+      setProblem(isStored ? null : 'This browser could not store the library.');
+    } catch {
+      setProblem(`${file.name} is not a DigiSim library.`);
+    }
+    // The same file can be chosen again.
+    input.value = '';
   };
 
-  const filtered = components.filter(c => c.name.toLowerCase().includes(search.toLowerCase()) || c.category.toLowerCase().includes(search.toLowerCase()));
-
-  // Group by category
-  const grouped = filtered.reduce((acc, comp) => {
-    acc[comp.category] = acc[comp.category] || [];
-    acc[comp.category].push(comp);
-    return acc;
-  }, {} as Record<string, CustomComponentDefinition[]>);
+  const wanted = search.trim().toLowerCase();
+  const found = elements.filter(({ name }) => name.toLowerCase().includes(wanted));
 
   return (
     <div className="component-library-panel">
       <div className="library-toolbar">
-        <input 
-          type="text" 
-          placeholder="Search components..." 
-          value={search} 
-          onChange={e => setSearch(e.target.value)}
-          className="library-search"
-        />
+        {elements.length > 0 && (
+          <input
+            type="search"
+            placeholder="Search my elements"
+            aria-label="Search my elements"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="library-search"
+          />
+        )}
         <div className="library-actions">
-          <button onClick={handleExport}>Export</button>
+          {elements.length > 0 && <button onClick={handleExport}>Export</button>}
           <label className="import-btn">
             Import
             <input type="file" accept=".json" onChange={handleImport} style={{ display: 'none' }} />
           </label>
         </div>
+        {problem && <p role="alert">{problem}</p>}
       </div>
-      
-      <div className="library-content">
-        {Object.keys(grouped).map(category => (
-          <div key={category} className="library-category">
-            <h4 className="category-title">{category}</h4>
-            <div className="category-items">
-              {grouped[category].map(comp => (
-                <div 
-                  key={comp.id}
-                  className="component-chip custom-chip"
-                  draggable
-                  onDragStart={(e) => onPaletteDragStart(e, 'customComponent', comp.name, comp.id)}
-                  onClick={() => addNode('customComponent', comp.name, comp.id)}
-                >
-                  <span className="chip-icon">📦</span>
-                  <span className="chip-label">{comp.name}</span>
-                </div>
-              ))}
+
+      {elements.length === 0 ? (
+        <div className="library-empty">
+          <h4>No elements yet</h4>
+          <p>Make your own parts, for example an inverter:</p>
+          <ol>
+            <li>Draw it from transistors, VDD and GND, with an Input and an Output.</li>
+            <li>Drag a box around all of it.</li>
+            <li>Press Combine and give it a name.</li>
+          </ol>
+          <p>It then waits here, ready to place as often as you like.</p>
+        </div>
+      ) : (
+        <div className="category-items">
+          {found.map(({ id, name }) => (
+            <div
+              key={id}
+              role="button"
+              aria-label={`Add ${name}`}
+              className="component-chip custom-chip"
+              draggable
+              onDragStart={(e) => onPaletteDragStart(e, 'customComponent', name, id)}
+              onClick={() => addNode('customComponent', name, id)}
+            >
+              <span className="chip-label">{name}</span>
             </div>
-          </div>
-        ))}
-        {filtered.length === 0 && (
-          <div className="library-empty">No components found.</div>
-        )}
-      </div>
+          ))}
+          {found.length === 0 && <p className="library-empty">Nothing in My Library is called &quot;{search}&quot;.</p>}
+        </div>
+      )}
     </div>
   );
 }

@@ -6,7 +6,9 @@
 import React from 'react';
 import { Handle, Position } from 'reactflow';
 import type { NodeProps } from 'reactflow';
-import type { NodeData, CustomComponentDefinition } from '../../types/index';
+import { useLibraryElements } from '../../hooks/useLibraryElements';
+import { findElement } from '../../logic/library/personalLibrary';
+import type { NodeData } from '../../types/index';
 import './CustomComponentNode.css';
 
 export interface CustomComponentNodeProps extends NodeProps<NodeData> {
@@ -23,10 +25,8 @@ const getPosition = (side: string): Position => {
 };
 
 export default function CustomComponentNode({ id, data }: CustomComponentNodeProps) {
-  // The library panel and the simulator read the same localStorage list.
-  const registryStr = localStorage.getItem('customComponents') || '[]';
-  const customComponents: CustomComponentDefinition[] = JSON.parse(registryStr);
-  const def = customComponents.find(c => c.id === data.subcircuitRef);
+  useLibraryElements();
+  const def = findElement(data.subcircuitRef);
 
   if (!def) {
     return (

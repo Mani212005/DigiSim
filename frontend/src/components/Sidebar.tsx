@@ -2,9 +2,8 @@
  * @file Sidebar.tsx
  * @description Cadence Virtuoso-grade Silicon EDA Component Toolbox.
  * Transistor-first: base blocks are CMOS transistors, passives/power, and
- * digital I/O terminals. Gates live as transistor-built cells in My Library,
- * not as ready-made primitives. Legacy gate node types still render for
- * backward compatibility but are never offered here.
+ * digital I/O terminals. Gates are built from those and kept in My Library. Legacy gate
+ * node types still render for backward compatibility but are never offered here.
  */
 
 import React, { useState } from 'react';
@@ -12,7 +11,7 @@ import './Sidebar.css';
 import { ComponentLibraryPanel } from './ComponentLibraryPanel';
 
 import { COMPONENT_TOOLTIP_DATA, ComponentTooltipInfo } from './palette/componentTooltipData';
-import type { PaletteEntry, SidebarView } from '../types';
+import type { SidebarView } from '../types';
 
 interface SidebarProps {
   sidebarOpen: boolean;
@@ -32,7 +31,6 @@ interface SidebarProps {
   addNode: (type: string, label: string, position?: { x: number; y: number }, extraData?: Record<string, unknown>) => void;
 
   analogPalette: { type: string; label: string; name: string; hint: string }[];
-  gatePalette: PaletteEntry[];
 
   clearCanvas: () => void;
   startSidebarResize: (event: React.MouseEvent) => void;
@@ -259,14 +257,10 @@ export default function Sidebar({
   onPaletteDragStart,
   addNode,
   analogPalette,
-  gatePalette,
   clearCanvas,
   startSidebarResize,
 }: SidebarProps): React.ReactElement {
   const [activeTab, setActiveTab] = useState<'silicon' | 'passives' | 'logic' | 'custom'>('silicon');
-  // gatePalette is intentionally unused transistor-first: legacy gate node
-  // types still render for old circuits but are never offered as primitives.
-  void gatePalette;
 
   return (
     <>
@@ -409,14 +403,6 @@ export default function Sidebar({
                   <Accordion title="Digital I/O Terminals">
                     <PartChip type="input" label="Input" {...{ onPaletteDragStart, addNode }} />
                     <PartChip type="output" label="Output" {...{ onPaletteDragStart, addNode }} />
-                  </Accordion>
-
-                  <Accordion title="Gates live in My Library">
-                    <p className="library-hint">
-                      Transistor-first: wire NMOS/PMOS + supplies, select it,
-                      and package it as a named cell. Seeded NOT/NAND/NOR/AND/OR/XOR
-                      cells (built from transistors) are under My Library.
-                    </p>
                   </Accordion>
                 </>
               )}

@@ -7,19 +7,8 @@ import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import Sidebar, { ComponentTooltipCard } from './Sidebar';
 import { COMPONENT_TOOLTIP_DATA } from './palette/componentTooltipData';
-import type { PaletteEntry } from '../types';
 
 describe('Sidebar and ComponentTooltipCard', () => {
-  const gatePalette: PaletteEntry[] = [
-    { type: 'andGate', label: 'AND Gate', glyph: 'and', name: 'AND' },
-    { type: 'orGate', label: 'OR Gate', glyph: 'or', name: 'OR' },
-    { type: 'notGate', label: 'NOT Gate', glyph: 'not', name: 'NOT' },
-    { type: 'nandGate', label: 'NAND Gate', glyph: 'nand', name: 'NAND' },
-    { type: 'norGate', label: 'NOR Gate', glyph: 'nor', name: 'NOR' },
-    { type: 'xorGate', label: 'XOR Gate', glyph: 'xor', name: 'XOR' },
-    { type: 'xnorGate', label: 'XNOR Gate', glyph: 'xnor', name: 'XNOR' },
-  ];
-
   const analogPalette = [
     { type: 'vsource', label: 'Voltage Source', name: 'Source', hint: '5V DC' },
     { type: 'ground', label: 'Ground', name: 'GND', hint: '0V reference' },
@@ -48,7 +37,6 @@ describe('Sidebar and ComponentTooltipCard', () => {
     onPaletteDragStart: jest.fn(),
     addNode: jest.fn(),
     analogPalette,
-    gatePalette,
     libraryComponents: [],
     filteredLibrary: [],
     librarySearch: '',

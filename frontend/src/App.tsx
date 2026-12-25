@@ -72,7 +72,7 @@ import ComponentPropertiesModal from './components/hud/ComponentPropertiesModal'
 import { exportNetlist, placeNetlist } from './logic/netlistIO';
 import { downloadGerberFile } from './logic/gerberExport';
 import { downloadSpiceNetlist, downloadSpectreNetlist } from './logic/simulation/netlistSpice';
-import { ensureStandardCellsSeeded } from './logic/library/standardCells';
+import { findElement, removeShippedCells, saveElements } from './logic/library/personalLibrary';
 import {
   readDraft,
   readLastProject,
@@ -92,7 +92,6 @@ import type {
   DigiNode,
   LibraryComponent,
   NetlistImportPayload,
-  PaletteEntry,
   ProjectFolder,
   ProjectState,
   SampleCircuit,
@@ -170,15 +169,6 @@ const ANALOG_PALETTE: { type: string; label: string; name: string; hint: string 
   { type: 'bjtPnp', label: 'PNP BJT', name: 'BJT PNP', hint: 'Bipolar Transistor' },
   { type: 'subckt', label: 'Sub-Circuit Block', name: 'Subckt', hint: 'OpenAccess Subckt' },
 ];
-
-/**
- * Transistor-first: ready-made gate primitives are no longer offered as
- * palette primitives. This legacy list is kept empty on purpose — old
- * `andGate`/`nandGate`/… node types still render and simulate (hidden
- * compatibility path for saved circuits), but users build from NMOS/PMOS +
- * supply/inputs/outputs and reuse transistor-built cells from My Library.
- */
-const GATE_PALETTE: PaletteEntry[] = [];
 
 function App(): React.ReactElement {
   const [draft] = useState(() => {
@@ -396,16 +386,11 @@ function App(): React.ReactElement {
       const customEvent = e as CustomEvent;
       const { componentId } = customEvent.detail;
       
-      const raw = localStorage.getItem('customComponents');
-      if (raw) {
-        const comps = JSON.parse(raw);
-        const def = comps.find((c: {id: string; name: string; subcircuit: {nodes: DigiNode[]; edges: DigiEdge[]}}) => c.id === componentId);
-        if (def) {
-          setHierarchyStack(s => [...s, { label: def.name, cellName: def.name, nodes, edges }]);
-          setCanvasNodes(def.subcircuit.nodes);
-          setCanvasEdges(def.subcircuit.edges);
-        }
-      }
+      const def = findElement(componentId);
+      if (!def) return;
+      setHierarchyStack((s) => [...s, { label: def.name, cellName: def.name, nodes, edges }]);
+      setCanvasNodes(def.subcircuit.nodes);
+      setCanvasEdges(def.subcircuit.edges);
     };
     window.addEventListener('digisim:drilldown_digital', handleDrilldown);
     return () => window.removeEventListener('digisim:drilldown_digital', handleDrilldown);
@@ -535,45 +520,20 @@ function App(): React.ReactElement {
   }, [hierarchyStack, setCanvasNodes, setCanvasEdges, rfInstance]);
 
   /**
-   * Persist a packaged or AI-synthesized component to the personal library
-   * (localStorage registry shared with the simulation solver) and notify the
-   * library panel to reload.
+   * Store a packaged component in the personal library.
    * @param def - Custom component definition to save
    */
   const handleSaveCustomComponent = useCallback((def: CustomComponentDefinition) => {
-    try {
-      ensureStandardCellsSeeded();
-      const raw = localStorage.getItem('customComponents');
-      const existing = raw ? (JSON.parse(raw) as CustomComponentDefinition[]) : [];
-      // Keep only wires fully inside the packaged selection so reused
-      // cells simulate standalone (external canvas wires stay outside).
-      const keptIds = new Set(def.subcircuit.nodes.map((n) => n.id));
-      const internalEdges = def.subcircuit.edges.filter(
-        (e) => keptIds.has(e.source) && keptIds.has(e.target)
-      );
-      const clean: CustomComponentDefinition = {
-        ...def,
-        subcircuit: { nodes: def.subcircuit.nodes, edges: internalEdges },
-      };
-      const unique = Array.from(
-        new Map([...existing, clean].map((item) => [item.id, item])).values()
-      );
-      localStorage.setItem('customComponents', JSON.stringify(unique));
-    } catch {
-      /* storage unavailable — the modal still closes */
+    // Keep only wires fully inside the packaged selection so reused
+    // cells simulate standalone (external canvas wires stay outside).
+    const keptIds = new Set(def.subcircuit.nodes.map((n) => n.id));
+    const kept = def.subcircuit.edges.filter((e) => keptIds.has(e.source) && keptIds.has(e.target));
+    if (!saveElements([{ ...def, subcircuit: { nodes: def.subcircuit.nodes, edges: kept } }])) {
+      setNotice('This browser could not store the element. Free some space and try again.');
     }
-    window.dispatchEvent(new Event('digisim:library_updated'));
   }, []);
 
-  // Transistor-first seed: standard cells (NOT/NAND/NOR/AND/OR/XOR) built
-  // from transistors, so My Library starts with inspectable gates.
-  useEffect(() => {
-    try {
-      ensureStandardCellsSeeded();
-    } catch {
-      /* seed is best-effort; the canvas still works without it */
-    }
-  }, []);
+  useEffect(removeShippedCells, []);
 
   // Load the shared component library once for the placement palette.
 
@@ -1772,7 +1732,6 @@ function App(): React.ReactElement {
           onPaletteDragStart={onPaletteDragStart}
           addNode={addNode}
           analogPalette={ANALOG_PALETTE}
-          gatePalette={GATE_PALETTE}
           clearCanvas={clearCanvas}
           startSidebarResize={startSidebarResize}
         />

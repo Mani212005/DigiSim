@@ -154,14 +154,6 @@ export function CommandPaletteModal({
         onSelect: () => onAddComponent('pmos', 'PMOS', { techNode: activeTechNode }),
       },
       {
-        id: 'comp-gates-in-library',
-        title: 'Gates live in My Library (transistor cells)',
-        category: 'Components',
-        description: 'Transistor-first: NOT/NAND/NOR/AND/OR/XOR are seeded transistor-built cells under My Library, not primitives',
-        keywords: 'and or not nand nor xor xnor gate library standard cell transistor cmos',
-        onSelect: () => onAddComponent('nmos', 'NMOS', { techNode: activeTechNode }),
-      },
-      {
         id: 'comp-subckt',
         title: 'Sub-Circuit Block',
         category: 'Components',

@@ -1,0 +1,102 @@
+/**
+ * @file personalLibrary.ts
+ * @description The elements a user made, kept in this browser. The list, the canvas and the
+ * simulator all read them here. Older versions put six ready-made gates into every library; those
+ * are taken out again, but circuits that use them still find them.
+ */
+
+import type { CustomComponentDefinition } from '../../types';
+import { STANDARD_CELL_DEFS } from './standardCells';
+
+const KEY = 'customComponents';
+/** Set by older versions once they had added the ready-made gates. */
+const OLD_SEED_KEY = 'digisim_std_cells_version';
+const CHANGED = 'digisim:library_updated';
+
+type Library = readonly CustomComponentDefinition[];
+
+const EMPTY: Library = [];
+let storedText: string | null = null;
+let elements: Library = EMPTY;
+
+const shippedText = new Map(STANDARD_CELL_DEFS.map((cell) => [cell.id, JSON.stringify(cell)]));
+
+/** Whether an element is a ready-made gate exactly as it was shipped. One that was changed is the user's. */
+const isShipped = (element: CustomComponentDefinition): boolean => shippedText.get(element.id) === JSON.stringify(element);
+
+/** The user's elements. The same array until the library changes. */
+export function readLibrary(): Library {
+  let text: string | null = null;
+  try {
+    text = localStorage.getItem(KEY);
+  } catch {
+    /* storage unavailable: the library is empty */
+  }
+  if (text === storedText) return elements;
+  storedText = text;
+  try {
+    const parsed: unknown = JSON.parse(text ?? '[]');
+    elements = Array.isArray(parsed) ? parsed.filter((element) => !isShipped(element)) : EMPTY;
+  } catch {
+    elements = EMPTY;
+  }
+  return elements;
+}
+
+/**
+ * Replace the whole library.
+ * @param next - All elements to keep
+ * @returns False when the browser could not store them
+ */
+function writeLibrary(next: Library): boolean {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(next));
+  } catch {
+    return false;
+  }
+  window.dispatchEvent(new Event(CHANGED));
+  return true;
+}
+
+/**
+ * Add elements, or replace the ones with the same id.
+ * @param added - Elements to store
+ * @returns False when the browser could not store them
+ */
+export function saveElements(added: Library): boolean {
+  return writeLibrary(Array.from(new Map([...readLibrary(), ...added].map((element) => [element.id, element])).values()));
+}
+
+/**
+ * Find what a placed element is made of, including the gates that older circuits use.
+ * @param id - Element id
+ * @returns The definition, or undefined when this browser does not have it
+ */
+export function findElement(id: string | undefined): CustomComponentDefinition | undefined {
+  const isIt = (element: CustomComponentDefinition): boolean => element.id === id;
+  return readLibrary().find(isIt) ?? STANDARD_CELL_DEFS.find(isIt);
+}
+
+/** Take the ready-made gates out of a library that still holds them. Does nothing the second time. */
+export function removeShippedCells(): void {
+  try {
+    if (localStorage.getItem(OLD_SEED_KEY) === null) return;
+    if (writeLibrary(readLibrary())) localStorage.removeItem(OLD_SEED_KEY);
+  } catch {
+    /* storage unavailable: nothing is stored either */
+  }
+}
+
+/**
+ * Follow the library, also when another tab changes it.
+ * @param onChange - Called after every change
+ * @returns Stops following
+ */
+export function subscribeToLibrary(onChange: () => void): () => void {
+  window.addEventListener(CHANGED, onChange);
+  window.addEventListener('storage', onChange);
+  return () => {
+    window.removeEventListener(CHANGED, onChange);
+    window.removeEventListener('storage', onChange);
+  };
+}

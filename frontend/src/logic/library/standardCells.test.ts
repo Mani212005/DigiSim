@@ -1,9 +1,9 @@
 /**
  * @file standardCells.test.ts
- * @description Seeded transistor-built standard cells simulate to correct truth tables, including nesting.
+ * @description The ready-made gates that older circuits use still simulate, without being in the library.
  */
 import { runSimulation } from '../simulation/digital';
-import { STANDARD_CELL_DEFS, ensureStandardCellsSeeded } from './standardCells';
+import { STANDARD_CELL_DEFS } from './standardCells';
 import type { DigiEdge, DigiNode } from '../../types';
 
 function placeCell(cellId: string, instanceId: string, x = 200, y = 100): DigiNode {
@@ -36,17 +36,9 @@ function bench(cellId: string, inputCount: 2 | 1, a: number, b: number): number 
   return out.find((n) => n.id === 'Y')?.data.value as number | string;
 }
 
-describe('seeded standard cells', () => {
+describe('ready-made gates of older circuits', () => {
   beforeEach(() => {
     localStorage.clear();
-    localStorage.setItem('customComponents', JSON.stringify(STANDARD_CELL_DEFS));
-  });
-
-  it('seeds idempotently with stable std-* ids', () => {
-    const all = ensureStandardCellsSeeded();
-    expect(all.filter((c) => c.id.startsWith('std-'))).toHaveLength(6);
-    const again = ensureStandardCellsSeeded();
-    expect(again).toHaveLength(all.length);
   });
 
   it.each([

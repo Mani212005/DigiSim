@@ -29,15 +29,6 @@
   cursor: pointer;
   font-size: 12px;
 }
-.library-category {
-  margin-bottom: 12px;
-}
-.category-title {
-  font-size: 11px;
-  text-transform: uppercase;
-  color: #888;
-  margin-bottom: 6px;
-}
 .category-items {
   display: flex;
   flex-direction: column;
@@ -49,8 +40,19 @@
   gap: 8px;
 }
 .library-empty {
-  color: #888;
+  color: var(--muted);
   font-size: 12px;
-  padding: 12px 0;
-  text-align: center;
+  line-height: 1.5;
+}
+.library-empty h4 {
+  margin: 0;
+  color: var(--text);
+  font-size: 13px;
+}
+.library-empty p,
+.library-empty ol {
+  margin: 8px 0;
+}
+.library-empty ol {
+  padding-left: 18px;
 }
