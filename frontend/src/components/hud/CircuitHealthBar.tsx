@@ -12,6 +12,7 @@ import { partName, pinNode } from '../../logic/library/elements';
 import { getElementLookup, libraryVersion } from '../../logic/library/personalLibrary';
 import { electricalCircuit, findNets } from '../../logic/wiring/nets';
 import { pinRole } from '../../logic/wiring/pins';
+import { HighVoltsControl } from './HighVoltsControl';
 import type {
   CircuitHealthBarProps,
   CircuitHealthIssue,
@@ -365,6 +366,8 @@ export function CircuitHealthBar({
             Slow motion: {fastestClock} MHz clock at {SHOWN_CYCLES_PER_SECOND} cycle per second
           </span>
         )}
+
+        <HighVoltsControl nodes={nodes} onChange={(changed) => onAutoFix?.(changed, edges)} />
 
         <span className="transistor-region-summary" data-testid="health-transistor-regions">
           <span className="transistor-icon">▦</span>

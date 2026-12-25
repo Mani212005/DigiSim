@@ -2,8 +2,7 @@
  * @file mna.test.ts
  * @description Unit tests for the analog MNA DC solver — voltage divider vs
  * the analytic result, LED series current and brightness, switch open/closed,
- * LED-without-resistor overcurrent, potentiometer scaling, island routing
- * (mixed islands flag analog parts instead of solving them).
+ * LED-without-resistor overcurrent, potentiometer scaling, island routing.
  */
 
 import type { DigiEdge, DigiNode, NodeData } from '../../types';
@@ -427,17 +426,5 @@ describe('simulate() island routing', () => {
     const byId = new Map(result.map((n) => [n.id, n]));
     expect(byId.get('O1')!.data.value).toBe(0); // NOT(1)
     expect(byId.get('R1')!.data.current).toBeCloseTo(0.005, 4); // 5V / 1kΩ
-  });
-
-  test('mixing gates with analog parts flags the analog nodes instead of solving', () => {
-    const nodes = [
-      node('I1', 'input', { value: 1 }),
-      node('R1', 'resistor', { param: 100 }),
-    ];
-    const edges: DigiEdge[] = [{ id: 'e1', source: 'I1', target: 'R1' }];
-    const result = simulate(nodes, edges);
-    const resistor = result.find((n) => n.id === 'R1')!;
-    expect(resistor.data.simWarning).toMatch(/S3/);
-    expect(resistor.data.current).toBeUndefined();
   });
 });

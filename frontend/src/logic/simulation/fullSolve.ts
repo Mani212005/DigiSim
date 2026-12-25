@@ -2,19 +2,23 @@
  * @file fullSolve.ts
  * @description Solves a whole circuit. All levels come first, from the digital solver. Then the
  * canvas is split into circuits that are not connected, with the user's elements opened up into their
- * parts, and the analog solver finds the voltages in those with analog parts. A circuit in which
- * gates meet analog parts gets levels only, and its analog parts say that they were not simulated.
+ * parts, and the analog solver finds the voltages in those with analog parts. Where gates meet
+ * analog parts, the levels of the gates drive the analog side.
  */
 
-import type { DigiEdge, DigiNode, NodeData } from '../../types';
-import { ELEMENT, innerId, openAll } from '../library/elements';
+import type { AnalogOutputs, CustomComponentDefinition, DigiEdge, DigiNode, NodeData } from '../../types';
+import { definitionOf, innerId, openElements } from '../library/elements';
 import type { OpenedCircuit } from '../library/elements';
+import { perLibrary } from '../library/personalLibrary';
+import { highVolts } from '../wiring/highVolts';
 import { electricalCircuit, findNets } from '../wiring/nets';
 import { terminalOf } from '../wiring/pins';
-import { START } from './clocks';
-import { runSimulation } from './digital';
-import { ANALOG_TYPES, partitionIslands } from './islands';
+import { unifySupplies } from '../wiring/supplies';
+import { isClock, START } from './clocks';
+import { runCircuit } from './digital';
+import { ANALOG_TYPES, NEEDS_VOLTAGES, partitionIslands } from './islands';
 import { READINGS } from './liveState';
+import { solveMixedIsland } from './mixed';
 import { solveAnalogIsland } from './mna';
 
 /** Parts that can be drawn but that no solver has a model for. */
@@ -25,10 +29,7 @@ const PARTS_WITHOUT_MODEL: ReadonlyMap<string, string> = new Map([
   ['bjtPnp', 'a PNP transistor'],
 ]);
 
-const MIXED_ISLAND_WARNING =
-  'Analog parts can’t drive gates yet — connect them via board pins (coming in S3)';
-
-/** Switch-level CMOS nodes are digital, never mixed-warning analog parts. */
+/** Parts that have levels even when the analog side of their circuit has no answer. */
 const SWITCH_DIGITAL_TYPES: ReadonlySet<string> = new Set([
   'nmos',
   'pmos',
@@ -66,9 +67,7 @@ const isSameResult = (a: NodeData, b: NodeData): boolean =>
     a.b === b.b &&
     JSON.stringify(a.cdf) === JSON.stringify(b.cdf));
 
-const hasReadings = ({ type, data }: DigiNode): boolean =>
-  (ANALOG_TYPES.has(type ?? '') || ['hardware', ELEMENT, 'output'].includes(type ?? '')) &&
-  READINGS.some((key) => data[key] !== undefined);
+const hasReadings = ({ data }: DigiNode): boolean => READINGS.some((key) => data[key] !== undefined);
 
 /**
  * Drop the readings of an earlier solve.
@@ -82,6 +81,29 @@ export function withoutReadings(node: DigiNode): DigiNode {
   return { ...node, data };
 }
 
+/** Whether an element has a gate or a clock in it, which only the digital solver knows. */
+const hasGates: (element: CustomComponentDefinition) => boolean = perLibrary(
+  ({ subcircuit }) =>
+    subcircuit.nodes.some((node) => {
+      const inner = definitionOf(node);
+      return inner ? hasGates(inner) : isClock(node) || (node.type?.endsWith('Gate') ?? false);
+    }),
+  false
+);
+
+/**
+ * Open up the elements for the analog solver, down to the last transistor. Those with gates in them
+ * that the digital solver ran as a unit stay closed, and drive their wires as a gate does.
+ * @param circuit - The circuit as the digital solver opened it, with its levels
+ * @returns The circuit, with one voltage per supply name; the canvas's own symbols decide
+ */
+function openForVoltages({ nodes, edges, ownerOf }: OpenedCircuit): OpenedCircuit {
+  const further = openElements({ nodes, edges }, (element) => !hasGates(element));
+  const owners = new Map(ownerOf);
+  further.ownerOf.forEach((owner, id) => owners.set(id, ownerOf.get(owner) ?? owner));
+  return { nodes: owners.size > 0 ? unifySupplies(further.nodes) : further.nodes, edges: further.edges, ownerOf: owners };
+}
+
 /**
  * Simulate the whole canvas: first all levels, then the voltages of every circuit with analog parts.
  * @param nodes - Canvas parts, which are never written to
@@ -90,12 +112,15 @@ export function withoutReadings(node: DigiNode): DigiNode {
  * @returns The parts with their results. A part that stays the same is the same object, and so is the list
  */
 export function simulate(nodes: DigiNode[], edges: DigiEdge[], time = START): DigiNode[] {
-  const opened = openAll({ nodes, edges });
+  const levels = runCircuit(nodes, edges, time);
+  const opened = openForVoltages(levels.opened);
   const circuit = electricalCircuit(opened.nodes, opened.edges);
 
   // Only a part solved below gets new readings.
-  const working = runSimulation(nodes, edges, time).map(withoutReadings);
+  const working = levels.nodes.map(withoutReadings);
   const indexById = new Map(working.map(({ id }, index) => [id, index]));
+
+  const voltages = new Map<string, Record<string, number>>();
 
   /** A part to write on: a copy, made the first time. */
   const mutableAt = (i: number): DigiNode => {
@@ -109,6 +134,25 @@ export function simulate(nodes: DigiNode[], edges: DigiEdge[], time = START): Di
     return idx === undefined ? undefined : mutableAt(idx);
   };
 
+  /** Show what the analog solver found for a part, or for the element it is inside of. */
+  const show = (outputs: AnalogOutputs, id: string): void => {
+    if (outputs.voltages) voltages.set(id, outputs.voltages);
+    const node = mutableById(id);
+    if (!node) {
+      const owner = mutableById(opened.ownerOf.get(id) ?? '');
+      if (owner && outputs.simWarning) owner.data.simWarning = outputs.simWarning;
+      return;
+    }
+    node.data.voltages = outputs.voltages;
+    if (node.type === 'output') return;
+    node.data.current = outputs.current;
+    node.data.voltageDrop = outputs.voltageDrop;
+    if (outputs.brightness !== undefined) node.data.brightness = outputs.brightness;
+    if (outputs.simWarning) node.data.simWarning = outputs.simWarning;
+    if (outputs.region) node.data.region = outputs.region;
+    if (outputs.vth !== undefined) node.data.vth = outputs.vth;
+    if (outputs.cdf) node.data.cdf = outputs.cdf;
+  };
   /** Flag a part that has no answer, or the element it is inside of. */
   const flag = (id: string, warning: string): void => {
     const node = mutableById(opened.ownerOf.get(id) ?? id);
@@ -128,9 +172,9 @@ export function simulate(nodes: DigiNode[], edges: DigiEdge[], time = START): Di
   const isAnalog = ({ type }: DigiNode): boolean => ANALOG_TYPES.has(type ?? '');
   const isUnmodelled = ({ type }: DigiNode): boolean => PARTS_WITHOUT_MODEL.has(type ?? '');
   const isBoard = ({ type }: DigiNode): boolean => type === 'hardware';
+  const isDigital = (node: DigiNode): boolean => !isAnalog(node) && !isBoard(node) && node.type !== 'output';
 
   if (circuit.nodes.some((node) => isAnalog(node) || isUnmodelled(node) || isBoard(node))) {
-    const voltages = new Map<string, Record<string, number>>();
     for (const island of partitionIslands(circuit.nodes, circuit.edges)) {
       const unmodelled = island.nodes.find(isUnmodelled);
       if (unmodelled) {
@@ -138,29 +182,27 @@ export function simulate(nodes: DigiNode[], edges: DigiEdge[], time = START): Di
         for (const node of island.nodes) if (isAnalog(node) || isUnmodelled(node)) flag(node.id, reason);
         flagOutputs(island.nodes);
       } else if (island.kind === 'analog') {
-        solveAnalogIsland(island.nodes, island.edges, time.seconds).forEach((outputs, nodeId) => {
-          if (outputs.unsolved) return flag(nodeId, `Not simulated: ${outputs.unsolved}`);
-          if (outputs.voltages) voltages.set(nodeId, outputs.voltages);
-          const node = mutableById(nodeId);
-          if (!node) {
-            const owner = mutableById(opened.ownerOf.get(nodeId) ?? '');
-            if (owner && outputs.simWarning) owner.data.simWarning = outputs.simWarning;
-            return;
-          }
-          node.data.voltages = outputs.voltages;
-          if (node.type === 'output') return;
-          node.data.current = outputs.current;
-          node.data.voltageDrop = outputs.voltageDrop;
-          if (outputs.brightness !== undefined) node.data.brightness = outputs.brightness;
-          if (outputs.simWarning) node.data.simWarning = outputs.simWarning;
-          if (outputs.region) node.data.region = outputs.region;
-          if (outputs.vth !== undefined) node.data.vth = outputs.vth;
-          if (outputs.cdf) node.data.cdf = outputs.cdf;
+        solveAnalogIsland(island.nodes, island.edges, time.seconds).forEach((outputs, id) => {
+          if (outputs.unsolved) flag(id, `Not simulated: ${outputs.unsolved}`);
+          else show(outputs, id);
         });
+      } else if (island.nodes.some(({ type }) => NEEDS_VOLTAGES.has(type ?? '')) && island.nodes.some(isDigital)) {
+        const { solved, failed, warnings } = solveMixedIsland(island, {
+          high: highVolts(nodes),
+          seconds: time.seconds,
+          levelInto: levels.levelInto,
+        });
+        const typeOf = new Map(island.nodes.map(({ id, type = '' }) => [id, type]));
+        solved.forEach(show);
+        failed.forEach((reason, id) => {
+          if (!SWITCH_DIGITAL_TYPES.has(typeOf.get(id)!)) flag(id, reason);
+        });
+        warnings.forEach((warning, id) => {
+          const node = mutableById(opened.ownerOf.get(id) ?? id);
+          if (node) node.data.simWarning = warning;
+        });
+        flagOutputs(island.nodes.filter(({ id }) => !solved.has(id)));
       } else if (island.mixed) {
-        for (const node of island.nodes) {
-          if (isAnalog(node) && !SWITCH_DIGITAL_TYPES.has(node.type ?? '')) flag(node.id, MIXED_ISLAND_WARNING);
-        }
         flagOutputs(island.nodes);
       }
     }

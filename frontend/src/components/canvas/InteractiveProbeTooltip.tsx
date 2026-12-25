@@ -126,18 +126,17 @@ function wireCurrent(edge: DigiEdge, edges: DigiEdge[], nodeMap: Map<string, Dig
 }
 
 /**
- * Logic level of a part, from its value for logic parts and from the voltage for analog ones.
+ * Logic level of a part, from its value for logic parts and from the voltage where that was solved.
  * @param node - Probed part
  * @param volts - Voltage at the probe, if known
  * @returns '0' | '1' | 'X' | 'Z'
  */
-const logicStateOf = (node: DigiNode | undefined, volts: number | undefined): '0' | '1' | 'X' | 'Z' =>
-  deriveLogicState(
-    volts !== undefined || ANALOG_TYPES.has(node?.type ?? '')
-      ? undefined
-      : (node?.data.value as string | number | undefined),
-    volts
-  );
+const logicStateOf = (node: DigiNode | undefined, volts: number | undefined): '0' | '1' | 'X' | 'Z' => {
+  const level = ANALOG_TYPES.has(node?.type ?? '') ? undefined : (node?.data.value as string | number | undefined);
+  // A gate that drives an analog part has a level of its own, at whatever voltage.
+  const isDriven = volts !== undefined && (node?.data.voltages !== undefined || (level !== 0 && level !== 1));
+  return deriveLogicState(isDriven ? undefined : level, volts);
+};
 
 /**
  * Interactive Probe Tooltip Component.

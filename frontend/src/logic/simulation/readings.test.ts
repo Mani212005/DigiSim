@@ -75,8 +75,6 @@ describe('solving for chosen inputs', () => {
   });
 
   test('says when it cannot simulate the parts in between', () => {
-    const nodes = [part('A', 'input', { value: 1 }), part('r', 'resistor', { param: 10 }), part('Y', 'output')];
-    expect(solve({ nodes, edges: [wire('A', 'r/a'), wire('r/b', 'Y')] })).toEqual(unknown('notSimulated'));
     const cap = [part('A', 'input', { value: 1 }), part('c', 'capacitor'), part('Y', 'output')];
     expect(solve({ nodes: cap, edges: [wire('A', 'c/a'), wire('c/b', 'Y')] })).toEqual(unknown('notSimulated'));
   });
