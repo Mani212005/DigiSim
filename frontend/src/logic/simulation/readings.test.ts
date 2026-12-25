@@ -7,7 +7,7 @@
 import type { DigiEdge, DigiNode, NodeData, ProjectState, Reading } from '../../types';
 import { saveElements } from '../library/personalLibrary';
 import { simulate } from './index';
-import { readPin, solveFor } from './readings';
+import { pinsOnWire, readPin, readWire, solveFor } from './readings';
 import { createSignalHistory } from './signalHistory';
 
 const part = (id: string, type: string, data: Partial<NodeData> = {}): DigiNode => ({
@@ -119,6 +119,33 @@ test('an output among analog parts settles, so the canvas is not drawn over and 
   const once = simulate(divider.nodes, divider.edges);
   expect(simulate(once, divider.edges)).toEqual(once);
   expect(readPin(once.find(({ id }) => id === 'r1')!, 's:a')).toEqual({ kind: 'voltage', volts: expect.closeTo(1.8) });
+});
+
+describe('reading a wire', () => {
+  /** Read the wire on a part after solving. */
+  const read = (nodes: DigiNode[], edges: DigiEdge[], nodeId: string, handle: string | null = null): Reading => {
+    const solved = simulate(nodes, edges);
+    return readWire(solved, edges, pinsOnWire(solved, edges, { nodeId, handle }));
+  };
+
+  test('the input of a gate does not stand for its wire, wherever the wire was started', () => {
+    const nodes = [part('A', 'input', { value: 1 }), part('B', 'input'), part('g', 'andGate'), part('dot', 'junction')];
+    const fromTheDot = [wire('dot', 'g/a'), wire('A', 'dot'), wire('B', 'g/b')];
+    const fromTheGate = [{ ...wire('g', 'A'), sourceHandle: 'a', targetHandle: null }, wire('B', 'g/b')];
+    expect([read(nodes, fromTheDot, 'dot'), read(nodes, fromTheGate, 'A'), read(nodes, fromTheGate, 'g', 'a')]).toEqual([high, high, high]);
+  });
+
+  test('says when nothing drives it, though it ends on a gate', () => {
+    expect(read([part('g', 'notGate'), part('dot', 'junction')], [wire('dot', 'g/a')], 'g', 'a')).toEqual(unknown('floating'));
+  });
+
+  test('says when two parts drive it to different levels', () => {
+    const inputs = [part('A', 'input', { value: 1 }), part('B', 'input')];
+    expect(read([...inputs, part('g', 'notGate')], [wire('A', 'g/a'), wire('B', 'g/a')], 'A')).toEqual(unknown('undefined'));
+    // The Input is at 1, and the transistor that is on pulls the same wire to ground.
+    const pulled = [part('A', 'input', { value: 1 }), part('n', 'nmos', FET), part('gnd', 'ground')];
+    expect(read(pulled, [wire('A', 'n/g'), wire('A', 'n/d'), wire('n/s', 'gnd/gnd')], 'A')).toEqual(unknown('undefined'));
+  });
 });
 
 describe('signal history', () => {
