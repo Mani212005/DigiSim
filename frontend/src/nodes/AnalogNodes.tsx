@@ -11,13 +11,19 @@ import React from 'react';
 import AnalogShell from './AnalogShell';
 import type { AnalogNodeProps, HardwareNodeProps } from '../types';
 
+/** Smallest current shown in microamps. Anything under it reads as none. */
+const SMALLEST_SHOWN_AMPS = 5e-8;
+
 /**
- * Format amps for the readout line.
- * @param amps - Branch current in amperes
- * @returns Human string like '13.6 mA'
+ * Format a solver current for the on-canvas readout.
+ * @param amps - Current in amperes (may be undefined before first solve)
+ * @returns Human string like '13.6 mA' or '51.6 µA'
  */
-const formatCurrent = (amps: number | undefined): string =>
-  `${((amps ?? 0) * 1000).toFixed(1)} mA`;
+function formatCurrent(amps: number | undefined): string {
+  const size = Math.abs(amps ?? 0);
+  if (size >= SMALLEST_SHOWN_AMPS && size < 1e-3) return `${((amps ?? 0) * 1e6).toFixed(1)} µA`;
+  return `${((amps ?? 0) * 1000).toFixed(1)} mA`;
+}
 
 /**
  * DC voltage source with an editable volts parameter.
