@@ -869,9 +869,9 @@ export interface CircuitHealthBarProps {
   onAutoFix?: (fixedNodes: DigiNode[], fixedEdges: DigiEdge[]) => void;
   /** True while the simulation is stopped. */
   paused?: boolean;
+  /** Megahertz of the fastest clock in the circuit, which is shown in slow motion. */
+  fastestClock?: number;
 }
-
-
 
 /** State inside a placed element, by the id of the part that holds it. */
 export type ElementMemory = Record<string, Pick<NodeData, 'value' | 'memory'>>;

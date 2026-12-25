@@ -532,3 +532,19 @@ test('solving a circuit is not an edit, so opening a project saves nothing', asy
   await waitPastAutosave();
   expect(mockApi.update).not.toHaveBeenCalled();
 });
+
+test('a running clock is not an edit: it saves nothing and makes no undo step', async () => {
+  const folder = { id: 7, name: 'Demo', description: '', created_at: '', updated_at: '', revision: 1 };
+  const clock: DigiNode = { id: '201', type: 'clockSource', position: { x: 0, y: 0 }, data: { label: 'Clock', value: 0, param: 10 } };
+  mockApi.get.mockResolvedValue({ ...folder, state: { nodes: [clock], edges: [] } });
+  render(<App />);
+  await openDemoProject();
+  expect(screen.getByTestId('health-clock-speed')).toHaveTextContent('10 MHz clock at 1 cycle per second');
+  for (let half = 0; half < 40; half += 1) {
+    await act(async () => {
+      jest.advanceTimersByTime(500);
+    });
+  }
+  expect(mockApi.update).not.toHaveBeenCalled();
+  expect(screen.getByRole('button', { name: /undo/i })).toBeDisabled();
+});

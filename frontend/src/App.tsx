@@ -50,8 +50,7 @@ import { ELEMENT, dropLostWires } from './logic/library/elements';
 import { isJunction } from './logic/wiring/pins';
 import { changePart, unifySupplies } from './logic/wiring/supplies';
 
-import { useLogicSimulation } from './hooks/useLogicSimulation';
-import { readingsDiffer } from './logic/simulation';
+import { useCanvasSimulation } from './hooks/useCanvasSimulation';
 import { useAuth } from './hooks/useAuth';
 import { useLibrary } from './hooks/useLibrary';
 import ElementPath from './components/ElementPath';
@@ -464,7 +463,6 @@ function App(): React.ReactElement {
   const libraryApi = useLibrary();
   const [libraryComponents, setLibraryComponents] = useState<LibraryComponent[]>([]);
   const isTouch = useIsTouch();
-  const { simulateCircuit } = useLogicSimulation();
 
   useEffect(removeShippedCells, []);
 
@@ -486,43 +484,17 @@ function App(): React.ReactElement {
 
   const nodeTypes = useNodeTypes(updateNodeData, libraryApi);
 
-  // Sim clock: ticks only while some board pin blinks (time-dependent
-  // behavior); static circuits re-solve on edits alone.
-  const needsClock = useMemo(
-    () =>
-      nodes.some(
-        (n) =>
-          n.type === 'hardware' &&
-          Object.values(n.data.pinConfig ?? {}).some((c) => c.mode === 'blink')
-      ),
-    [nodes]
-  );
-  const [simTime, setSimTime] = useState(0);
-
-
-  useEffect(() => {
-    if (!needsClock) return undefined;
-    const timer = setInterval(() => setSimTime((Date.now() % 86400000) / 1000), 200);
-    return () => clearInterval(timer);
-  }, [needsClock]);
-
-
-
-  useEffect(() => {
-    if (!isSimulating || screenshotCapture) return;
-    const simulatedNodes = simulateCircuit(nodes, edges, simTime);
-
-    // Re-render when any simulation output changed (digital value or analog
-    // solve results). simulate() is deterministic, so this settles in one pass.
-    const hasChanges = simulatedNodes.some((simNode, index) => {
-      const original = nodes[index];
-      return original && readingsDiffer(original.data, simNode.data);
-    });
-
-    if (hasChanges) {
-      setCanvasNodes(simulatedNodes);
-    }
-  }, [nodes, edges, simulateCircuit, setCanvasNodes, simTime, isSimulating]);
+  const { fastestClock, step, restart } = useCanvasSimulation({
+    nodes,
+    edges,
+    setNodes: setCanvasNodes,
+    isRunning: isSimulating && !screenshotCapture,
+  });
+  /** Stop at the next moment at which a clock or a pin changes. */
+  const stepSimulation = (): void => {
+    setIsSimulating(false);
+    step();
+  };
 
   const addNode = useCallback(
     (
@@ -1275,7 +1247,7 @@ function App(): React.ReactElement {
                     type="button"
                     className="nav-dropdown-item"
                     onClick={() => {
-                      setIsSimulating(false);
+                      stepSimulation();
                       setActiveMenu(null);
                     }}
                   >
@@ -1285,7 +1257,7 @@ function App(): React.ReactElement {
                     type="button"
                     className="nav-dropdown-item"
                     onClick={() => {
-                      setIsSimulating(false);
+                      restart();
                       setActiveMenu(null);
                     }}
                   >
@@ -1424,7 +1396,7 @@ function App(): React.ReactElement {
             <button
               type="button"
               className="nav-transport-btn"
-              onClick={() => setIsSimulating(false)}
+              onClick={stepSimulation}
               title="Single Time Step"
             >
               ⏭
@@ -1432,9 +1404,7 @@ function App(): React.ReactElement {
             <button
               type="button"
               className="nav-transport-btn"
-              onClick={() => {
-                setIsSimulating(false);
-              }}
+              onClick={restart}
               title="Reset Simulation (↺)"
             >
               ↺
@@ -1599,25 +1569,8 @@ function App(): React.ReactElement {
         onAddHardwareNode={addHardwareNode}
         onSwitchPDK={handleSwitchPDK}
         onRunSimulation={() => setIsSimulating(true)}
-        onStepSimulation={() => {
-          setIsSimulating(false);
-          setSimTime((t) => t + 0.1);
-        }}
-        onResetSimulation={() => {
-          // Clearing simulation outputs is not an edit, so it works inside cells too.
-          setCanvasNodes((nds) =>
-            nds.map((n) => ({
-              ...n,
-              data: {
-                ...n.data,
-                value: 0,
-                current: 0,
-                voltageDrop: 0,
-                brightness: 0,
-              },
-            }))
-          );
-        }}
+        onStepSimulation={stepSimulation}
+        onResetSimulation={restart}
         onOpenPcb3D={() => setPcb3dOpen(true)}
         onOpenCopilot={() => setCopilotOpen(true)}
         onExportSpice={handleSpiceExport}
@@ -1695,6 +1648,7 @@ function App(): React.ReactElement {
             nodes={nodes}
             edges={edges}
             paused={!isSimulating}
+            fastestClock={fastestClock}
             onAutoFix={(fixedNodes, fixedEdges) => editCircuit({ nodes: fixedNodes, edges: fixedEdges })}
           />
         <div
