@@ -15,7 +15,7 @@ function Graph({ nodes, edges = [] }: { nodes: DigiNode[]; edges?: DigiEdge[] })
   const graph = useGraph({ nodes, edges, isRunning: true, circuitKey: 'main' });
   const { record } = graph.history;
   React.useEffect(() => record(nodes, edges), [record, nodes, edges]);
-  return <GraphPanel graph={graph} isRunning onToggleRun={jest.fn()} nodes={nodes} hasWires={edges.length > 0} selected={nodes.find(({ selected }) => selected)} />;
+  return <GraphPanel graph={graph} isRunning onToggleRun={jest.fn()} nodes={nodes} edges={edges} selected={nodes.find(({ selected }) => selected)} />;
 }
 
 test('without wires it says to wire some parts', () => {

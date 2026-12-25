@@ -46,3 +46,8 @@ test('a wire that nothing drives is open, and a pin without a wire is not listed
   expect(wires.get('and/a>or/a')).toBe('open');
   expect(pins.has(pinKey('and', 'b'))).toBe(false);
 });
+
+test('two that drive different levels are a conflict', () => {
+  const nodes = [part('A', 'input', { value: 1 }), part('B', 'input', { value: 0 }), part('and', 'andGate')];
+  expect(new Set(Object.values(levelsOf(nodes, [wire('A', 'and/a'), wire('B', 'and/a')])))).toEqual(new Set(['conflict']));
+});
