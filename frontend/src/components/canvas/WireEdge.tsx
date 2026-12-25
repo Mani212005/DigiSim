@@ -20,7 +20,7 @@ const isDot = (handle: string | null | undefined): boolean => handle === 's:dot'
  * @param props - Ends of the wire from ReactFlow
  * @returns The drawn wire
  */
-export function WireEdge(props: EdgeProps<WireFlow>): React.ReactElement {
+function WireEdgeComponent(props: EdgeProps<WireFlow>): React.ReactElement {
   const { sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, sourceHandleId, targetHandleId } = props;
   const { data: flow } = props;
   const path = routeWire(
@@ -40,3 +40,5 @@ export function WireEdge(props: EdgeProps<WireFlow>): React.ReactElement {
     </>
   );
 }
+
+export const WireEdge = React.memo(WireEdgeComponent);
