@@ -107,3 +107,21 @@
 .virtuoso-region-tag {
   width: fit-content;
 }
+
+/* On a small screen the fine values wait until the part is selected. */
+@media (max-width: 760px) {
+  .react-flow__node:not(.selected) :is(.virtuoso-cell-type, .virtuoso-model-name, .virtuoso-cdf-param, .virtuoso-region-tag) {
+    display: none;
+  }
+
+  .virtuoso-cell-type,
+  .virtuoso-instance-name {
+    font-size: 14px;
+  }
+
+  .virtuoso-model-name,
+  .virtuoso-cdf-param,
+  .virtuoso-region-tag {
+    font-size: 12px;
+  }
+}

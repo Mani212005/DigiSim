@@ -102,7 +102,7 @@ export function Header({ actions, projectName, saveStatus, account, isGuest, onS
         className="header__icon header__wide-only"
         align="right"
         items={[
-          { label: '60-second guide', run: actions.openGuide },
+          { label: 'How it works', run: actions.openGuide },
           { label: 'Keyboard shortcuts', run: actions.openShortcuts, shortcut: '?' },
         ]}
       >

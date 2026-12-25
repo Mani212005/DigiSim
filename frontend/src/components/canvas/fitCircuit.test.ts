@@ -1,36 +1,37 @@
 /**
  * @file fitCircuit.test.ts
- * @description The fitted circuit stays clear of what lies over the canvas.
+ * @description The fitted circuit stays clear of what lies over the canvas, names included.
  */
 
-import type { Node, ReactFlowInstance, Viewport } from 'reactflow';
-import { fitCircuit } from './fitCircuit';
+import { boxAround, viewOf } from './fitCircuit';
 
-const part = (x: number, y: number): Node => ({ id: `${x}-${y}`, position: { x, y }, width: 100, height: 60, data: {} });
-
-/** Fit the parts and return where the canvas went. */
-function viewAfterFit(nodes: Node[], width: number, height: number): Viewport | undefined {
-  const setViewport = jest.fn();
-  fitCircuit({ getNodes: () => nodes, setViewport } as unknown as ReactFlowInstance, { width, height });
-  return setViewport.mock.calls[0]?.[0];
-}
+const circuit = { x: 0, y: 0, width: 1000, height: 760 };
 
 test.each([
   [1440, 760, 0],
   [390, 720, 90],
-])('at %i x %i every part is above the bar and below the words on top', (width, height, above) => {
-  const view = viewAfterFit([part(0, 0), part(900, 700)], width, height)!;
+])('at %i x %i the circuit is above the bar and below the words on top', (width, height, above) => {
+  const view = viewOf(circuit, { width, height })!;
   expect(view.y).toBeGreaterThanOrEqual(above);
-  expect(view.y + 760 * view.zoom).toBeLessThanOrEqual(height - 150);
+  expect(view.y + circuit.height * view.zoom).toBeLessThanOrEqual(height - 150);
   expect(view.x).toBeGreaterThanOrEqual(0);
-  expect(view.x + 1000 * view.zoom).toBeLessThanOrEqual(width);
+  expect(view.x + circuit.width * view.zoom).toBeLessThanOrEqual(width);
 });
 
-test('one part is not blown up', () => {
-  expect(viewAfterFit([part(0, 0)], 1440, 760)!.zoom).toBe(1.5);
+test('stays above a card that covers more of the foot', () => {
+  const view = viewOf(circuit, { width: 390, height: 720, below: 320 })!;
+  expect(view.y + circuit.height * view.zoom).toBeLessThanOrEqual(400);
 });
 
-test('an empty canvas and one without a size stay as they are', () => {
-  expect(viewAfterFit([], 1440, 760)).toBeUndefined();
-  expect(viewAfterFit([part(0, 0)], 0, 0)).toBeUndefined();
+test('one part is not blown up, and a canvas without a size stays as it is', () => {
+  expect(viewOf({ x: 0, y: 0, width: 100, height: 60 }, { width: 1440, height: 760 })!.zoom).toBe(1.5);
+  expect(viewOf(circuit, { width: 0, height: 0 })).toBeUndefined();
+});
+
+test('the box holds a name that hangs out of its part, and skips what is hidden', () => {
+  const part = { left: 100, top: 100, right: 130, bottom: 124 };
+  const name = { left: 136, top: 98, right: 210, bottom: 112 };
+  const hidden = { left: 0, top: 0, right: 0, bottom: 0 };
+  expect(boxAround([part, name, hidden])).toEqual({ x: 100, y: 98, width: 110, height: 26 });
+  expect(boxAround([hidden])).toBeUndefined();
 });

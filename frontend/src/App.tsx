@@ -16,7 +16,6 @@ import ReactFlow, {
   SelectionMode,
   useNodesState,
   useEdgesState,
-  useNodesInitialized,
   useViewport,
 } from 'reactflow';
 import type {
@@ -43,7 +42,7 @@ import { useLibraryElements } from './hooks/useLibraryElements';
 import { useWiring } from './hooks/useWiring';
 import { drawnWires } from './components/canvas/drawnWires';
 import { WireEdge } from './components/canvas/WireEdge';
-import { fitCircuit } from './components/canvas/fitCircuit';
+import { useFitCircuit } from './components/canvas/fitCircuit';
 import { WireGuide } from './components/canvas/WireGuide';
 import { newId, reserveIds } from './logic/circuitIds';
 import { duplicate, remove, settleJunctions } from './logic/wiring/editWires';
@@ -70,9 +69,10 @@ import CircuitHealthBar from './components/hud/CircuitHealthBar';
 import DigiCopilotPanel from './components/hud/DigiCopilotPanel';
 import Pcb3DViewer from './components/canvas/Pcb3DViewer';
 import CircuitGalleryModal from './components/showcase/CircuitGalleryModal';
-import InteractiveTourModal from './components/onboarding/InteractiveTourModal';
+import { SAMPLE_CIRCUITS } from './components/showcase/sampleCircuitsData';
 import { CommandBar } from './components/shell/CommandBar';
 import { Header } from './components/shell/Header';
+import { useWelcome, Welcome } from './components/shell/Welcome';
 import { ZoomControls } from './components/shell/ZoomControls';
 import type { ShellActions } from './components/shell/shellActions';
 import HotkeyCheatsheetModal from './components/hud/HotkeyCheatsheetModal';
@@ -223,25 +223,8 @@ function App(): React.ReactElement {
   );
 
   const [rfInstance, setRfInstance] = useState<ReactFlowInstance | null>(null);
-  const flowRef = useRef(rfInstance);
-  flowRef.current = rfInstance;
-  /** Show the whole circuit, once it is drawn. */
   const canvasElement = useRef<HTMLDivElement | null>(null);
-  const fitNow = useCallback(() => {
-    if (flowRef.current && canvasElement.current) fitCircuit(flowRef.current, canvasElement.current.getBoundingClientRect());
-  }, []);
-  /** Fit after new parts have been drawn and measured. */
-  const fitCanvas = useCallback(() => {
-    setTimeout(fitNow, 60);
-  }, [fitNow]);
-  // The first circuit is fitted as soon as its size is known.
-  const isMeasured = useNodesInitialized();
-  const wasFitted = useRef(screenshotCapture);
-  useEffect(() => {
-    if (!isMeasured || !rfInstance || wasFitted.current) return;
-    wasFitted.current = true;
-    fitNow();
-  }, [isMeasured, rfInstance, fitNow]);
+  const { fitNow, fitWhenDrawn: fitCanvas } = useFitCircuit(rfInstance, canvasElement, screenshotCapture);
 
   /** The canvas as last rendered: the main circuit, or the inside of an open element. */
   const canvasCircuit = useRef<ProjectState>({ nodes, edges });
@@ -306,7 +289,8 @@ function App(): React.ReactElement {
   const [projectsOpen, setProjectsOpen] = useState(false);
   const [inventoryOpen, setInventoryOpen] = useState(false);
   const [galleryOpen, setGalleryOpen] = useState(false);
-  const [tourOpen, setTourOpen] = useState(false);
+  // Someone with a circuit in this browser has been here before.
+  const welcome = useWelcome(!draft);
   const [hotkeyCheatsheetOpen, setHotkeyCheatsheetOpen] = useState(false);
   const [propModalOpen, setPropModalOpen] = useState(false);
   const [selectedPropNode, setSelectedPropNode] = useState<DigiNode | null>(null);
@@ -401,21 +385,6 @@ function App(): React.ReactElement {
     window.addEventListener('digisim:open-node-properties', handleOpenProps);
     return () => window.removeEventListener('digisim:open-node-properties', handleOpenProps);
   }, [nodes, refuseCellEdit]);
-
-  // Check on initial mount whether the user has completed the onboarding tour
-
-  useEffect(() => {
-    try {
-      const tourSeen = localStorage.getItem('digisim_tour_completed');
-      // Someone with a circuit in this browser has been here before.
-      if (!tourSeen && !draft) {
-        const timer = setTimeout(() => setTourOpen(true), 800);
-        return () => clearTimeout(timer);
-      }
-    } catch {
-      /* ignore storage access errors in restricted environments */
-    }
-  }, [draft]);
 
   /**
    * Load a curated sample circuit into the ReactFlow schematic canvas.
@@ -1130,7 +1099,7 @@ function App(): React.ReactElement {
       window.dispatchEvent(new CustomEvent('digisim:drilldown', { detail: { cellName, params } }));
     }),
     leaveElement: path.length > 0 ? () => leaveTo(path.length - 1) : undefined,
-    openGuide: () => setTourOpen(true),
+    openGuide: welcome.open,
     openShortcuts: () => setHotkeyCheatsheetOpen(true),
     theme,
     toggleTheme,
@@ -1181,16 +1150,6 @@ function App(): React.ReactElement {
           open={galleryOpen}
           onClose={() => setGalleryOpen(false)}
           onLoadCircuit={handleLoadSampleCircuit}
-        />
-      )}
-      {tourOpen && (
-        <InteractiveTourModal
-          open={tourOpen}
-          onClose={() => setTourOpen(false)}
-          onOpenGallery={() => {
-            setTourOpen(false);
-            setGalleryOpen(true);
-          }}
         />
       )}
       <HotkeyCheatsheetModal
@@ -1262,6 +1221,15 @@ function App(): React.ReactElement {
             onAutoFix={(fixedNodes, fixedEdges) => editCircuit({ nodes: fixedNodes, edges: fixedEdges })}
           />
           <ZoomControls onFit={fitNow} />
+          {welcome.isOpen && (
+            <Welcome
+              onExample={() => {
+                welcome.close();
+                handleLoadSampleCircuit(SAMPLE_CIRCUITS[0]);
+              }}
+              onClose={welcome.close}
+            />
+          )}
           <CommandBar actions={actions} field={commandField} />
           <InteractiveProbeTooltip nodes={nodes} edges={edges} visible={!guide} />
           <DigiCopilotPanel
