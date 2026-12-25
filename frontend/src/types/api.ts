@@ -147,12 +147,6 @@ export interface TracedCircuitExport extends CircuitExportBase {
 /** Success payload of POST /detect_circuit, including legacy servers. */
 export type CircuitExportJSON = LegacyCircuitExport | TracedCircuitExport;
 
-/** 503 payload of POST /detect_circuit while weights are missing. */
-export interface PipelineNotReadyResponse {
-  status: 'pipeline_not_ready';
-  message: string;
-}
-
 /** Error payload returned by backend endpoints. */
 export interface ApiErrorResponse {
   error: string;
