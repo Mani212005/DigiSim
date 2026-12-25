@@ -1,0 +1,33 @@
+/**
+ * @file RealPart.css
+ * @description Line, shadow and small movements shared by the drawings of real parts.
+ */
+
+.real-part {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  filter: drop-shadow(0 4px 5px var(--shadow-part));
+}
+
+/* The line is as thin in a small drawing as in a large one. */
+.real-part * {
+  vector-effect: non-scaling-stroke;
+}
+
+.real-part__lens {
+  transition: fill var(--motion-move);
+}
+
+.real-part--lit .real-part__lens {
+  fill: var(--signal-high);
+}
+
+.real-part__slide,
+.real-part__lever {
+  transition: transform var(--motion-move) var(--ease-spring);
+}
