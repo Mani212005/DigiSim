@@ -8,12 +8,10 @@
 
 import type { DigiEdge, DigiNode, NetlistSpiceOptions } from '../../types';
 import { openAll } from '../library/elements';
+import { highVolts } from '../wiring/highVolts';
 import { electricalCircuit } from '../wiring/nets';
 import { isSupply, supplyName, supplyVolts } from '../wiring/supplies';
 import { terminalsOfNode } from './mna';
-
-/** What logic inputs swing to when the circuit has no supply. */
-const DEFAULT_LOGIC_V = 5;
 
 /**
  * Name of a supply's net, from the name on its symbol.
@@ -151,8 +149,7 @@ interface NetlistSource {
  * @returns The sources
  */
 function sourcesOf(nodes: DigiNode[], getNet: (nodeId: string, terminal: string) => string): NetlistSource[] {
-  const supplies = nodes.filter(isSupply);
-  const rail = supplies[0] ? supplyVolts(supplies[0]) : nodes.find(({ type }) => type === 'vsource')?.data.param;
+  const high = highVolts(nodes);
   const seen = new Set<string>();
   return nodes.flatMap((node): NetlistSource[] => {
     const name = node.data.label;
@@ -160,7 +157,7 @@ function sourcesOf(nodes: DigiNode[], getNet: (nodeId: string, terminal: string)
       return [{ name, pos: getNet(node.id, 'pos'), neg: getNet(node.id, 'neg'), volts: node.data.param ?? 5 }];
     }
     if (node.type === 'input') {
-      return [{ name, pos: getNet(node.id, 'a'), neg: '0', volts: node.data.value === 1 ? rail ?? DEFAULT_LOGIC_V : 0 }];
+      return [{ name, pos: getNet(node.id, 'a'), neg: '0', volts: node.data.value === 1 ? high : 0 }];
     }
     if (!isSupply(node)) return [];
     const pos = getNet(node.id, 'vdd');

@@ -57,6 +57,8 @@ export interface NodeData {
   imageId?: number | null;
   /** Analog parts: primary parameter — volts (vsource) or ohms (resistor/pot max). */
   param?: number;
+  /** Parts that drive a logic level: volts of a 1, when the user chose them. */
+  highVolts?: number;
   /** Potentiometer wiper position, 0–100 (% of max ohms). */
   percent?: number;
   /** Switch state: true = conducting. */

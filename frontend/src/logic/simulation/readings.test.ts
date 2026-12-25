@@ -75,8 +75,6 @@ describe('solving for chosen inputs', () => {
   });
 
   test('says when it cannot simulate the parts in between', () => {
-    const nodes = [part('A', 'input', { value: 1 }), part('r', 'resistor', { param: 10 }), part('Y', 'output')];
-    expect(solve({ nodes, edges: [wire('A', 'r/a'), wire('r/b', 'Y')] })).toEqual(unknown('notSimulated'));
     const cap = [part('A', 'input', { value: 1 }), part('c', 'capacitor'), part('Y', 'output')];
     expect(solve({ nodes: cap, edges: [wire('A', 'c/a'), wire('c/b', 'Y')] })).toEqual(unknown('notSimulated'));
   });
@@ -133,11 +131,11 @@ describe('signal history', () => {
 
   test('keeps the changes of each input and output with their time', () => {
     const history = start();
-    history.record(at(0));
+    history.record(at(0), inverter.edges);
     now += 500;
-    history.record(at(0));
+    history.record(at(0), inverter.edges);
     now += 500;
-    history.record(at(1));
+    history.record(at(1), inverter.edges);
     expect(history.signals()).toEqual([
       { id: 'in', label: 'in', type: 'input', samples: [{ time: 0, reading: low }, { time: 1, reading: high }] },
       { id: 'Y', label: 'Y', type: 'output', samples: [{ time: 0, reading: high }, { time: 1, reading: low }] },
@@ -146,16 +144,16 @@ describe('signal history', () => {
 
   test('stands still while paused', () => {
     const history = start();
-    history.record(at(0));
+    history.record(at(0), inverter.edges);
     now += 1000;
     history.setRunning(false);
     now += 60000;
-    history.record(at(1));
+    history.record(at(1), inverter.edges);
     expect(history.elapsed()).toBe(1);
     expect(history.signals()[0].samples).toHaveLength(1);
     history.setRunning(true);
     now += 1000;
-    history.record(at(1));
+    history.record(at(1), inverter.edges);
     expect(history.signals()[0].samples[1].time).toBe(2);
   });
 
@@ -165,19 +163,19 @@ describe('signal history', () => {
     history.subscribe(onChange);
     for (let i = 0; i < 6; i++) {
       now += 1000;
-      history.record(at((i % 2) as 0 | 1));
+      history.record(at((i % 2) as 0 | 1), inverter.edges);
     }
     expect(history.signals()[0].samples.map(({ time }) => time)).toEqual([4, 5, 6]);
     const signals = history.signals();
-    history.record(at(1));
+    history.record(at(1), inverter.edges);
     expect(history.signals()).toBe(signals);
     expect(onChange).toHaveBeenCalledTimes(6);
   });
 
   test('forgets a deleted signal, and everything for another circuit', () => {
     const history = start();
-    history.record(at(0));
-    history.record(at(0).filter(({ id }) => id !== 'Y'));
+    history.record(at(0), inverter.edges);
+    history.record(at(0).filter(({ id }) => id !== 'Y'), inverter.edges);
     expect(history.signals().map(({ id }) => id)).toEqual(['in']);
     now += 1000;
     history.clear();

@@ -25,7 +25,7 @@ export const ANALOG_TYPES: ReadonlySet<string> = new Set([
 ]);
 
 /** Parts whose nets have voltages in between, which only the analog solver can find. */
-const NEEDS_VOLTAGES: ReadonlySet<string> = new Set(['resistor', 'led', 'analogSwitch', 'potentiometer', 'hardware']);
+export const NEEDS_VOLTAGES: ReadonlySet<string> = new Set(['resistor', 'led', 'analogSwitch', 'potentiometer', 'hardware']);
 
 /** One electrically independent sub-circuit of the canvas. */
 export interface SimulationIsland {
