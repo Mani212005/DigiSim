@@ -53,28 +53,23 @@ describe('InteractiveTourModal', () => {
       />
     );
 
-    // Step 1 -> Step 2 (MOSFETs & PDKs)
     fireEvent.click(screen.getByRole('button', { name: /next step →/i }));
     expect(screen.getByText(/step 2 of 5/i)).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: /4-terminal mosfets & multi-node pdks/i })).toBeInTheDocument();
 
-    // Step 2 -> Step 3 (Falstad Current Flow)
     fireEvent.click(screen.getByRole('button', { name: /next step →/i }));
     expect(screen.getByText(/step 3 of 5/i)).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: /falstad current flow & waveform suite/i })).toBeInTheDocument();
 
-    // Step 3 -> Step 4 (DigiCopilot AI)
     fireEvent.click(screen.getByRole('button', { name: /next step →/i }));
     expect(screen.getByText(/step 4 of 5/i)).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: /digicopilot ai circuit synthesizer/i })).toBeInTheDocument();
 
-    // Step 4 -> Step 5 (3D Multi-Layer PCB)
     fireEvent.click(screen.getByRole('button', { name: /next step →/i }));
     expect(screen.getByText(/step 5 of 5/i)).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: /interactive 3d multi-layer pcb view/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /start exploring/i })).toBeInTheDocument();
 
-    // Step 5 -> Back to Step 4
     fireEvent.click(screen.getByRole('button', { name: /← back/i }));
     expect(screen.getByText(/step 4 of 5/i)).toBeInTheDocument();
   });
@@ -88,7 +83,6 @@ describe('InteractiveTourModal', () => {
       />
     );
 
-    // Jump to Step 3
     fireEvent.click(screen.getByRole('button', { name: /go to step 3/i }));
     expect(screen.getByText(/step 3 of 5/i)).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: /falstad current flow & waveform suite/i })).toBeInTheDocument();
@@ -103,15 +97,12 @@ describe('InteractiveTourModal', () => {
       />
     );
 
-    // ArrowRight advances step
     fireEvent.keyDown(window, { key: 'ArrowRight' });
     expect(screen.getByText(/step 2 of 5/i)).toBeInTheDocument();
 
-    // ArrowLeft goes back
     fireEvent.keyDown(window, { key: 'ArrowLeft' });
     expect(screen.getByText(/step 1 of 5/i)).toBeInTheDocument();
 
-    // Escape closes modal
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(mockOnClose).toHaveBeenCalledTimes(1);
   });
@@ -125,11 +116,9 @@ describe('InteractiveTourModal', () => {
       />
     );
 
-    // Check "Don't show this guide on startup"
     const checkbox = screen.getByLabelText(/don't show this guide on startup/i);
     fireEvent.click(checkbox);
 
-    // Jump to step 5 and finish
     fireEvent.click(screen.getByRole('button', { name: /go to step 5/i }));
     fireEvent.click(screen.getByRole('button', { name: /start exploring/i }));
 
