@@ -20,7 +20,7 @@ export const TOUR_STEPS: TourStep[] = [
     highlights: [
       'Left sidebar toolbox with fast search, collapsible categories, and drag-and-drop',
       'Multi-touch gesture support with pan, pinch-to-zoom, and lasso multi-selection',
-      'Signal-aware animated wires that glow cyan/green when carrying HIGH logic',
+      'Wires turn orange while they carry a 1',
       'Full schematic persistence, JSON netlist import/export, and project folders',
     ],
     icon: '🎨',
@@ -46,10 +46,10 @@ export const TOUR_STEPS: TourStep[] = [
     tag: 'Real-Time Simulation',
     title: 'Falstad Current Flow & Waveform Suite',
     description:
-      'Watch electrical physics in action with Falstad-style dynamic green-dot particle current overlays. Particle velocity and direction accurately reflect MNA branch currents and SPICE non-linear operating points.',
+      'Watch electrical physics in action with moving dots that show the current. Particle velocity and direction accurately reflect MNA branch currents and SPICE non-linear operating points.',
     highlights: [
       'Zero-latency Modified Nodal Analysis (MNA) linear & non-linear solver engine',
-      'Dynamic green-dot current particles with speed proportional to current magnitude',
+      'Dots that move faster when more current flows',
       'Live in-node component readouts (mA, voltage drops, and LED brightness scaling)',
       'Bottom terminal panel (Ctrl+J) with multi-circuit truth tables & SPICE export',
     ],
@@ -208,7 +208,7 @@ export function InteractiveTourModal({
                     height="15"
                     viewBox="0 0 24 24"
                     fill="none"
-                    stroke="#38bdf8"
+                    stroke="currentColor"
                     strokeWidth="3"
                   >
                     <polyline points="20 6 9 17 4 12" />

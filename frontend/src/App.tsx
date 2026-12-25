@@ -18,16 +18,17 @@ import ReactFlow, {
   SelectionMode,
   useNodesState,
   useEdgesState,
+  useViewport,
 } from 'reactflow';
 import type {
   EdgeChange,
   NodeChange,
   ReactFlowInstance,
-  Viewport,
 } from 'reactflow';
 
 import 'reactflow/dist/style.css';
 import './App.css';
+import './components/canvas/canvas.css';
 
 import SelectionToolbar from './components/SelectionToolbar';
 import InspectorPanel from './components/InspectorPanel';
@@ -62,7 +63,6 @@ import NetlistImportDialog from './components/NetlistImportDialog';
 import ProjectsModal from './components/ProjectsModal';
 import InventoryModal from './components/InventoryModal';
 import Sidebar from './components/Sidebar';
-import FalstadFlowOverlay from './components/canvas/FalstadFlowOverlay';
 import InteractiveProbeTooltip from './components/canvas/InteractiveProbeTooltip';
 import CircuitHealthBar from './components/hud/CircuitHealthBar';
 import DigiCopilotPanel from './components/hud/DigiCopilotPanel';
@@ -279,7 +279,7 @@ function App(): React.ReactElement {
     window.addEventListener('digisim:screenshot-canvas', loadScreenshotCanvas);
     return () => window.removeEventListener('digisim:screenshot-canvas', loadScreenshotCanvas);
   }, [rfInstance, setCanvasNodes, setCanvasEdges]);
-  const [viewport, setViewport] = useState<Viewport>({ x: 0, y: 0, zoom: 1 });
+  const viewport = useViewport();
   const { user, isGuest, openSignIn, logout } = useAuth();
   const [touchSelectMode, setTouchSelectMode] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -1662,7 +1662,6 @@ function App(): React.ReactElement {
           onTouchEnd={isTouch ? cancelLongPress : undefined}
           style={{ position: 'relative' }}
         >
-          <FalstadFlowOverlay nodes={nodes} edges={edges} />
           <InteractiveProbeTooltip nodes={nodes} edges={edges} visible={!guide} />
           <DigiCopilotPanel
             open={copilotOpen}
@@ -1761,7 +1760,6 @@ function App(): React.ReactElement {
             onSelectionDragStop={onDragStop}
             nodeDragThreshold={3}
             onInit={setRfInstance}
-            onMove={(_, vp) => setViewport(vp)}
             nodeTypes={nodeTypes}
             edgeTypes={edgeTypes}
             onNodeDoubleClick={(_, node) => {
@@ -1797,8 +1795,7 @@ function App(): React.ReactElement {
             <MiniMap
               pannable
               zoomable
-              nodeColor={(n) => (n.data?.value === 1 ? '#4ade80' : '#334155')}
-              maskColor="rgba(8, 12, 22, 0.72)"
+              nodeClassName={(n) => (n.data?.value === 1 ? 'is-high' : '')}
             />
             <Controls>
               <ControlButton onClick={undo} disabled={!canUndo} title="Undo" aria-label="Undo">
@@ -1809,7 +1806,7 @@ function App(): React.ReactElement {
               </ControlButton>
             </Controls>
             <WireGuide guide={guide} />
-            <Background variant={BackgroundVariant.Dots} gap={24} size={1.5} color="rgba(255, 255, 255, 0.2)" />
+            <Background variant={BackgroundVariant.Dots} gap={24} size={1.5} />
           </ReactFlow>
         </div>
         <ComponentPropertiesModal

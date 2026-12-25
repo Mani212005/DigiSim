@@ -1,41 +1,14 @@
 /**
  * @file index.css
- * @description Global theme tokens and overrides for the DigiSim circuit-lab UI.
- * Ultra-modern glassmorphic dark-theme canvas with clean toolbars.
+ * @description Page defaults and shared fields and buttons.
  */
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fira+Code:wght@400;500;700&display=swap');
-
 :root {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
   color-scheme: dark;
-  
-  --bg-dark: #070B12;
-  --bg-canvas: #070B12;
-  --glass-bg: rgba(30, 34, 42, 0.65);
-  --glass-border: rgba(255, 255, 255, 0.1);
-  --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
-  
-  --bg: var(--bg-dark);
-  --panel: var(--glass-bg);
-  --panel-solid: #1e222a;
-  
-  --border: var(--glass-border);
-  --border-bright: rgba(255, 255, 255, 0.2);
-  
-  --accent: #6366f1;
-  --accent-hover: #818cf8;
-  --accent-dim: rgba(99, 102, 241, 0.15);
-  
-  --signal: #00F0FF;
-  --signal-glow: rgba(0, 240, 255, 0.35);
-  --danger: #ef4444;
-  
-  --text: #f3f4f6;
-  --muted: #9ca3af;
-  --stroke-idle: #4b5563;
-  
-  --font-ui: 'Inter', -apple-system, sans-serif;
-  --font-mono: 'Fira Code', monospace;
 }
 
 * {
@@ -44,420 +17,77 @@
 
 body {
   margin: 0;
-  font-family: var(--font-ui);
-  background: var(--bg);
-  color: var(--text);
+  font-family: var(--font-interface);
+  font-size: var(--type-body);
+  background: var(--surface-canvas);
+  color: var(--text-strong);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-code, pre, .font-mono {
-  font-family: var(--font-mono) !important;
-}
-
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.15);
-  border-radius: 999px;
-  border: 2px solid transparent;
-  background-clip: padding-box;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(255, 255, 255, 0.3);
-}
-
-/* Base resets from previous aggressive styles */
-h1, h2, h3 { 
-  font-family: var(--font-ui) !important;
-  color: var(--text) !important;
-  text-shadow: none !important;
-  line-height: 1.5 !important;
-}
-
-.sidebar-view-title, .sidebar-head__title {
-  font-family: var(--font-ui) !important;
-  color: var(--text) !important;
-  text-shadow: none !important;
-  line-height: inherit !important;
-}
-
-/* Clear all the old forced bright green backgrounds */
-.navbar,
-.sidebar,
-.sidebar-head,
-.sidebar-footer,
-.panel-resizer,
-.terminal-panel,
-.netlist-panel {
-  background-color: var(--panel) !important;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  color: var(--text) !important;
-  border-color: var(--border) !important;
-}
-
-/* Undo slate-900 override */
-.navbar *,
-.sidebar *,
-.terminal-panel *,
-.netlist-panel * {
-  color: inherit !important;
-}
-
-/* Input Fields and Select lists styling inside contrast panels */
+button,
 input,
 select,
 textarea {
-  background-color: rgba(0, 0, 0, 0.2) !important;
-  color: var(--text) !important;
-  border: 1px solid var(--border) !important;
-  border-radius: 4px;
+  font-family: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+code,
+pre {
+  font-family: var(--font-code);
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.4;
+}
+
+* {
+  scrollbar-color: var(--line-firm) transparent;
+  scrollbar-width: thin;
+}
+
+/* ---------- Fields and buttons ---------- */
+
+input,
+select,
+textarea {
+  background: var(--surface-raised);
+  color: var(--text-strong);
+  border: 1px solid var(--line-firm);
+  border-radius: 6px;
+  accent-color: var(--action);
 }
 
 input::placeholder,
 textarea::placeholder {
-  color: var(--muted) !important;
+  color: var(--text-body);
 }
 
-.brand-tag, .sidebar-menu-btn__sub {
-  color: var(--muted) !important;
-}
-
-.sidebar-menu-btn, .sidebar-back-btn, .sidebar-collapse-btn {
-  background-color: transparent !important;
-  border-color: transparent !important;
-}
-.sidebar-menu-btn:hover, .sidebar-back-btn:hover {
-  background-color: rgba(255, 255, 255, 0.05) !important;
-}
-
-.reactflow-wrapper *,
-.reactflow-wrapper span,
-.reactflow-wrapper div {
-  font-family: inherit !important;
-}
-
-/* Glass Classes */
-.glass {
-  background: var(--glass-bg) !important;
-  backdrop-filter: blur(12px) !important;
-  -webkit-backdrop-filter: blur(12px) !important;
-  border: 1px solid var(--glass-border) !important;
-  box-shadow: var(--glass-shadow) !important;
-}
-
-/* Button enhancements */
 .btn {
-  background: transparent;
-  border: 1px solid var(--border);
-  color: var(--text);
   padding: 0.5rem 1rem;
-  border-radius: 6px;
+  background: transparent;
+  border: 1px solid var(--line-firm);
+  border-radius: var(--radius-control);
+  color: var(--text-strong);
+  font-size: var(--type-small);
   cursor: pointer;
-  font-size: 0.875rem;
-  transition: all 0.2s;
+  transition: background var(--motion-quick);
 }
 
 .btn:hover {
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--surface-control);
 }
 
-.btn-primary {
-  background: var(--accent);
-  border-color: var(--accent);
-}
-
+.btn-primary,
 .btn-primary:hover {
-  background: var(--accent-hover);
-  border-color: var(--accent-hover);
-  box-shadow: 0 0 12px var(--accent-dim);
+  background: var(--action);
+  border-color: var(--action);
+  color: var(--action-text);
 }
-
-/* Inspector */
-.inspector {
-  position: absolute;
-  right: 1.5rem;
-  top: 1.5rem;
-  width: 260px;
-  border-radius: 12px;
-  padding: 1rem;
-  z-index: 50;
-}
-
-.form-group {
-  margin-bottom: 1rem;
-}
-
-.form-group label {
-  display: block;
-  font-size: 0.75rem;
-  color: var(--muted);
-  margin-bottom: 0.5rem;
-}
-
-.form-group input {
-  width: 100%;
-  background: rgba(0, 0, 0, 0.2);
-  border: 1px solid var(--border);
-  color: var(--text);
-  padding: 0.5rem;
-  border-radius: 4px;
-  box-sizing: border-box;
-}
-
-/* ---------- Cadence Virtuoso Pure Vector Schematic Nodes (No Card Box) ---------- */
-.cad-node, .node-card {
-  background: transparent !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  border: none !important;
-  box-shadow: none !important;
-  border-radius: 0 !important;
-  min-width: unset !important;
-  display: flex !important;
-  flex-direction: column !important;
-  align-items: center !important;
-  overflow: visible !important;
-  padding: 0 !important;
-  position: relative !important;
-  outline: none !important;
-}
-
-.react-flow__node.selected .cad-node {
-  outline: 1px dashed rgba(56, 189, 248, 0.45) !important;
-  outline-offset: 4px !important;
-}
-
-.node-header {
-  background: transparent !important;
-  padding: 0 !important;
-  font-size: 0.62rem !important;
-  font-weight: 700 !important;
-  text-align: center !important;
-  border: none !important;
-  width: auto !important;
-  color: #f87171 !important; /* Cadence instance red */
-  margin: 0 0 2px 0 !important;
-  font-family: var(--font-mono, monospace) !important;
-}
-
-.gate-symbol, .node-gate {
-  margin: 0 !important;
-  display: block !important;
-  stroke: #22c55e !important; /* Cadence wire green */
-}
-
-/* Cadence Virtuoso Red Square Terminal Pin Handles */
-.react-flow__handle, .virtuoso-pin, .analog-pin, .cad-handle {
-  width: 6px !important;
-  height: 6px !important;
-  background: #ef4444 !important; /* Cadence red pin square */
-  border: 1px solid #b91c1c !important;
-  border-radius: 0px !important;
-  z-index: 25 !important;
-  transition: all 0.12s ease !important;
-}
-
-.react-flow__handle:hover, .virtuoso-pin:hover, .analog-pin:hover, .cad-handle:hover {
-  background: #f87171 !important;
-  box-shadow: 0 0 6px #ef4444 !important;
-  transform: scale(1.3) !important;
-}
-
-.toggle {
-  width: 40px;
-  height: 20px;
-  background: var(--stroke-idle);
-  border-radius: 10px;
-  position: relative;
-  cursor: pointer;
-  border: none;
-  padding: 0;
-}
-
-/* Output LED */
-.led {
-  width: 24px !important;
-  height: 24px !important;
-  border-radius: 50% !important;
-  background: var(--stroke-idle) !important;
-  border: 2px solid rgba(0,0,0,0.5) !important;
-  margin: 1rem auto;
-}
-
-/* Custom Edge Styles for Wires */
-.react-flow__edge-path {
-  stroke: var(--stroke-idle) !important;
-  stroke-width: 2 !important;
-}
-
-.edge-on .react-flow__edge-path {
-  stroke: #00F0FF !important;
-  stroke-width: 3 !important;
-  filter: drop-shadow(0 0 8px rgba(0, 240, 255, 0.5)) !important;
-}
-
-/* GateShell CAD Styles */
-.cad-node {
-  transition: all 0.3s ease;
-  border-width: 2px !important;
-  border-color: rgba(0, 240, 255, 0.2) !important;
-}
-
-.cad-node:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(0, 240, 255, 0.15) !important;
-  border-color: rgba(0, 240, 255, 0.5) !important;
-}
-
-.cad-glow {
-  box-shadow: 0 0 20px rgba(0, 240, 255, 0.3) !important;
-  border-color: rgba(0, 240, 255, 0.8) !important;
-}
-
-.cad-header {
-  font-family: var(--font-mono);
-  text-transform: uppercase;
-  letter-spacing: 1px;
-  font-weight: 700;
-  color: #00F0FF !important;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.cad-badge {
-  background: rgba(0, 240, 255, 0.15);
-  color: #00F0FF;
-  padding: 0.1rem 0.3rem;
-  border-radius: 4px;
-  font-size: 0.6rem;
-}
-
-.cad-symbol {
-  color: var(--text) !important;
-  filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5));
-}
-
-.active .cad-symbol {
-  color: #00F0FF !important;
-  filter: drop-shadow(0 0 8px rgba(0, 240, 255, 0.6));
-}
-
-.cad-handle {
-  width: 12px !important;
-  height: 12px !important;
-  border-width: 2px !important;
-  border-color: var(--bg-dark) !important;
-  background: var(--text) !important;
-  transition: all 0.2s;
-}
-
-.active .cad-handle.handle-right {
-  background: #00F0FF !important;
-  box-shadow: 0 0 10px #00F0FF !important;
-}
-
-.cad-handle:hover {
-  background: #00F0FF !important;
-  transform: translateY(-50%) scale(1.3) !important;
-}
-
-.port-indicator {
-  position: absolute;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.2);
-  transform: translateY(-50%);
-  z-index: 1;
-}
-
-.port-out-high {
-  background: #00F0FF;
-  box-shadow: 0 0 8px #00F0FF;
-}
-
-.port-in-high {
-  background: #00F0FF;
-  box-shadow: 0 0 6px #00F0FF;
-}
-
-/* Node Components */
-.node-card {
-  position: absolute;
-  min-width: 120px;
-  border-radius: 8px;
-  padding: 0;
-  overflow: hidden;
-}
-
-.node-header {
-  background: rgba(0, 0, 0, 0.3);
-  padding: 0.5rem;
-  font-size: 0.75rem;
-  text-align: center;
-  border-bottom: 1px solid var(--glass-border);
-}
-
-.node-body {
-  padding: 1rem;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
-
-.node-gate {
-  width: 60px;
-  height: 40px;
-}
-
-/* Input Node */
-.node-input .node-body {
-  flex-direction: column;
-}
-.switch-toggle {
-  width: 40px;
-  height: 20px;
-  background: var(--stroke-idle);
-  border-radius: 10px;
-  position: relative;
-  cursor: pointer;
-}
-.switch-toggle::after {
-  content: '';
-  position: absolute;
-  width: 16px;
-  height: 16px;
-  background: white;
-  border-radius: 50%;
-  top: 2px;
-  left: 2px;
-  transition: all 0.2s;
-}
-.node-input.active .switch-toggle { background: #00F0FF; }
-.node-input.active .switch-toggle::after { left: 22px; }
-
-/* Output Node */
-.led-indicator {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: var(--stroke-idle);
-  border: 2px solid rgba(0,0,0,0.5);
-}
-.node-output.active .led-indicator {
-  background: var(--danger);
-  box-shadow: 0 0 15px var(--danger);
-}
-

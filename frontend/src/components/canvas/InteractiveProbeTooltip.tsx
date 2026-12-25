@@ -476,35 +476,27 @@ export function InteractiveProbeTooltip({
         >
           <defs>
             <linearGradient id="sparkline-grad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#00F0FF" stopOpacity="0.45" />
-              <stop offset="100%" stopColor="#00F0FF" stopOpacity="0.0" />
+              <stop offset="0%" stopColor="currentColor" stopOpacity="0.16" />
+              <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
             </linearGradient>
-            <filter id="glow-wave" x="-20%" y="-20%" width="140%" height="140%">
-              <feGaussianBlur stdDeviation="1.5" result="blur" />
-              <feMerge>
-                <feMergeNode in="blur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
           </defs>
 
-          <line x1="0" y1={svgHeight / 2} x2={svgWidth} y2={svgHeight / 2} stroke="rgba(255,255,255,0.08)" strokeDasharray="3,3" />
-          <line x1="0" y1={svgHeight - padding} x2={svgWidth} y2={svgHeight - padding} stroke="rgba(255,255,255,0.12)" />
+          <line x1="0" y1={svgHeight / 2} x2={svgWidth} y2={svgHeight / 2} stroke="var(--line-soft)" strokeDasharray="3,3" />
+          <line x1="0" y1={svgHeight - padding} x2={svgWidth} y2={svgHeight - padding} stroke="var(--line-firm)" />
 
           <path d={areaD} fill="url(#sparkline-grad)" />
           <path
             d={pathD}
             fill="none"
-            stroke="#00F0FF"
+            stroke="currentColor"
             strokeWidth="1.8"
-            filter="url(#glow-wave)"
           />
 
           <circle
             cx={lastPt.x}
             cy={lastPt.y}
             r="3"
-            fill="#4ade80"
+            fill="currentColor"
             className="sparkline-pulse-dot"
           />
         </svg>

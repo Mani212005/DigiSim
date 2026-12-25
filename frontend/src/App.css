@@ -1,7 +1,6 @@
 /**
  * @file App.css
- * @description Circuit-lab visual system: glass navbar + palette sidebar, dark
- * schematic canvas, glowing gate/IO nodes, and signal-aware wire styling.
+ * @description Page layout, header, parts list, analog and board parts, messages and dialogs.
  * Movement stays buttery: no transitions are ever applied to node transforms —
  * only shadows, strokes and colors animate.
  */
@@ -12,7 +11,7 @@
   display: flex;
   flex-direction: column;
   height: 100vh;
-  background: var(--bg);
+  background: var(--surface-canvas);
   overflow: hidden;
 }
 
@@ -31,10 +30,8 @@
   justify-content: space-between;
   height: 52px;
   padding: 0 1rem;
-  background: rgba(10, 15, 29, 0.94);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  background: var(--surface-raised);
+  border-bottom: 1px solid var(--line-soft);
   z-index: 50;
   gap: 0.75rem;
 }
@@ -50,7 +47,7 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  color: #38bdf8;
+  color: var(--text-strong);
   font-weight: 700;
   font-size: 0.95rem;
   letter-spacing: 0.02em;
@@ -58,14 +55,14 @@
 }
 
 .brand-tag {
-  font-family: var(--font-mono, monospace);
+  font-family: var(--font-interface);
   font-size: 0.65rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: #94a3b8;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--text-body);
+  background: var(--surface-control);
+  border: 1px solid var(--line-soft);
   padding: 2px 6px;
   border-radius: 4px;
 }
@@ -73,7 +70,7 @@
 .nav-divider {
   width: 1px;
   height: 22px;
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--surface-control);
   margin: 0 0.25rem;
   flex-shrink: 0;
 }
@@ -93,7 +90,7 @@
 .nav-menu-btn {
   background: transparent;
   border: 1px solid transparent;
-  color: #94a3b8;
+  color: var(--text-body);
   font-size: 0.78rem;
   font-weight: 500;
   padding: 4px 8px;
@@ -107,9 +104,9 @@
 
 .nav-menu-btn:hover,
 .nav-menu-btn--active {
-  color: #f1f5f9;
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.12);
+  color: var(--text-strong);
+  background: var(--surface-control);
+  border-color: var(--line-soft);
 }
 
 .nav-menu-arrow {
@@ -122,13 +119,11 @@
   top: calc(100% + 6px);
   left: 0;
   min-width: 200px;
-  background: rgba(15, 23, 42, 0.98);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: var(--surface-raised);
+  border: 1px solid var(--line-soft);
   border-radius: 10px;
   padding: 6px;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.05);
+  box-shadow: var(--shadow-sheet);
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -155,7 +150,7 @@
   border-radius: 6px;
   border: none;
   background: transparent;
-  color: #cbd5e1;
+  color: var(--text-strong);
   font-size: 0.78rem;
   font-weight: 500;
   cursor: pointer;
@@ -164,22 +159,22 @@
 }
 
 .nav-dropdown-item:hover {
-  background: rgba(59, 130, 246, 0.15);
-  color: #ffffff;
+  background: var(--surface-control);
+  color: var(--text-strong);
 }
 
 .nav-dropdown-kbd {
-  font-family: var(--font-mono, monospace);
+  font-family: var(--font-interface);
   font-size: 0.68rem;
-  color: #64748b;
-  background: rgba(0, 0, 0, 0.3);
+  color: var(--text-quiet);
+  background: var(--surface-control);
   padding: 1px 5px;
   border-radius: 4px;
 }
 
 .nav-dropdown-sep {
   height: 1px;
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--surface-control);
   margin: 4px 0;
 }
 
@@ -196,8 +191,8 @@
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
-  background: rgba(30, 41, 59, 0.5);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--surface-control);
+  border: 1px solid var(--line-soft);
   border-radius: 8px;
   padding: 2px;
   gap: 2px;
@@ -213,29 +208,28 @@
   border-radius: 6px;
   border: 1px solid transparent;
   background: transparent;
-  color: #cbd5e1;
+  color: var(--text-strong);
   cursor: pointer;
   transition: all 0.15s ease;
 }
 
 .nav-transport-btn:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: #ffffff;
+  background: var(--surface-control);
+  color: var(--text-strong);
 }
 
 .nav-transport-btn--run {
-  background: rgba(16, 185, 129, 0.18);
-  color: #34d399;
-  border-color: rgba(16, 185, 129, 0.35);
+  background: var(--surface-control);
+  color: var(--text-strong);
+  border-color: var(--line-firm);
 }
 
 .nav-transport-btn--run:hover {
-  background: rgba(16, 185, 129, 0.28);
-  box-shadow: 0 0 12px rgba(16, 185, 129, 0.35);
+  background: var(--surface-hover);
 }
 
 .nav-transport-btn--paused {
-  color: #94a3b8;
+  color: var(--text-body);
 }
 
 /* ---------- Right Actions & User Profile ---------- */
@@ -254,46 +248,44 @@
   border-radius: 7px;
   font-size: 0.76rem;
   font-weight: 500;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(30, 41, 59, 0.4);
-  color: #cbd5e1;
+  border: 1px solid var(--line-soft);
+  background: var(--surface-control);
+  color: var(--text-strong);
   cursor: pointer;
   transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .nav-tool-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 255, 255, 0.18);
-  color: #ffffff;
+  background: var(--surface-hover);
+  border-color: var(--line-firm);
+  color: var(--text-strong);
   transform: translateY(-1px);
 }
 
 .nav-tool-btn--showcase {
-  background: linear-gradient(135deg, rgba(99, 102, 241, 0.2), rgba(168, 85, 247, 0.2));
-  border-color: rgba(168, 85, 247, 0.4);
-  color: #e9d5ff;
+  background: var(--surface-control);
+  border-color: var(--line-firm);
+  color: var(--text-strong);
 }
 
 .nav-tool-btn--showcase:hover {
-  background: linear-gradient(135deg, rgba(99, 102, 241, 0.35), rgba(168, 85, 247, 0.35));
-  box-shadow: 0 0 14px rgba(168, 85, 247, 0.3);
+  background: var(--surface-hover);
 }
 
 .nav-tool-btn--copilot {
-  background: linear-gradient(135deg, rgba(56, 189, 248, 0.15), rgba(59, 130, 246, 0.2));
-  border-color: rgba(56, 189, 248, 0.35);
-  color: #bae6fd;
+  background: var(--surface-control);
+  border-color: var(--line-firm);
+  color: var(--text-strong);
 }
 
 .nav-tool-btn--copilot:hover {
-  background: linear-gradient(135deg, rgba(56, 189, 248, 0.3), rgba(59, 130, 246, 0.35));
-  box-shadow: 0 0 14px rgba(56, 189, 248, 0.35);
+  background: var(--surface-hover);
 }
 
 .nav-tool-btn--active {
-  background: rgba(56, 189, 248, 0.25);
-  border-color: #38bdf8;
-  color: #ffffff;
+  background: var(--surface-control);
+  border-color: var(--text-strong);
+  color: var(--text-strong);
 }
 
 /* Export Dropdown on the Side */
@@ -309,17 +301,16 @@
   border-radius: 7px;
   font-size: 0.78rem;
   font-weight: 600;
-  border: 1px solid rgba(59, 130, 246, 0.4);
-  background: linear-gradient(135deg, rgba(59, 130, 246, 0.2), rgba(37, 99, 235, 0.3));
-  color: #93c5fd;
+  border: 1px solid var(--line-firm);
+  background: var(--surface-control);
+  color: var(--text-strong);
   cursor: pointer;
   transition: all 0.15s ease;
 }
 
 .nav-export-btn:hover {
-  background: linear-gradient(135deg, rgba(59, 130, 246, 0.35), rgba(37, 99, 235, 0.45));
-  color: #ffffff;
-  box-shadow: 0 0 14px rgba(59, 130, 246, 0.35);
+  background: var(--surface-raised);
+  color: var(--text-strong);
 }
 
 /* Distinct User Profile Section */
@@ -335,16 +326,16 @@
   gap: 4px;
   font-size: 0.74rem;
   font-weight: 500;
-  color: #94a3b8;
-  background: rgba(30, 41, 59, 0.6);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--text-body);
+  background: var(--surface-control);
+  border: 1px solid var(--line-soft);
   padding: 4px 8px;
   border-radius: 6px;
 }
 
 .btn-login-accent {
-  background: linear-gradient(135deg, #3b82f6, #2563eb);
-  color: #ffffff;
+  background: var(--action);
+  color: var(--action-text);
   border: none;
   font-size: 0.76rem;
   font-weight: 600;
@@ -352,12 +343,10 @@
   border-radius: 6px;
   cursor: pointer;
   transition: all 0.15s ease;
-  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
 }
 
 .btn-login-accent:hover {
-  background: linear-gradient(135deg, #60a5fa, #3b82f6);
-  box-shadow: 0 0 14px rgba(59, 130, 246, 0.5);
+  background: var(--action);
   transform: translateY(-1px);
 }
 
@@ -366,9 +355,9 @@
   align-items: center;
   gap: 6px;
   font-size: 0.74rem;
-  color: #cbd5e1;
-  background: rgba(30, 41, 59, 0.6);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--text-strong);
+  background: var(--surface-control);
+  border: 1px solid var(--line-soft);
   padding: 3px 8px;
   border-radius: 6px;
 }
@@ -376,7 +365,7 @@
 .btn-logout-link {
   background: transparent;
   border: none;
-  color: #f87171;
+  color: var(--problem-text);
   font-size: 0.72rem;
   cursor: pointer;
   padding: 2px 4px;
@@ -391,11 +380,11 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  font-family: var(--font-mono, monospace);
+  font-family: var(--font-interface);
   font-size: 0.72rem;
-  color: var(--muted);
-  background: rgba(148, 163, 184, 0.07);
-  border: 1px solid var(--border);
+  color: var(--text-body);
+  background: var(--surface-control);
+  border: 1px solid var(--line-soft);
   border-radius: 999px;
   padding: 0.25rem 0.7rem;
 }
@@ -404,8 +393,7 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--signal);
-  box-shadow: 0 0 8px var(--signal-glow);
+  background: var(--action);
   animation: pulse 1.6s ease-in-out infinite;
 }
 
@@ -418,15 +406,14 @@
 
 .sidebar {
   position: relative;
-  width: var(--sidebar-w, 250px);
+  width: var(--sidebar-w);
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
   gap: 1.1rem;
   padding: 1rem 0.9rem;
-  background: var(--panel);
-  backdrop-filter: blur(14px);
-  border-right: 1px solid var(--border);
+  background: var(--surface-raised);
+  border-right: 1px solid var(--line-soft);
   overflow-y: auto;
   z-index: 20;
   transition: transform 0.25s ease, padding 0.25s ease;
@@ -442,7 +429,7 @@
 }
 
 .panel-resizer:hover {
-  background: rgba(34, 211, 238, 0.3);
+  background: var(--surface-control);
 }
 
 @media (max-width: 768px) {
@@ -464,7 +451,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.18em;
-  color: var(--muted);
+  color: var(--text-body);
 }
 
 .sidebar-collapse-btn {
@@ -474,18 +461,18 @@
   width: 26px;
   height: 26px;
   border-radius: 8px;
-  border: 1px solid var(--border);
-  background: rgba(148, 163, 184, 0.07);
-  color: var(--muted);
+  border: 1px solid var(--line-soft);
+  background: var(--surface-control);
+  color: var(--text-body);
   font-size: 0.9rem;
   cursor: pointer;
   transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
 }
 
 .sidebar-collapse-btn:hover {
-  color: var(--accent);
-  border-color: var(--border-bright);
-  background: var(--accent-dim);
+  color: var(--text-strong);
+  border-color: var(--line-firm);
+  background: var(--surface-hover);
 }
 
 /* Floating button that brings the sidebar back when collapsed (desktop) */
@@ -500,27 +487,17 @@
   width: 38px;
   height: 38px;
   border-radius: 10px;
-  border: 1px solid var(--border-bright);
-  background: var(--panel-solid);
-  color: var(--accent);
+  border: 1px solid var(--line-firm);
+  background: var(--surface-raised);
+  color: var(--text-strong);
   font-size: 1.05rem;
   cursor: pointer;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+  box-shadow: var(--shadow-sheet);
   transition: box-shadow 0.15s ease, background 0.15s ease;
 }
 
 .sidebar-reveal-btn:hover {
-  background: #1e293b;
-  box-shadow: 0 0 16px rgba(34, 211, 238, 0.24);
-}
-
-.palette-section h3 {
-  margin: 0 0 0.55rem;
-  font-size: 0.68rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.16em;
-  color: var(--muted);
+  background: var(--surface-control);
 }
 
 .chip-icon {
@@ -530,33 +507,7 @@
   width: 52px;
   height: 34px;
   font-size: 1.15rem;
-  color: var(--stroke-idle);
-}
-
-.upload-button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.45rem;
-  width: 100%;
-  padding: 0.55rem;
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--accent);
-  background: var(--accent-dim);
-  border: 1px dashed var(--border-bright);
-  border-radius: 10px;
-  cursor: pointer;
-  transition: background 0.15s ease, box-shadow 0.15s ease;
-}
-
-.upload-button + .upload-button {
-  margin-top: 0.5rem;
-}
-
-.upload-button:hover {
-  background: rgba(34, 211, 238, 0.2);
-  box-shadow: 0 0 16px rgba(34, 211, 238, 0.18);
+  color: var(--signal-low);
 }
 
 .hidden-file-input {
@@ -579,10 +530,10 @@
   align-items: center;
   gap: 0.65rem;
   padding: 0.7rem 0.75rem;
-  background: rgba(30, 41, 59, 0.55);
-  border: 1px solid var(--border);
+  background: var(--surface-control);
+  border: 1px solid var(--line-soft);
   border-radius: 12px;
-  color: var(--text);
+  color: var(--text-strong);
   cursor: pointer;
   text-align: left;
   transition: border-color 0.15s ease, background 0.15s ease;
@@ -590,14 +541,14 @@
 
 .sidebar-menu-btn:disabled {
   cursor: default;
-  color: var(--muted);
+  color: var(--text-body);
   background: transparent;
   border-style: dashed;
 }
 
 .sidebar-menu-btn:hover:not(:disabled) {
-  border-color: var(--border-bright);
-  background: var(--accent-dim);
+  border-color: var(--line-firm);
+  background: var(--surface-hover);
 }
 
 .sidebar-menu-btn__icon {
@@ -625,12 +576,12 @@
 
 .sidebar-menu-btn__sub {
   font-size: 0.68rem;
-  color: var(--muted);
+  color: var(--text-body);
 }
 
 .sidebar-menu-btn__arrow {
   margin-left: auto;
-  color: var(--muted);
+  color: var(--text-body);
   font-size: 1rem;
 }
 
@@ -645,17 +596,17 @@
   padding: 0.3rem 0.6rem;
   font-size: 0.72rem;
   font-weight: 600;
-  color: var(--muted);
-  background: rgba(148, 163, 184, 0.07);
-  border: 1px solid var(--border);
+  color: var(--text-body);
+  background: var(--surface-control);
+  border: 1px solid var(--line-soft);
   border-radius: 8px;
   cursor: pointer;
   transition: color 0.15s ease, border-color 0.15s ease;
 }
 
 .sidebar-back-btn:hover {
-  color: var(--accent);
-  border-color: var(--border-bright);
+  color: var(--text-strong);
+  border-color: var(--line-firm);
 }
 
 .sidebar-view-title {
@@ -663,69 +614,123 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.14em;
-  color: var(--muted);
+  color: var(--text-body);
 }
 
 /* Analog part nodes (vsource, resistor, LED, switch, pot, ground) */
-.analog-symbol {
-  position: relative;
+.virtuoso-schematic-symbol.analog-symbol {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
-  background: transparent !important;
-  border: none !important;
-  box-shadow: none !important;
-  padding: 0 !important;
-  color: #22c55e;
-  user-select: none;
+  width: 48px;
+  height: 30px;
+  color: var(--text-strong);
 }
 
-.analog-symbol .virtuoso-annotation--top-right {
-  white-space: nowrap;
+/* The pins sit on the ends of the drawn lines, so the box is as tall as the line needs. */
+.react-flow__node-led .analog-symbol,
+.react-flow__node-analogSwitch .analog-symbol {
+  height: 38px;
 }
 
-/* Supply: the pin is at the foot of the symbol, its name on top and its voltage beside it. */
+.react-flow__node-potentiometer .analog-symbol {
+  height: 40px;
+}
+
+.react-flow__node-bjtNpn .analog-symbol,
+.react-flow__node-bjtPnp .analog-symbol {
+  height: 42px;
+}
+
+.react-flow__node-ground .analog-symbol {
+  width: 30px;
+  height: 24px;
+}
+
 .react-flow__node-vdd .analog-symbol {
+  width: 30px;
   height: 20px;
 }
 
-.react-flow__node-vdd .virtuoso-annotation--top-right {
+.react-flow__node-port .analog-symbol {
+  width: 36px;
+  height: 20px;
+}
+
+.analog-symbol .virtuoso-pin.react-flow__handle-left {
+  left: 0;
+}
+
+.analog-symbol .virtuoso-pin.react-flow__handle-right {
+  right: 0;
+  transform: translate(50%, -50%);
+}
+
+.analog-symbol .virtuoso-pin.react-flow__handle-top {
+  top: 0;
+}
+
+.analog-symbol .virtuoso-pin.react-flow__handle-bottom {
+  top: auto;
+  bottom: 0;
+  transform: translate(-50%, 50%);
+}
+
+.react-flow__node-bjtNpn .virtuoso-pin.react-flow__handle-top,
+.react-flow__node-bjtPnp .virtuoso-pin.react-flow__handle-top {
+  left: 34px;
+}
+
+.react-flow__node-bjtNpn .virtuoso-pin.react-flow__handle-right,
+.react-flow__node-bjtPnp .virtuoso-pin.react-flow__handle-right {
+  top: 38px;
+}
+
+/* The name above, the value and the reading below. */
+.analog-symbol .virtuoso-annotation {
   left: 50%;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
   transform: translateX(-50%);
 }
 
+.analog-symbol .virtuoso-annotation--top-right {
+  top: auto;
+  bottom: calc(100% + 2px);
+}
+
+.analog-symbol .virtuoso-annotation--bottom-right {
+  top: calc(100% + 5px);
+}
+
+/* A pin on top or at the foot takes that place, so the words move beside the part. */
+.react-flow__node-ground .virtuoso-annotation--top-right,
+.react-flow__node-vdd .virtuoso-annotation--top-right,
+.react-flow__node-vdd .virtuoso-annotation--bottom-right,
+.react-flow__node-bjtNpn .virtuoso-annotation--top-right,
+.react-flow__node-bjtPnp .virtuoso-annotation--top-right {
+  top: 0;
+  bottom: auto;
+  left: calc(100% + 6px);
+  transform: none;
+}
+
+.react-flow__node-vdd .virtuoso-annotation--top-right {
+  top: -8px;
+}
+
 .react-flow__node-vdd .virtuoso-annotation--bottom-right {
-  top: 5px;
-  left: 54px;
+  top: 6px;
 }
 
 .react-flow__node-vdd .analog-node__param input[type='number'] {
   width: 40px;
 }
 
-/* Clock: the pins are at the ends of the symbol's line, clear of the frequency below it. */
-.react-flow__node-clockSource .analog-symbol {
-  width: 48px;
-  height: 30px;
-}
-
-.react-flow__node-clockSource .virtuoso-annotation--top-right {
-  left: 50%;
-  transform: translateX(-50%);
-}
-
-.react-flow__node-clockSource .virtuoso-annotation--bottom-right {
-  top: 34px;
-  left: 0;
-}
-
-.analog-symbol--warn {
-  filter: drop-shadow(0 0 6px rgba(248, 113, 113, 0.6));
-}
-
 .analog-glyph-wrapper svg {
-  stroke: #22c55e;
+  display: block;
+  stroke: var(--text-strong);
   stroke-width: 1.8;
   stroke-linecap: square;
   overflow: visible;
@@ -735,20 +740,15 @@
   cursor: pointer;
 }
 
-.analog-glyph-clickable:hover svg {
-  stroke: #4ade80;
-  filter: drop-shadow(0 0 4px rgba(74, 222, 128, 0.7));
-}
-
 .analog-glyph-sign {
   font-size: 10px;
-  fill: #f87171;
+  fill: var(--text-strong);
   stroke: none;
   font-weight: 700;
 }
 
 .analog-led-glow {
-  fill: #f87171;
+  fill: var(--signal-high);
   stroke: none;
   filter: blur(4px);
   transition: opacity 0.15s ease;
@@ -758,22 +758,22 @@
   display: flex;
   align-items: center;
   gap: 3px;
-  font-size: 0.62rem;
-  font-weight: 600;
-  color: #f87171;
-  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-body);
+  font-family: var(--font-interface);
 }
 
 .analog-node__param input[type='number'] {
   width: 58px;
   padding: 1px 3px;
-  font-size: 0.62rem;
-  font-weight: 600;
-  color: #f87171;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-body);
   background: transparent;
-  border: 1px solid rgba(248, 113, 113, 0.4);
+  border: 1px solid var(--line-firm);
   border-radius: 3px;
-  font-family: var(--font-mono, monospace);
+  font-family: var(--font-interface);
 }
 
 .analog-node__param input[type='range'] {
@@ -781,26 +781,19 @@
 }
 
 .virtuoso-live-readout {
-  font-size: 0.60rem;
-  font-family: var(--font-mono, monospace);
-  color: #38bdf8;
+  font-size: 11px;
+  font-family: var(--font-interface);
+  color: var(--text-strong);
   font-weight: 600;
 }
 
 .virtuoso-warn-tooltip {
   max-width: 150px;
   margin-top: 2px;
-  font-size: 0.56rem;
+  font-size: 10.5px;
   line-height: 1.25;
-  color: #f87171;
+  color: var(--problem-text);
   text-align: center;
-}
-
-.analog-pin {
-  width: 9px;
-  height: 9px;
-  background: #64748b;
-  border: 1.5px solid #0f172a;
 }
 
 /* Hardware node pin-behavior panel (S3 board pin stubs) */
@@ -809,25 +802,22 @@
   padding: 2px 9px;
   font-size: 0.6rem;
   font-weight: 600;
-  color: var(--muted);
-  background: rgba(148, 163, 184, 0.08);
-  border: 1px solid var(--border);
+  color: var(--text-body);
+  background: var(--surface-control);
+  border: 1px solid var(--line-soft);
   border-radius: 999px;
   cursor: pointer;
   transition: color 0.15s ease, border-color 0.15s ease;
 }
 
 .hw-node__pins-btn:hover {
-  color: var(--accent);
-  border-color: var(--border-bright);
+  color: var(--text-strong);
+  border-color: var(--line-firm);
 }
 
 /* The minimap is decorative (not pannable/zoomable here) — letting it eat
    pointer events would block node popovers that open underneath it.
    !important because the MiniMap component sets pointer-events inline. */
-.react-flow__minimap {
-  pointer-events: none !important;
-}
 
 /* Popover below the card — must NOT resize the card, or every
    percent-positioned pin handle would shift under existing wires. */
@@ -844,10 +834,10 @@
   max-height: 190px;
   padding: 7px 8px;
   overflow-y: auto;
-  background: rgba(15, 23, 42, 0.97);
-  border: 1px solid var(--border-bright);
+  background: var(--surface-raised);
+  border: 1px solid var(--line-firm);
   border-radius: 10px;
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--shadow-panel);
   scrollbar-width: thin;
 }
 
@@ -858,12 +848,12 @@
   gap: 8px;
   font-size: 0.6rem;
   font-family: 'SFMono-Regular', Consolas, monospace;
-  color: var(--muted);
+  color: var(--text-body);
 }
 
 .hw-pin-panel__row--head {
   padding-bottom: 4px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid var(--line-soft);
   font-family: inherit;
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -873,9 +863,9 @@
   max-width: 110px;
   padding: 2px 4px;
   font-size: 0.62rem;
-  color: var(--text);
-  background: rgba(148, 163, 184, 0.08);
-  border: 1px solid var(--border);
+  color: var(--text-strong);
+  background: var(--surface-control);
+  border: 1px solid var(--line-soft);
   border-radius: 6px;
 }
 
@@ -883,20 +873,20 @@
 .hw-pin-panel select option,
 .photo-review-info select option,
 .analog-node__param select option {
-  background: var(--panel-solid);
-  color: var(--text);
+  background: var(--surface-raised);
+  color: var(--text-strong);
 }
 
 .hw-node__hint {
   font-size: 0.6rem;
   font-style: italic;
-  color: var(--muted);
+  color: var(--text-body);
 }
 
 .hw-pin-panel__remove {
   padding: 0 5px;
   font-size: 0.6rem;
-  color: var(--danger);
+  color: var(--problem-text);
   background: none;
   border: none;
   cursor: pointer;
@@ -907,7 +897,7 @@
   align-items: center;
   gap: 4px;
   padding-top: 4px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid var(--line-soft);
 }
 
 .hw-pin-panel__add input {
@@ -915,9 +905,9 @@
   min-width: 0;
   padding: 2px 5px;
   font-size: 0.62rem;
-  color: var(--text);
-  background: rgba(148, 163, 184, 0.08);
-  border: 1px solid var(--border);
+  color: var(--text-strong);
+  background: var(--surface-control);
+  border: 1px solid var(--line-soft);
   border-radius: 6px;
 }
 
@@ -925,9 +915,9 @@
   max-width: 72px;
   padding: 2px 3px;
   font-size: 0.6rem;
-  color: var(--text);
-  background: rgba(148, 163, 184, 0.08);
-  border: 1px solid var(--border);
+  color: var(--text-strong);
+  background: var(--surface-control);
+  border: 1px solid var(--line-soft);
   border-radius: 6px;
 }
 
@@ -937,9 +927,9 @@
   flex-shrink: 0;
   font-size: 0.75rem;
   line-height: 1;
-  color: var(--accent);
-  background: var(--accent-dim);
-  border: 1px solid var(--border-bright);
+  color: var(--text-strong);
+  background: var(--surface-control);
+  border: 1px solid var(--line-firm);
   border-radius: 6px;
   cursor: pointer;
 }
@@ -951,16 +941,16 @@
   padding: 0.55rem;
   font-size: 0.78rem;
   font-weight: 600;
-  color: var(--danger);
-  background: rgba(248, 113, 113, 0.08);
-  border: 1px solid rgba(248, 113, 113, 0.28);
+  color: var(--problem-text);
+  background: var(--surface-control);
+  border: 1px solid var(--problem);
   border-radius: 10px;
   cursor: pointer;
   transition: background 0.15s ease;
 }
 
 .danger-button:hover {
-  background: rgba(248, 113, 113, 0.18);
+  background: var(--surface-hover);
 }
 
 /* ---------- Canvas ---------- */
@@ -969,107 +959,11 @@
   position: relative; /* anchors the detect overlay/error banner */
   flex-grow: 1;
   height: 100%;
-  background:
-    radial-gradient(1200px 700px at 70% 20%, rgba(34, 211, 238, 0.05), transparent 60%),
-    var(--bg-canvas);
+  background: var(--surface-canvas);
 }
 
 .react-flow__attribution {
   display: none;
-}
-
-/* ---------- Gate nodes ---------- */
-
-.gate-symbol {
-  width: 100px;
-  height: 64px;
-  fill: none;
-  stroke: var(--stroke-idle);
-  stroke-width: 3.2;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-  transition: stroke 0.18s ease, filter 0.18s ease;
-}
-
-.react-flow__node:hover .gate-symbol {
-  stroke: var(--accent);
-}
-
-/* ---------- IO nodes ---------- */
-
-.led {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: #1e293b;
-  border: 2px solid rgba(148, 163, 184, 0.4);
-  transition: background 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
-}
-
-/* ---------- Handles ---------- */
-
-.react-flow__handle {
-  width: 9px;
-  height: 9px;
-  background: var(--panel-solid);
-  border: 2px solid var(--accent);
-  transition: box-shadow 0.15s ease, background 0.15s ease;
-}
-
-.react-flow__handle:hover {
-  background: var(--accent);
-  box-shadow: 0 0 8px rgba(34, 211, 238, 0.7);
-}
-
-/* ---------- Edges (wires) ---------- */
-
-.react-flow__edge-path {
-  stroke-width: 2;
-}
-
-.edge-off .react-flow__edge-path {
-  stroke: #475569;
-}
-
-.edge-on .react-flow__edge-path {
-  stroke: var(--signal);
-  filter: drop-shadow(0 0 4px var(--signal-glow));
-}
-
-.react-flow__edge.selected .react-flow__edge-path {
-  stroke: var(--accent);
-}
-
-.react-flow__connection-path {
-  stroke: var(--accent);
-  stroke-width: 2;
-  stroke-dasharray: 6 4;
-}
-
-/* ---------- MiniMap + Controls ---------- */
-
-.react-flow__minimap {
-  background: var(--panel-solid);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  overflow: hidden;
-}
-
-.react-flow__controls {
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  overflow: hidden;
-  box-shadow: none;
-}
-
-.react-flow__controls-button {
-  background: var(--panel-solid);
-  border-bottom: 1px solid var(--border);
-  fill: var(--text);
-}
-
-.react-flow__controls-button:hover {
-  background: #1e293b;
 }
 
 /* ---------- Detection overlay + error banner ---------- */
@@ -1083,21 +977,20 @@
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  background: var(--panel);
-  backdrop-filter: blur(12px);
-  border: 1px solid var(--border-bright);
-  color: var(--accent);
+  background: var(--surface-raised);
+  border: 1px solid var(--line-firm);
+  color: var(--text-strong);
   padding: 0.5rem 1.25rem;
   border-radius: 999px;
-  font-family: var(--font-mono);
+  font-family: var(--font-interface);
   font-size: 0.8rem;
 }
 
 .spinner {
   width: 13px;
   height: 13px;
-  border: 2px solid rgba(34, 211, 238, 0.25);
-  border-top-color: var(--accent);
+  border: 2px solid var(--line-firm);
+  border-top-color: var(--text-strong);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }
@@ -1115,10 +1008,9 @@
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  background: rgba(127, 29, 29, 0.85);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(248, 113, 113, 0.45);
-  color: #fecaca;
+  background: var(--problem);
+  border: 1px solid var(--problem);
+  color: var(--action-text);
   padding: 0.5rem 1rem;
   border-radius: 10px;
   font-size: 0.82rem;
@@ -1128,7 +1020,7 @@
 .detect-error-dismiss {
   background: transparent;
   border: none;
-  color: #fecaca;
+  color: var(--problem-text);
   cursor: pointer;
   font-size: 1rem;
   line-height: 1;
@@ -1136,21 +1028,16 @@
 
 /* ---------- Selection toolbar (#multi-select) ---------- */
 
-.react-flow__selection {
-  background: rgba(34, 211, 238, 0.08);
-  border: 1px dashed var(--border-bright);
-}
-
 .select-mode-chip {
   position: absolute;
   bottom: 1rem;
   left: 50%;
   transform: translateX(-50%);
   z-index: 25;
-  background: var(--accent-dim);
-  border: 1px solid var(--border-bright);
-  color: var(--accent);
-  font-family: var(--font-mono);
+  background: var(--surface-control);
+  border: 1px solid var(--line-firm);
+  color: var(--text-strong);
+  font-family: var(--font-interface);
   font-size: 0.72rem;
   padding: 0.5rem 1rem;
   border-radius: 999px;
@@ -1167,30 +1054,23 @@
   z-index: 40;
   padding: 0.65rem 1rem;
   min-height: 44px;
-  background: var(--panel-solid);
-  border: 1px solid var(--border-bright);
+  background: var(--surface-raised);
+  border: 1px solid var(--line-firm);
   border-radius: 999px;
-  color: var(--accent);
+  color: var(--text-strong);
   font-size: 0.8rem;
   font-weight: 600;
   cursor: pointer;
-  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--shadow-sheet);
 }
 
 /* ---------- Touch ergonomics: >=44px targets on coarse pointers ---------- */
 
 @media (pointer: coarse) {
-  .upload-button,
   .danger-button,
-  .sample-thumb,
-  .react-flow__controls-button {
+  .sample-thumb {
     min-height: 44px;
     min-width: 44px;
-  }
-
-  .react-flow__handle {
-    width: 14px;
-    height: 14px;
   }
 }
 
@@ -1216,8 +1096,8 @@
     top: 0;
     bottom: 0;
     z-index: 21;
-    border-right: 1px solid var(--border-bright);
-    box-shadow: 14px 0 36px rgba(0, 0, 0, 0.45);
+    border-right: 1px solid var(--line-firm);
+    box-shadow: var(--shadow-sheet);
   }
 }
 
@@ -1265,7 +1145,7 @@
 
 @media (max-width: 1024px) {
   .sidebar {
-    width: min(var(--sidebar-w, 250px), 42vw);
+    width: min(var(--sidebar-w), 42vw);
   }
 
   .navbar {
@@ -1296,11 +1176,11 @@
     max-height: min(62vh, 480px);
     z-index: 35;
     border-right: none;
-    border-top: 1px solid var(--border-bright);
+    border-top: 1px solid var(--line-firm);
     border-radius: 18px 18px 0 0;
     transform: translateY(105%);
     transition: transform 0.28s cubic-bezier(0.32, 0.72, 0, 1);
-    box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.55);
+    box-shadow: var(--shadow-sheet);
   }
 
   .sidebar--open {
@@ -1361,9 +1241,6 @@
   }
 
   /* Clear of the parts button in the corner */
-  .react-flow__controls {
-    margin-bottom: 76px;
-  }
 }
 
 @media (max-width: 440px) {
@@ -1373,9 +1250,6 @@
 }
 
 @media (max-width: 480px) {
-  .brand-name {
-    font-size: 1rem;
-  }
 
   .sample-grid {
     grid-template-columns: repeat(3, 1fr);
@@ -1413,7 +1287,7 @@
 .logout-btn {
   background: transparent;
   border: none;
-  color: var(--danger);
+  color: var(--problem-text);
   font-size: 0.7rem;
   font-weight: 700;
   cursor: pointer;
@@ -1432,14 +1306,14 @@
   z-index: 60;
   display: flex;
   flex-direction: column;
-  background: #000;
+  background: var(--scrim);
 }
 
 .camera-video {
   flex: 1;
   width: 100%;
   object-fit: contain;
-  background: #000;
+  background: var(--surface-raised);
 }
 
 .camera-controls {
@@ -1449,22 +1323,22 @@
   justify-content: center;
   gap: 2rem;
   padding: 1.1rem;
-  background: rgba(7, 11, 20, 0.92);
-  border-top: 1px solid var(--border);
+  background: var(--surface-raised);
+  border-top: 1px solid var(--line-soft);
 }
 
 .camera-shutter {
   width: 62px;
   height: 62px;
   border-radius: 50%;
-  border: 4px solid var(--accent);
-  background: rgba(34, 211, 238, 0.25);
+  border: 4px solid var(--text-strong);
+  background: var(--surface-control);
   cursor: pointer;
   transition: background 0.12s ease, transform 0.12s ease;
 }
 
 .camera-shutter:active {
-  background: var(--accent);
+  background: var(--action);
   transform: scale(0.92);
 }
 
@@ -1473,10 +1347,10 @@
   left: 1.25rem;
   min-height: 44px;
   padding: 0.5rem 1rem;
-  background: rgba(148, 163, 184, 0.12);
-  border: 1px solid var(--border);
+  background: var(--surface-control);
+  border: 1px solid var(--line-soft);
   border-radius: 999px;
-  color: var(--text);
+  color: var(--text-strong);
   font-size: 0.82rem;
   cursor: pointer;
 }
@@ -1484,9 +1358,9 @@
 .camera-hint {
   position: absolute;
   right: 1.25rem;
-  font-family: var(--font-mono);
+  font-family: var(--font-interface);
   font-size: 0.7rem;
-  color: var(--muted);
+  color: var(--text-body);
 }
 
 .camera-error {
@@ -1494,8 +1368,8 @@
   top: 1rem;
   left: 50%;
   transform: translateX(-50%);
-  background: rgba(127, 29, 29, 0.9);
-  color: #fecaca;
+  background: var(--problem);
+  color: var(--action-text);
   padding: 0.5rem 1rem;
   border-radius: 10px;
   font-size: 0.82rem;
@@ -1510,8 +1384,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(4, 7, 14, 0.7);
-  backdrop-filter: blur(6px);
+  background: var(--scrim);
 }
 
 .review-card {
@@ -1520,22 +1393,22 @@
   display: flex;
   flex-direction: column;
   padding: 1.4rem;
-  background: var(--panel-solid);
-  border: 1px solid var(--border-bright);
+  background: var(--surface-raised);
+  border: 1px solid var(--line-firm);
   border-radius: 16px;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+  box-shadow: var(--shadow-panel);
 }
 
 .review-card h2 {
   margin: 0 0 0.3rem;
   font-size: 1.05rem;
-  color: var(--text);
+  color: var(--text-strong);
 }
 
 .review-sub {
   margin: 0 0 1rem;
   font-size: 0.78rem;
-  color: var(--muted);
+  color: var(--text-body);
 }
 
 .review-list {
@@ -1551,8 +1424,8 @@
   align-items: center;
   gap: 0.6rem;
   padding: 0.45rem 0.6rem;
-  background: rgba(30, 41, 59, 0.55);
-  border: 1px solid var(--border);
+  background: var(--surface-control);
+  border: 1px solid var(--line-soft);
   border-radius: 10px;
 }
 
@@ -1563,16 +1436,16 @@
 .review-row input[type='checkbox'] {
   width: 18px;
   height: 18px;
-  accent-color: var(--accent);
+  accent-color: var(--text-strong);
 }
 
 .review-row select {
   flex: 1;
   min-width: 0;
   min-height: 36px;
-  background: var(--bg-canvas);
-  color: var(--text);
-  border: 1px solid var(--border);
+  background: var(--surface-control);
+  color: var(--text-strong);
+  border: 1px solid var(--line-soft);
   border-radius: 8px;
   padding: 0.3rem 0.5rem;
   font-size: 0.82rem;
@@ -1585,23 +1458,23 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 0.8rem;
-  color: var(--text);
+  color: var(--text-strong);
 }
 
 .review-symbol-label small {
   display: block;
-  color: var(--muted);
+  color: var(--text-body);
 }
 
 .review-conf {
-  font-family: var(--font-mono);
+  font-family: var(--font-interface);
   font-size: 0.72rem;
   font-weight: 700;
-  color: var(--signal);
+  color: var(--text-strong);
 }
 
 .review-conf--low {
-  color: #fbbf24;
+  color: var(--text-strong);
 }
 
 .review-actions {
@@ -1622,18 +1495,14 @@
 
 .review-cancel {
   background: transparent;
-  border: 1px solid var(--border);
-  color: var(--muted);
+  border: 1px solid var(--line-soft);
+  color: var(--text-body);
 }
 
 .review-confirm {
-  background: var(--accent);
+  background: var(--action);
   border: none;
-  color: #04121a;
-}
-
-.review-confirm:hover {
-  box-shadow: 0 0 18px rgba(34, 211, 238, 0.4);
+  color: var(--action-text);
 }
 
 .review-confirm:disabled {
@@ -1665,7 +1534,7 @@
 
 .project-chip {
   gap: 0.4rem;
-  color: var(--text);
+  color: var(--text-strong);
   min-width: 0;
 }
 
@@ -1683,21 +1552,9 @@
 
 .save-status {
   white-space: nowrap;
-  font-family: var(--font-mono);
+  font-family: var(--font-interface);
   font-size: 0.62rem;
-  color: var(--muted);
-}
-
-.save-status--saved {
-  color: var(--signal);
-}
-
-.save-status--saving {
-  color: var(--accent);
-}
-
-.save-status--error {
-  color: var(--danger);
+  color: var(--text-body);
 }
 
 /* Shown while two versions of a project need a choice */
@@ -1707,9 +1564,9 @@
   align-items: center;
   gap: 0.6rem 1rem;
   padding: 0.6rem 1rem;
-  background: rgba(120, 53, 15, 0.55);
-  border-bottom: 1px solid rgba(251, 191, 36, 0.45);
-  color: #fde68a;
+  background: var(--surface-control);
+  border-bottom: 1px solid var(--line-firm);
+  color: var(--text-strong);
   font-size: 0.82rem;
   line-height: 1.4;
 }
@@ -1728,7 +1585,7 @@
 .conflict-bar button {
   min-height: 34px;
   padding: 0.35rem 0.8rem;
-  border: 1px solid rgba(251, 191, 36, 0.5);
+  border: 1px solid var(--line-firm);
   border-radius: 8px;
   background: transparent;
   color: inherit;
@@ -1738,8 +1595,8 @@
 }
 
 .conflict-bar .conflict-bar__primary {
-  background: #fbbf24;
-  color: #1c1207;
+  background: var(--action);
+  color: var(--action-text);
 }
 
 /* On phones the netlist panel floats over the canvas instead of taking a column */
@@ -1761,15 +1618,15 @@
   margin-bottom: 0.55rem;
   padding: 0.45rem 0.6rem;
   border-radius: 9px;
-  border: 1px solid var(--border);
-  background: var(--bg-canvas);
-  color: var(--text);
+  border: 1px solid var(--line-soft);
+  background: var(--surface-control);
+  color: var(--text-strong);
   font-size: 0.76rem;
 }
 
 .library-search:focus {
   outline: none;
-  border-color: var(--accent);
+  border-color: var(--text-strong);
 }
 
 /* ---------- Hardware node (library component on the canvas) ---------- */
@@ -1781,10 +1638,10 @@
   align-items: center;
   justify-content: center;
   gap: 0.3rem;
-  background: var(--panel-solid);
-  border: 1px solid var(--border-bright);
+  background: var(--surface-raised);
+  border: 1px solid var(--line-firm);
   border-radius: 12px;
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+  box-shadow: var(--shadow-sheet);
 }
 
 .hw-node__thumb {
@@ -1792,36 +1649,36 @@
   height: 62px;
   object-fit: cover;
   border-radius: 8px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--line-soft);
   pointer-events: none;
 }
 
 .hw-node__glyph {
   font-size: 1.5rem;
-  color: var(--accent);
+  color: var(--text-strong);
 }
 
 .hw-node__name {
   max-width: 190px;
   font-size: 0.72rem;
   font-weight: 700;
-  color: var(--text);
+  color: var(--text-strong);
   text-align: center;
   line-height: 1.25;
 }
 
 .hw-node__meta {
-  font-family: var(--font-mono);
+  font-family: var(--font-interface);
   font-size: 0.58rem;
-  color: var(--muted);
+  color: var(--text-body);
 }
 
 /* Pin labels hug the card edges next to their handles */
 .hw-pin-label {
   position: absolute;
-  font-family: var(--font-mono);
+  font-family: var(--font-interface);
   font-size: 0.5rem;
-  color: var(--muted);
+  color: var(--text-body);
   pointer-events: none;
   white-space: nowrap;
 }
@@ -1848,37 +1705,12 @@
   writing-mode: vertical-rl;
 }
 
-/* Pin handles colored by electrical role */
-.react-flow__handle.hw-pin {
-  width: 9px;
-  height: 9px;
-  border: 1px solid #0b1220;
-  background: var(--accent);
-}
-
-.react-flow__handle.hw-pin--power {
-  background: #f87171;
-}
-
-.react-flow__handle.hw-pin--ground {
-  background: #94a3b8;
-}
-
-.react-flow__handle.hw-pin--analog {
-  background: #fbbf24;
-}
-
-.react-flow__handle.hw-pin--pwm,
-.react-flow__handle.hw-pin--data,
-.react-flow__handle.hw-pin--clock {
-  background: #a78bfa;
-}
-
+/* A pin that goes nowhere is faint; every other pin is drawn like the pins of any part. */
 .react-flow__handle.hw-pin--nc {
-  background: #334155;
+  border-color: var(--signal-off);
 }
 
-/* ---------- Showcase & Tour Quick Launch Navbar Buttons ---------- */
+/* ---------- Path of the open elements ---------- */
 
 .element-path {
   display: flex;
@@ -1886,9 +1718,9 @@
   align-items: center;
   gap: 6px 12px;
   padding: 6px 16px;
-  border-bottom: 1px solid var(--border);
-  background: var(--panel-solid);
-  color: var(--muted);
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--surface-raised);
+  color: var(--text-body);
   font-size: 13px;
 }
 .element-path ol {
@@ -1904,13 +1736,13 @@
   margin: 0 8px;
 }
 .element-path strong {
-  color: var(--text);
+  color: var(--text-strong);
 }
 .element-path button {
   padding: 4px 0;
   border: 0;
   background: none;
-  color: var(--accent);
+  color: var(--text-strong);
   font: inherit;
   cursor: pointer;
 }

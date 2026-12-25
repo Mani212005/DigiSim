@@ -10,12 +10,12 @@
 /* 1. Header & Segmented Tabs */
 .redesigned-library .sidebar-header {
   padding: 0 0 16px 0;
-  border-bottom: 1px solid var(--border-color, rgba(255, 255, 255, 0.1));
+  border-bottom: 1px solid var(--line-soft);
 }
 
 .segment-control {
   display: flex;
-  background: var(--bg-canvas, #070B12);
+  background: var(--surface-control);
   border-radius: 6px;
   padding: 2px;
   margin-bottom: 12px;
@@ -27,7 +27,7 @@
   font-size: 12px;
   font-weight: 500;
   padding: 6px 0;
-  color: var(--text-secondary, #94a3b8);
+  color: var(--text-body);
   cursor: pointer;
   border: none;
   background: transparent;
@@ -37,13 +37,13 @@
 }
 
 .segment-tab.active {
-  background: var(--panel, #1e222a);
-  color: var(--text-primary, #e2e8f0);
-  box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+  background: var(--surface-raised);
+  color: var(--text-strong);
+  box-shadow: var(--shadow-sheet);
 }
 
 .segment-tab:hover:not(.active) {
-  color: var(--text-primary, #e2e8f0);
+  color: var(--text-strong);
 }
 
 /* 3. Scrollable Content Area */
@@ -67,7 +67,7 @@
   font-size: 11px;
   text-transform: uppercase;
   font-weight: 600;
-  color: var(--text-muted, #64748b);
+  color: var(--text-body);
   letter-spacing: 0.05em;
   cursor: pointer;
   padding: 4px 4px;
@@ -76,8 +76,8 @@
 }
 
 .accordion-header:hover {
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--text-secondary, #94a3b8);
+  background: var(--surface-control);
+  color: var(--text-body);
 }
 
 .accordion-icon {
@@ -97,8 +97,8 @@
 
 /* 5. Component Chips */
 .component-chip {
-  background: var(--bg-canvas, #070B12);
-  border: 1px solid var(--border-color, rgba(255, 255, 255, 0.1));
+  background: var(--surface-control);
+  border: 1px solid var(--line-soft);
   border-radius: 8px;
   display: flex;
   flex-direction: column;
@@ -111,17 +111,16 @@
 }
 
 .component-chip:hover {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: var(--accent, #5e6ad2);
+  background: var(--surface-hover);
+  border-color: var(--text-strong);
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(94, 106, 210, 0.15);
 }
 
 .chip-icon {
   width: 24px;
   height: 24px;
   margin-bottom: 6px;
-  color: var(--text-primary, #e2e8f0);
+  color: var(--text-strong);
 }
 
 .chip-label {
@@ -137,11 +136,9 @@
   left: 50%;
   transform: translateX(-50%) translateY(4px);
   width: 220px;
-  background: rgba(15, 23, 42, 0.97);
-  border: 1px solid rgba(129, 140, 248, 0.45);
-  box-shadow: 0 12px 30px -4px rgba(0, 0, 0, 0.8), 0 0 20px rgba(99, 102, 241, 0.25);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: var(--surface-raised);
+  border: 1px solid var(--line-firm);
+  box-shadow: var(--shadow-panel);
   border-radius: 8px;
   padding: 10px 12px;
   display: flex;
@@ -169,15 +166,15 @@
 .tooltip-title {
   font-size: 12px;
   font-weight: 700;
-  color: #f8fafc;
+  color: var(--text-strong);
 }
 
 .tooltip-category {
   font-size: 8.5px;
   font-weight: 700;
-  color: #818cf8;
-  background: rgba(99, 102, 241, 0.18);
-  border: 1px solid rgba(99, 102, 241, 0.3);
+  color: var(--text-strong);
+  background: var(--surface-control);
+  border: 1px solid var(--line-firm);
   padding: 1px 4px;
   border-radius: 3px;
   text-transform: uppercase;
@@ -187,7 +184,7 @@
 
 .tooltip-desc {
   font-size: 10.5px;
-  color: #94a3b8;
+  color: var(--text-body);
   line-height: 1.35;
 }
 
@@ -196,9 +193,9 @@
   align-items: center;
   gap: 4px;
   font-size: 10px;
-  color: #38bdf8;
-  background: rgba(56, 189, 248, 0.1);
-  border: 1px solid rgba(56, 189, 248, 0.2);
+  color: var(--text-strong);
+  background: var(--surface-control);
+  border: 1px solid var(--line-firm);
   padding: 3px 6px;
   border-radius: 4px;
 }
@@ -212,8 +209,8 @@
 }
 
 .tooltip-formula-box {
-  background: rgba(2, 6, 23, 0.7);
-  border: 1px solid rgba(148, 163, 184, 0.2);
+  background: var(--surface-raised);
+  border: 1px solid var(--line-firm);
   padding: 4px 6px;
   border-radius: 4px;
 }
@@ -222,7 +219,7 @@
   display: block;
   font-size: 8.5px;
   font-weight: 700;
-  color: #a5b4fc;
+  color: var(--text-strong);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -230,7 +227,7 @@
 .tooltip-formula-code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 10px;
-  color: #e2e8f0;
+  color: var(--text-strong);
   display: block;
   margin-top: 2px;
   word-break: break-word;
@@ -238,7 +235,7 @@
 
 .tooltip-hint {
   font-size: 9.5px;
-  color: #fbbf24;
+  color: var(--text-strong);
   font-style: italic;
 }
 
@@ -251,11 +248,11 @@
   background: transparent;
 }
 .sidebar-content::-webkit-scrollbar-thumb {
-  background: var(--border-color, rgba(255, 255, 255, 0.1));
+  background: var(--line-soft);
   border-radius: 3px;
 }
 .sidebar-content::-webkit-scrollbar-thumb:hover {
-  background: var(--text-muted, #64748b);
+  background: var(--text-body);
 }
 
 /* Transistor-first hint under Digital I/O (points users to My Library cells). */

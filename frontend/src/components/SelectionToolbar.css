@@ -8,8 +8,8 @@
   left: var(--x);
   /* Centred on the selection, but never over the edge of the canvas. */
   transform: translateX(max(-50%, calc(8px - var(--x))));
-  background: var(--panel-solid);
-  border: 1px solid var(--border);
+  background: var(--surface-raised);
+  border: 1px solid var(--line-soft);
   border-radius: 8px;
   white-space: nowrap;
 }
@@ -17,7 +17,7 @@
 .selection-actions button {
   min-height: 30px;
   padding: 0 10px;
-  color: var(--text);
+  color: var(--text-strong);
   font: inherit;
   font-size: 0.8rem;
   background: none;
@@ -28,7 +28,7 @@
 
 .selection-actions button:hover,
 .selection-actions button:focus-visible {
-  background: rgba(148, 163, 184, 0.18);
+  background: var(--surface-control);
 }
 
 @media (pointer: coarse) {

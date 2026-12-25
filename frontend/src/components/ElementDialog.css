@@ -30,7 +30,7 @@
 .element-dialog figcaption,
 .element-dialog th {
   padding: 0 8px 4px 0;
-  color: var(--muted);
+  color: var(--text-body);
   font-size: 12px;
   font-weight: 500;
   text-align: left;
@@ -48,9 +48,9 @@
 .element-dialog td button {
   box-sizing: border-box;
   padding: 6px 8px;
-  border: 1px solid #475569;
+  border: 1px solid var(--line-firm);
   border-radius: 4px;
-  background: #0f172a;
+  background: var(--surface-raised);
   color: inherit;
   font: inherit;
   font-size: 13px;
@@ -77,14 +77,14 @@
   justify-content: center;
   min-height: 160px;
   padding: 16px;
-  border: 1px solid #334155;
+  border: 1px solid var(--line-soft);
   border-radius: 6px;
   overflow: auto;
 }
 .element-dialog__problem {
   flex: 1;
   margin: 0;
-  color: var(--muted);
+  color: var(--text-body);
   font-size: 13px;
 }
 @media (max-width: 640px) {

@@ -139,25 +139,22 @@ function NetlistPanel({
             </div>
           </div>
 
-          <div className="netlist-tabs" style={{ display: 'flex', gap: 4, padding: '6px 12px', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
+          <div className="netlist-tabs">
             <button
               className={`netlist-tab-btn${format === 'logic' ? ' active' : ''}`}
               onClick={() => setFormat('logic')}
-              style={{ flex: 1, padding: '4px 6px', background: format === 'logic' ? 'rgba(74,222,128,0.15)' : 'transparent', border: '1px solid rgba(255,255,255,0.1)', color: format === 'logic' ? '#4ade80' : '#94a3b8', borderRadius: 4, fontSize: '0.75rem', cursor: 'pointer' }}
             >
               JSON
             </button>
             <button
               className={`netlist-tab-btn${format === 'spice' ? ' active' : ''}`}
               onClick={() => setFormat('spice')}
-              style={{ flex: 1, padding: '4px 6px', background: format === 'spice' ? 'rgba(74,222,128,0.15)' : 'transparent', border: '1px solid rgba(255,255,255,0.1)', color: format === 'spice' ? '#4ade80' : '#94a3b8', borderRadius: 4, fontSize: '0.75rem', cursor: 'pointer' }}
             >
               SPICE .cir
             </button>
             <button
               className={`netlist-tab-btn${format === 'spectre' ? ' active' : ''}`}
               onClick={() => setFormat('spectre')}
-              style={{ flex: 1, padding: '4px 6px', background: format === 'spectre' ? 'rgba(74,222,128,0.15)' : 'transparent', border: '1px solid rgba(255,255,255,0.1)', color: format === 'spectre' ? '#4ade80' : '#94a3b8', borderRadius: 4, fontSize: '0.75rem', cursor: 'pointer' }}
             >
               Spectre
             </button>

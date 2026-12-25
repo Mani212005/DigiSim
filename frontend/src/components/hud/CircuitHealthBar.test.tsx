@@ -126,7 +126,7 @@ describe('CircuitHealthBar Component Rendering', () => {
 
     expect(screen.getByTestId('circuit-health-bar')).not.toHaveTextContent(/FPS|Converged|iters/i);
     expect(screen.getByTestId('health-simulation')).toHaveTextContent(/^\W*Simulated$/);
-    expect(screen.getByTestId('health-clean-badge')).toHaveTextContent(/0 Floating Nodes/i);
+    expect(screen.getByTestId('health-clean-badge')).toHaveTextContent(/no problems/i);
   });
 
   it('counts parts that were not simulated and offers no fix for them', () => {
@@ -156,10 +156,10 @@ describe('CircuitHealthBar Component Rendering', () => {
 
     const autoFixBtn = screen.getByTestId('health-autofix-btn');
     expect(autoFixBtn).toBeInTheDocument();
-    expect(autoFixBtn).toHaveTextContent(/Auto-Fix Issues/i);
+    expect(autoFixBtn).toHaveTextContent(/fix 1 issue/i);
 
     fireEvent.click(autoFixBtn);
     expect(mockOnAutoFix).toHaveBeenCalled();
-    expect(screen.getByTestId('health-fixed-badge')).toHaveTextContent(/Auto-Fixed/i);
+    expect(screen.getByTestId('health-fixed-badge')).toHaveTextContent(/fixed/i);
   });
 });
