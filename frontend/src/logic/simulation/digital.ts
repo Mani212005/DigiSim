@@ -7,7 +7,7 @@
  * transistor gates simulate to the correct truth table.
  */
 
-import type { CustomComponentDefinition, DigiEdge, DigiNode, ElementMemory } from '../../types';
+import type { CustomComponentDefinition, DigiEdge, DigiNode, ElementMemory, NodeData } from '../../types';
 import { ELEMENT, innerId, isLogic, openElements, pinNode, pinNodes } from '../library/elements';
 import { findElement, perLibrary } from '../library/personalLibrary';
 import { evaluateGate } from './evaluateGate';
@@ -263,52 +263,84 @@ function settle(currentNodes: DigiNode[], currentEdges: DigiEdge[], timeSeconds:
     return ON_NETS.has(node.type ?? '') ? nets.get(`${nodeId}/${normalizeTerminal(handle)}`) ?? 'Z' : levelAt(node, handle);
   };
 
-  /** Compute gates, elements and outputs from their inputs, over and over, until all agree. */
+  /** Levels on the inputs of a part. Wires without a pin name each count as their own input. */
+  const inputsOf = (node: DigiNode, nets: Nets): Map<string | DigiEdge, Level> => {
+    const levels = new Map<string | DigiEdge, Level[]>();
+    for (const edge of incomingByTarget.get(node.id) ?? NO_EDGES) {
+      const pin = node.type === 'output' ? '' : edge.targetHandle ?? edge;
+      levels.set(pin, [...(levels.get(pin) ?? []), levelFrom(nets, edge.source, edge.sourceHandle)]);
+    }
+    return new Map(Array.from(levels, ([pin, all]) => [pin, joinLevels(all)]));
+  };
+
+  /** Compute a gate, element or output from its inputs. Gives nothing when it stays as it is. */
+  const compute = (node: DigiNode, nets: Nets): Pick<NodeData, 'value' | 'memory'> | undefined => {
+    const inputs = inputsOf(node, nets);
+    if (node.type === ELEMENT) {
+      const levels = new Map<string, Level>();
+      inputs.forEach((level, pin) => {
+        if (typeof pin === 'string') levels.set(terminalOf(pin), level);
+      });
+      const { outputs, memory } = runElement(node, levels, timeSeconds, inside);
+      if (isSame(outputs, node.data.value) && isSame(memory, node.data.memory)) return undefined;
+      return { value: outputs, ...(memory && { memory }) };
+    }
+    const all = Array.from(inputs.values());
+    const value =
+      node.type === 'output' || node.type === 'led'
+        ? all[0] ?? 'Z'
+        : evaluateGate(node.type, all, node.data.value as Level | undefined);
+    return value === node.data.value ? undefined : { value };
+  };
+
+  const computed = newNodes.filter(({ type }) => !NOT_COMPUTED.has(type ?? ''));
+  const listeners = new Map<string, DigiNode[]>();
+  for (const node of computed) {
+    for (const { source } of incomingByTarget.get(node.id) ?? NO_EDGES) {
+      const list = listeners.get(source);
+      if (list) list.push(node);
+      else listeners.set(source, [node]);
+    }
+  }
+
+  /**
+   * Let levels travel until all parts agree. Every part takes the same time: all of them look at
+   * their inputs first, and then change together. So a clock edge reaches every flip-flop before any
+   * of them has changed, in whatever order the parts were placed.
+   */
   const relax = (nets: Nets): void => {
-    let changed = true;
-    for (let pass = 0; changed && pass < MAX_PASSES; pass++) {
-      changed = false;
-      for (const node of newNodes) {
-        if (NOT_COMPUTED.has(node.type ?? '')) continue;
-        const incomingEdges = incomingByTarget.get(node.id) ?? NO_EDGES;
+    const before = new Map(computed.map((node) => [node, { value: node.data.value, memory: node.data.memory }]));
+    const longest = computed.length + MAX_PASSES;
+    const restless = new Set<DigiNode>();
+    let due = computed;
+    for (let moment = 0; due.length > 0 && moment < 2 * longest; moment++) {
+      const changes = due.flatMap((node) => {
+        const change = compute(node, nets);
+        return change ? [{ node, change }] : [];
+      });
+      for (const { node, change } of changes) Object.assign(node.data, change);
+      if (moment >= longest) for (const { node } of changes) restless.add(node);
+      due = Array.from(new Set(changes.flatMap(({ node }) => listeners.get(node.id) ?? [])));
+    }
+    if (due.length === 0) return;
 
-        // One level per input pin. Wires without a pin name each count as their own input.
-        const levelsByPin = new Map<string | DigiEdge, Level[]>();
-        for (const edge of incomingEdges) {
-          const pin = node.type === 'output' ? '' : edge.targetHandle ?? edge;
-          levelsByPin.set(pin, [...(levelsByPin.get(pin) ?? []), levelFrom(nets, edge.source, edge.sourceHandle)]);
-        }
-
-        if (node.type === ELEMENT) {
-          const levels = new Map<string, Level>();
-          levelsByPin.forEach((all, pin) => {
-            if (typeof pin === 'string') levels.set(terminalOf(pin), joinLevels(all));
-          });
-          const { outputs, memory } = runElement(node, levels, timeSeconds, inside);
-          if (isSame(outputs, node.data.value) && isSame(memory, node.data.memory)) continue;
-          node.data.value = outputs;
-          if (memory) node.data.memory = memory;
-          changed = true;
-          continue;
-        }
-
-        // Input port indicators for the gate symbols
-        const levelOn = (edge: DigiEdge | undefined): 0 | 1 =>
-          edge && levelFrom(nets, edge.source, edge.sourceHandle) === 1 ? 1 : 0;
-        const a = levelOn(incomingEdges.find((e) => e.targetHandle === 'a') || incomingEdges[0]);
-        const b = levelOn(incomingEdges.find((e) => e.targetHandle === 'b') || incomingEdges[1]);
-        Object.assign(node.data, { inputA: a, a, inputB: b, b });
-
-        const inputs = Array.from(levelsByPin.values(), joinLevels);
-        const value =
-          node.type === 'output' || node.type === 'led'
-            ? inputs[0] ?? 'Z'
-            : evaluateGate(node.type, inputs, node.data.value as Level | undefined);
-        if (value !== node.data.value) {
-          node.data.value = value;
-          changed = true;
-        }
+    // What still changes goes round in circles: the two gates of a latch that was just placed, which
+    // flip together, or a ring of inverters. Now one goes first. That settles a latch. A ring never
+    // settles, so it stops where it began: otherwise the canvas would be solved again without end.
+    const turning = computed.filter((node) => restless.has(node));
+    for (const node of turning) Object.assign(node.data, before.get(node));
+    for (let pass = 0; pass < MAX_PASSES; pass++) {
+      let isSettled = true;
+      for (const node of turning) {
+        const change = compute(node, nets);
+        if (!change) continue;
+        Object.assign(node.data, change);
+        isSettled = false;
       }
+      const isWhereItBegan = turning.every(
+        (node) => isSame(node.data.value, before.get(node)!.value) && isSame(node.data.memory, before.get(node)!.memory)
+      );
+      if (isSettled || isWhereItBegan) return;
     }
   };
 
@@ -323,6 +355,17 @@ function settle(currentNodes: DigiNode[], currentEdges: DigiEdge[], timeSeconds:
     const before = nets;
     nets = solveSwitchNets(newNodes, wires, nodeMap);
     if (Array.from(nets).every(([key, level]) => before.get(key) === level)) break;
+  }
+
+  // Input port indicators for the gate symbols
+  for (const node of computed) {
+    if (node.type === ELEMENT) continue;
+    const edges = incomingByTarget.get(node.id) ?? NO_EDGES;
+    const levelOn = (edge: DigiEdge | undefined): 0 | 1 =>
+      edge && levelFrom(nets, edge.source, edge.sourceHandle) === 1 ? 1 : 0;
+    const a = levelOn(edges.find((e) => e.targetHandle === 'a') || edges[0]);
+    const b = levelOn(edges.find((e) => e.targetHandle === 'b') || edges[1]);
+    Object.assign(node.data, { inputA: a, a, inputB: b, b });
   }
 
   for (const node of newNodes) {

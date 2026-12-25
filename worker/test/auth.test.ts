@@ -147,25 +147,35 @@ describe('cross-site requests', () => {
   });
 });
 
+/**
+ * Repeat a request until it is refused. A limit counts per minute of the clock, so when a new minute
+ * starts halfway, up to twice the limit gets through.
+ * @param limit - Requests allowed per minute
+ * @param send - Sends the nth request
+ * @returns The answers before the refusal
+ */
+async function answersUntilRefused(limit: number, send: (nth: number) => Promise<Response>): Promise<number[]> {
+  const answers: number[] = [];
+  for (let nth = 0; nth <= 2 * limit; nth += 1) {
+    const { status } = await send(nth);
+    if (status === 429) return answers;
+    answers.push(status);
+  }
+  throw new Error(`Not refused after ${answers.length} requests`);
+}
+
 describe('limits', () => {
   it('stops password guessing against one account, even from many addresses', async () => {
-    const email = 'guessed@example.com';
-    const statuses: number[] = [];
-    for (let i = 0; i < 12; i += 1) {
-      const body = { email, passwordKey: '11'.repeat(32) };
-      statuses.push((await new Client().call('POST', '/auth/login', body)).status);
-    }
-    expect(statuses.slice(0, 10)).toEqual(Array(10).fill(401));
-    expect(statuses.slice(10)).toEqual([429, 429]);
+    const body = { email: 'guessed@example.com', passwordKey: '11'.repeat(32) };
+    const answers = await answersUntilRefused(10, () => new Client().call('POST', '/auth/login', body));
+    expect(answers.length).toBeGreaterThanOrEqual(10);
+    expect(new Set(answers)).toEqual(new Set([401]));
   });
 
   it('limits sign-in traffic from one address', async () => {
     const client = new Client();
-    let last = 0;
-    for (let i = 0; i < 61; i += 1) {
-      last = (await client.call('POST', '/auth/challenge', { email: `u${i}@example.com` })).status;
-    }
-    expect(last).toBe(429);
+    const answers = await answersUntilRefused(60, (nth) => client.call('POST', '/auth/challenge', { email: `u${nth}@example.com` }));
+    expect(answers.length).toBeGreaterThanOrEqual(60);
   });
 
   it.each([
@@ -177,8 +187,8 @@ describe('limits', () => {
   ])('keeps %s behind sign-in and a limit', async (path) => {
     expect((await new Client().call('POST', path, {})).status).toBe(401);
     const client = await member();
-    const statuses: number[] = [];
-    for (let i = 0; i < 11; i += 1) statuses.push((await client.call('POST', path, {})).status);
-    expect(statuses).toEqual([...Array<number>(10).fill(503), 429]);
+    const answers = await answersUntilRefused(10, () => client.call('POST', path, {}));
+    expect(answers.length).toBeGreaterThanOrEqual(10);
+    expect(new Set(answers)).toEqual(new Set([503]));
   });
 });
