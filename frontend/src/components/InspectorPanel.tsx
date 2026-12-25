@@ -1,10 +1,10 @@
 /**
  * @file InspectorPanel.tsx
  * @description Dockable 320px glassmorphic HUD Inspector panel displaying component properties,
- * signal telemetry, hardware constraint warnings, and quick fix actions.
+ * solved readings and hardware constraint warnings.
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import type { DigiNode, UpdateNodeData } from '../types';
 import './InspectorPanel.css';
 
@@ -13,7 +13,6 @@ export interface InspectorPanelProps {
   updateNodeData: UpdateNodeData;
   onDelete: () => void;
   onClose?: () => void;
-  onInsertAdcBuffer?: (nodeId: string) => void;
 }
 
 const ALL_ANALOG_TYPES: ReadonlySet<string> = new Set([
@@ -35,32 +34,36 @@ const ALL_ANALOG_TYPES: ReadonlySet<string> = new Set([
   'clock',
 ]);
 
-/** Deterministic pin binding generator based on node ID hash */
-const getPinBinding = (id: string, customPin?: string): string => {
-  if (customPin) return customPin;
-  let hash = 0;
-  for (let i = 0; i < id.length; i++) {
-    hash = (hash << 5) - hash + id.charCodeAt(i);
-    hash |= 0;
-  }
-  const pinNum = (Math.abs(hash) % 16) + 1;
-  return `GPIO ${pinNum}`;
-};
+/** Names of the logic levels a part can carry. */
+const LOGIC_LEVELS: ReadonlyMap<unknown, string> = new Map<unknown, string>([
+  [1, 'HIGH (1)'],
+  [0, 'LOW (0)'],
+  ['X', 'Undefined (X)'],
+  ['Z', 'Floating (Z)'],
+]);
+
+/**
+ * The reading to show for a part: the solved voltage across an analog part, or the level of a logic part.
+ * @param node - Inspected part
+ * @returns Text for the readings row
+ */
+function readingOf({ type, data }: DigiNode): string {
+  const isLogic = !ALL_ANALOG_TYPES.has(type ?? '') || type === 'clockSource' || type === 'clock';
+  if (isLogic) return LOGIC_LEVELS.get(data.value) ?? 'Not simulated';
+  if (data.notSimulated) return 'Not simulated';
+  if (data.voltageDrop !== undefined) return `${data.voltageDrop.toFixed(2)} V`;
+  if (type === 'vsource' && data.param !== undefined) return `${data.param.toFixed(2)} V`;
+  if (type === 'ground') return '0.00 V';
+  return 'Not simulated';
+}
 
 const InspectorPanel: React.FC<InspectorPanelProps> = ({
   node,
   updateNodeData,
   onDelete,
   onClose,
-  onInsertAdcBuffer,
 }) => {
   const [isDocked, setIsDocked] = useState(true);
-  const [bufferInsertedState, setBufferInsertedState] = useState(false);
-
-  useEffect(() => {
-    setBufferInsertedState(false);
-  }, [node.id]);
-
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     updateNodeData(node.id, { label: e.target.value });
   };
@@ -80,39 +83,6 @@ const InspectorPanel: React.FC<InspectorPanelProps> = ({
   };
 
   const isAnalog = ALL_ANALOG_TYPES.has(node.type ?? '');
-
-  const handleAutoInsertAdc = () => {
-    setBufferInsertedState(true);
-    updateNodeData(node.id, { hasAdcBuffer: true });
-    if (onInsertAdcBuffer) {
-      onInsertAdcBuffer(node.id);
-    }
-  };
-
-  const isBufferInserted = Boolean(node.data?.hasAdcBuffer) || bufferInsertedState;
-
-  const getLiveVoltage = () => {
-    if (typeof node.data?.voltageDrop === 'number' && !isNaN(node.data.voltageDrop)) {
-      const v = Math.abs(node.data.voltageDrop);
-      const state = v >= 2.0 ? 'Logic HIGH' : 'Logic LOW';
-      return `${v.toFixed(2)}V ${state}`;
-    }
-    if (node.type === 'vsource' || node.type === 'clockSource') {
-      const v = typeof node.data?.param === 'number' ? node.data.param : 5.0;
-      const state = v >= 2.0 ? 'Logic HIGH' : 'Logic LOW';
-      return `${v.toFixed(2)}V ${state}`;
-    }
-    if (node.data?.value === 1) return '5.00V Logic HIGH';
-    if (node.data?.value === 0) return '0.00V Logic LOW';
-    if (typeof node.data?.value === 'number') {
-      const v = node.data.value;
-      const state = v >= 2.0 ? 'Logic HIGH' : 'Logic LOW';
-      return `${v.toFixed(2)}V ${state}`;
-    }
-    return '2.48V Logic HIGH';
-  };
-
-  const pinBinding = getPinBinding(node.id, node.data?.pin);
 
   return (
     <aside
@@ -147,8 +117,8 @@ const InspectorPanel: React.FC<InspectorPanelProps> = ({
             <span className="info-value signal-type-badge">{isAnalog ? 'Analog' : 'Digital CMOS'}</span>
           </div>
           <div className="info-row">
-            <span className="info-label">Live Voltage</span>
-            <span className="info-value highlight">{getLiveVoltage()}</span>
+            <span className="info-label">{isAnalog ? 'Voltage Across' : 'Logic Level'}</span>
+            <span className="info-value highlight">{readingOf(node)}</span>
           </div>
           {node.data.detectionConfidence !== undefined && (
             <div className="info-row">
@@ -156,10 +126,12 @@ const InspectorPanel: React.FC<InspectorPanelProps> = ({
               <span className="info-value font-mono">{Math.floor(node.data.detectionConfidence * 100 + 1e-6)}%</span>
             </div>
           )}
-          <div className="info-row">
-            <span className="info-label">Pin Binding</span>
-            <span className="info-value font-mono">{pinBinding}</span>
-          </div>
+          {node.data.pin && (
+            <div className="info-row">
+              <span className="info-label">Pin Binding</span>
+              <span className="info-value font-mono">{node.data.pin}</span>
+            </div>
+          )}
         </div>
 
         <div className="inspector-section config-section">
@@ -217,23 +189,12 @@ const InspectorPanel: React.FC<InspectorPanelProps> = ({
         </div>
 
         {isAnalog && (
-          <div className={`warning-box ${isBufferInserted ? 'warning-resolved' : ''}`}>
+          <div className="warning-box">
             <div className="warning-header">
-              <span className="warning-icon">{isBufferInserted ? '✅' : '⚠️'}</span>
+              <span className="warning-icon">⚠️</span>
               <span className="warning-title">Hardware Constraint</span>
             </div>
-            <p>
-              {isBufferInserted
-                ? 'ADC Buffer inserted. Signal correctly conditioned for CMOS gates.'
-                : 'Analog signals cannot directly drive pure CMOS gates without an ADC buffer.'}
-            </p>
-            <button
-              className={`btn btn-action ${isBufferInserted ? 'btn-action-inserted' : ''}`}
-              onClick={handleAutoInsertAdc}
-              disabled={isBufferInserted}
-            >
-              {isBufferInserted ? '✓ ADC Buffer Inserted' : '✓ Auto-Insert ADC Buffer'}
-            </button>
+            <p>Analog signals cannot drive logic gates here. DigiSim has no analog-to-digital converter yet.</p>
           </div>
         )}
       </div>

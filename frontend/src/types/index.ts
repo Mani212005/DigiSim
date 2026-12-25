@@ -66,6 +66,10 @@ export interface NodeData {
   current?: number;
   /** Analog solver output: voltage across the part (volts). */
   voltageDrop?: number;
+  /** Analog solver output: volts to ground per terminal; a floating terminal is left out. */
+  voltages?: Record<string, number>;
+  /** True when no solver could answer for this part; simWarning says why. */
+  notSimulated?: boolean;
   /** Analog solver output: LED brightness, 0–1 (full at nominal current). */
   brightness?: number;
   /** Analog solver output: human-readable problem, e.g. LED overcurrent. */
@@ -100,8 +104,6 @@ export interface NodeData {
   params?: Record<string, number | string>;
   /** Pin binding string (e.g. GPIO 4). */
   pin?: string;
-  /** ADC buffer inserted flag for analog hardware constraints. */
-  hasAdcBuffer?: boolean;
   /** Input pin states for gate status indicators. */
   inputA?: number | string;
   inputB?: number | string;
@@ -113,12 +115,31 @@ export interface NodeData {
 export interface AnalogOutputs {
   current: number;
   voltageDrop: number;
+  /** Volts to ground per terminal; a floating terminal is left out. */
+  voltages?: Record<string, number>;
+  /** Why the solver has no answer. The other fields then mean nothing. */
+  unsolved?: string;
   brightness?: number;
   simWarning?: string;
   region?: import('./pdk').OperatingRegion;
   vth?: number;
   cdf?: import('./pdk').CDFParameters;
 }
+
+/** Plain-data answer for one circuit: readings, or the reason there are none. */
+export type SolveReport =
+  | {
+      status: 'ok';
+      /** 0, 1, 'X' (conflict or unknown) or 'Z' (floating) per logic part. */
+      logic_values?: Record<string, number | string>;
+      /** Volts to ground per part and terminal; a floating terminal is left out. */
+      terminal_voltages?: Record<string, Record<string, number>>;
+      /** Amps through each analog part. */
+      currents?: Record<string, number>;
+      warnings?: string[];
+    }
+  | { status: 'not_supported'; reason: string }
+  | { status: 'error'; error: string };
 
 /** Electrical behavior of one configurable board pin (S3 pin stubs). */
 export type PinMode = 'hiz' | 'high' | 'low' | 'blink' | 'pwm';
@@ -707,42 +728,14 @@ export interface FalstadFlowOverlayProps {
 // ---------------------------------------------------------------------------
 
 /** DigiCopilot active HUD tab. */
-export type DigiCopilotTab = 'synthesis' | 'routing' | 'optimizer' | 'pvt';
+export type DigiCopilotTab = 'synthesis' | 'routing' | 'sizing';
 
-/** Process, Voltage, Temperature corner parameter set. */
-export interface PvtCorner {
-  corner: 'TT' | 'SS' | 'FF';
-  voltageFactor: number;
-  tempCelsius: number;
-}
-
-/** Single PVT check evaluation result. */
-export interface PvtCheckResult {
-  cornerName: string;
-  vthN: number;
-  vthP: number;
-  delayPs: number;
-  powerMw: number;
-  passed: boolean;
-  details: string;
-}
-
-/** W/L Ratio optimization input targets. */
-export interface WlOptimizationTarget {
-  vdd: number;
-  targetVout: number;
-  targetGain: number;
-  channelLengthNm: number;
-}
-
-/** W/L Ratio optimization computed results. */
-export interface WlOptimizationResult {
+/** Starting transistor sizes from a rule of thumb. */
+export interface WlSuggestion {
+  techNode: string;
   wpNm: number;
   wnNm: number;
   ratio: number;
-  predictedGain: number;
-  predictedVthSymmetry: number;
-  predictedDelayPs: number;
 }
 
 /** Props for the DigiCopilot HUD panel. */
@@ -783,14 +776,10 @@ export type SampleCircuitCategory = 'all' | 'cmos' | 'analog' | 'digital' | 'rf'
 /** Difficulty level badge for sample circuits. */
 export type SampleCircuitDifficulty = 'Beginner' | 'Intermediate' | 'Advanced';
 
-/** Specification stats for a sample circuit card. */
+/** Size of a sample circuit, shown on its card. */
 export interface SampleCircuitStats {
   nodes: number;
   edges: number;
-  speed?: string;
-  power?: string;
-  gain?: string;
-  bandwidth?: string;
 }
 
 /** Pre-configured, 1-click playable sample circuit definition. */
@@ -845,8 +834,10 @@ export interface ProbedElectricalState {
   targetId: string;
   label: string;
   subLabel?: string;
-  voltage: number;
-  current: number;
+  /** Volts to ground, or across the part when its body is probed; missing without a solved value. */
+  voltage?: number;
+  /** Amps, missing when unsolved or when the current in this wire is not known. */
+  current?: number;
   logicState: '0' | '1' | 'X' | 'Z';
   operatingRegion?: import('./pdk').OperatingRegion;
   history: number[];
@@ -859,7 +850,6 @@ export interface ProbedElectricalState {
 export interface InteractiveProbeTooltipProps {
   nodes: DigiNode[];
   edges: DigiEdge[];
-  simOutputs?: Map<string, AnalogOutputs | SpiceOutputs>;
   vdd?: number;
   visible?: boolean;
 }
@@ -886,10 +876,8 @@ export interface CircuitHealthBarProps {
   nodes: DigiNode[];
   edges: DigiEdge[];
   onAutoFix?: (fixedNodes: DigiNode[], fixedEdges: DigiEdge[]) => void;
-  fps?: number;
-  solverMode?: string;
-  convergenceState?: 'converged' | 'stepping' | 'unconverged';
-  iterationCount?: number;
+  /** True while the simulation is stopped. */
+  paused?: boolean;
 }
 
 

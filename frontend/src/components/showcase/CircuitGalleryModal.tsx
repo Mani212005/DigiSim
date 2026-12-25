@@ -264,30 +264,6 @@ export function CircuitGalleryModal({
                           {circuit.stats.edges} wires
                         </span>
                       </div>
-                      {circuit.stats.speed && (
-                        <div className="circuit-stat">
-                          <span className="circuit-stat__label">Frequency</span>
-                          <span className="circuit-stat__val circuit-stat__val--accent">
-                            {circuit.stats.speed}
-                          </span>
-                        </div>
-                      )}
-                      {circuit.stats.gain && (
-                        <div className="circuit-stat">
-                          <span className="circuit-stat__label">Gain</span>
-                          <span className="circuit-stat__val circuit-stat__val--gain">
-                            {circuit.stats.gain}
-                          </span>
-                        </div>
-                      )}
-                      {circuit.stats.power && (
-                        <div className="circuit-stat">
-                          <span className="circuit-stat__label">Power</span>
-                          <span className="circuit-stat__val">
-                            {circuit.stats.power}
-                          </span>
-                        </div>
-                      )}
                     </div>
 
                     {/* Key Features Bullet List */}

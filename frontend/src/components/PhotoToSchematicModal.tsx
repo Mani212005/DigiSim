@@ -344,7 +344,14 @@ export const PhotoToSchematicModal: React.FC<PhotoToSchematicModalProps> = ({
               <span role="alert">{detectionError}</span>
             ) : capturedImage ? (
               <span>
-                Found <strong>{filteredDetections.length}</strong> component(s)
+                {filteredDetections.length === 0 ? (
+                  'No circuit parts found in this picture'
+                ) : (
+                  <>
+                    Found <strong>{filteredDetections.length}</strong> component(s). Wires are not read
+                    here: connect the parts yourself
+                  </>
+                )}
               </span>
             ) : (
               <span>Select or capture a photo to begin vision inference</span>
@@ -356,7 +363,7 @@ export const PhotoToSchematicModal: React.FC<PhotoToSchematicModalProps> = ({
             disabled={!capturedImage || isProcessing || !!detectionError || filteredDetections.every(({ nodeType }) => nodeType === 'junction')}
             onClick={handleConvert}
           >
-            ⚡ Convert to Live DigiSim Schematic
+            ⚡ Place Parts on the Canvas
           </button>
         </div>
       </div>

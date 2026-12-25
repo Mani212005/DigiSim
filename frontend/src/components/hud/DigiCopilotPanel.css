@@ -166,37 +166,6 @@
   font-size: 0.82rem;
 }
 
-.digicopilot-table-wrap {
-  margin-top: 12px;
-  overflow-x: auto;
-}
-
-.digicopilot-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.78rem;
-}
-
-.digicopilot-table th,
-.digicopilot-table td {
-  padding: 6px 8px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  text-align: left;
-}
-
-.digicopilot-table th {
-  background: rgba(255, 255, 255, 0.05);
-  color: #94a3b8;
-}
-
-.pvt-pass {
-  background: rgba(74, 222, 128, 0.08);
-}
-
-.pvt-warn {
-  background: rgba(234, 179, 8, 0.08);
-}
-
 .digicopilot-status {
   padding: 8px 12px;
   background: rgba(59, 130, 246, 0.1);

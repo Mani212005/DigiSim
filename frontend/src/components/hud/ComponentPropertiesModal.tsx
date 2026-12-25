@@ -45,31 +45,7 @@ export function ComponentPropertiesModal({
 
   const isMosfet = node.type === 'nmos' || node.type === 'pmos';
   const isPmos = node.type === 'pmos';
-  const modelType = isPmos ? 'pmos' : 'nmos';
-  const model = isMosfet ? PDKManager.getModelCard(techNode, modelType) : null;
   const cdf = isMosfet ? PDKManager.calculateCDF(techNode, width, length, nf) : null;
-
-  // Operating point estimation
-  const vdrop = node.data?.voltageDrop ?? 0;
-  const vsourceVal = node.data?.param ?? 0;
-  const current = node.data?.current ?? 0;
-  const opResult =
-    isMosfet && model
-      ? PDKManager.calculateOperatingRegion(
-          modelType,
-          model,
-          width,
-          length,
-          nf,
-          vdrop,
-          vsourceVal,
-          0,
-          isPmos ? model.Vdd : 0
-        )
-      : null;
-
-  const region = node.data?.region ?? opResult?.region ?? 'Cutoff';
-  const ids = current > 0 ? current : opResult?.ids ?? 0;
 
   const handleApply = () => {
     if (!node) return;
@@ -229,25 +205,33 @@ export function ComponentPropertiesModal({
                 </div>
               )}
 
-              {/* Real-time SPICE Operating Point */}
-              <div className="prop-section-title">SPICE DC Operating Point (Live)</div>
+              <div className="prop-section-title">DC Operating Point</div>
               <div className="prop-op-box">
-                <div className="prop-op-item">
-                  <span className="prop-op-lbl">Operating Region:</span>
-                  <span
-                    className={`prop-region-badge prop-region-badge--${region.toLowerCase()}`}
-                  >
-                    {region.toUpperCase()}
+                {node.data.region && node.data.current !== undefined && node.data.vth !== undefined ? (
+                  <>
+                    <div className="prop-op-item">
+                      <span className="prop-op-lbl">Operating Region:</span>
+                      <span
+                        className={`prop-region-badge prop-region-badge--${node.data.region.toLowerCase()}`}
+                      >
+                        {node.data.region.toUpperCase()}
+                      </span>
+                    </div>
+                    <div className="prop-op-item">
+                      <span className="prop-op-lbl">Drain Current (Ids):</span>
+                      <span className="prop-op-val">{(node.data.current * 1000).toFixed(4)} mA</span>
+                    </div>
+                    <div className="prop-op-item">
+                      <span className="prop-op-lbl">Threshold (Vth):</span>
+                      <span className="prop-op-val">{node.data.vth.toFixed(3)} V</span>
+                    </div>
+                  </>
+                ) : (
+                  <span className="prop-op-lbl">
+                    Not solved. DigiSim works this out for transistors wired to supplies and resistors;
+                    between logic inputs and outputs it treats them as switches.
                   </span>
-                </div>
-                <div className="prop-op-item">
-                  <span className="prop-op-lbl">Drain Current (Ids):</span>
-                  <span className="prop-op-val">{(ids * 1000).toFixed(4)} mA</span>
-                </div>
-                <div className="prop-op-item">
-                  <span className="prop-op-lbl">Threshold (Vth):</span>
-                  <span className="prop-op-val">{model?.Vth0} V</span>
-                </div>
+                )}
               </div>
             </>
           )}

@@ -23,39 +23,6 @@
   flex-wrap: wrap;
 }
 
-/* Left Group: Sim Status & Solver Mode */
-.health-section-left {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.health-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 10px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 999px;
-  font-family: var(--font-mono, monospace);
-  font-size: 0.72rem;
-  color: #cbd5e1;
-}
-
-.health-chip--fps {
-  color: var(--signal, #00F0FF);
-  border-color: rgba(0, 240, 255, 0.25);
-  background: rgba(0, 240, 255, 0.06);
-}
-
-.health-chip--solver {
-  color: #c7d2fe;
-  border-color: rgba(129, 140, 248, 0.3);
-  background: rgba(99, 102, 241, 0.08);
-}
-
 /* Center Group: Convergence & Transistor Operating Regions */
 .health-section-center {
   display: flex;

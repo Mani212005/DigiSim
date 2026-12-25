@@ -43,11 +43,11 @@ export function AIVisionIntakeModal({ onClose, onSave }: Props) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ image: b64, prompt })
         });
-        if (!res.ok) throw new Error('API Error');
         const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
         setResult(data);
       } catch (err) {
-        alert('Failed to synthesize circuit');
+        alert(`No part was read from this photo. ${err instanceof Error ? err.message : ''}`);
       } finally {
         setLoading(false);
       }

@@ -253,7 +253,8 @@ export function solveSwitchNets(
   }
 
   // Propagate through ON switches until stable (series/parallel handled).
-  for (let iter = 0; iter < 30; iter++) {
+  // Each net changes at most twice (Z, then a level, then X), so this many passes always settle.
+  for (let iter = 0; iter <= 2 * parent.size; iter++) {
     let changed = false;
     for (const sw of switches) {
       const g = values.get(sw.gRoot) ?? 'Z';

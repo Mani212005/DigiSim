@@ -278,6 +278,15 @@ describe('honest answers', () => {
     expect(source.data.simWarning).toMatch(/not simulated/i);
   });
 
+  test('a circuit with a capacitor is marked as not simulated, part by part', () => {
+    const nodes = [node('V1', 'vsource', { param: 5 }), node('R1', 'resistor', { param: 100 }), node('C1', 'capacitor', { param: 10 })];
+    const result = simulate(nodes, [wire('V1', 'pos', 'R1', 'a'), wire('R1', 'b', 'C1', 'a'), wire('C1', 'b', 'V1', 'neg')]);
+    for (const { data } of result) {
+      expect(data).toMatchObject({ notSimulated: true, simWarning: expect.stringMatching(/capacitor/) });
+      expect(data.current).toBeUndefined();
+    }
+  });
+
   test('an output on a transistor that is switched off floats instead of reading 0', () => {
     const nodes = [node('I', 'input', { value: 0 }), node('M1', 'nmos'), node('G1', 'ground'), node('Y', 'output')];
     const edges: DigiEdge[] = [
@@ -391,8 +400,8 @@ describe('simulate() island routing', () => {
 
     const [result] = simulate([board], []);
 
-    expect(result.data.current).toBe(0);
-    expect(result.data.voltageDrop).toBe(0);
+    expect(result.data.current).toBeUndefined();
+    expect(result.data.voltageDrop).toBeUndefined();
     expect(result.data.simWarning).toBeUndefined();
   });
 

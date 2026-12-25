@@ -13,11 +13,11 @@ import type { AnalogNodeProps, HardwareNodeProps } from '../types';
 
 /**
  * Format amps for the readout line.
- * @param amps - Branch current in amperes
- * @returns Human string like '13.6 mA'
+ * @param amps - Branch current in amperes, if the solver has one
+ * @returns Human string like '13.6 mA', or '- mA' without a reading
  */
 const formatCurrent = (amps: number | undefined): string =>
-  `${((amps ?? 0) * 1000).toFixed(1)} mA`;
+  amps === undefined ? '- mA' : `${(amps * 1000).toFixed(1)} mA`;
 
 /**
  * DC voltage source with an editable volts parameter.

@@ -329,6 +329,7 @@ export function solveSpiceMNA(
       }
 
       const rawSol = gaussianSolve(mat, rhs);
+      if (!rawSol) break;
 
       // Damped voltage update
       let maxDelta = 0;

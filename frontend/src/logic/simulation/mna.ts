@@ -6,14 +6,16 @@
  * matrix (resistors, switches, potentiometers, voltage sources), and solved
  * with Gaussian elimination + partial pivoting. LEDs use a piecewise-linear
  * Vf model chosen by a short Newton-style iteration (segment selection until
- * stable). Hardware boards participate via pin stubs (S3): GND pins join the
+ * stable); MOSFETs are linearised around the last solution until the voltages
+ * settle. An island that has no unique answer, does not settle or holds a part
+ * without a model is reported as unsolved, never answered with a guess. Hardware boards participate via pin stubs (S3): GND pins join the
  * reference net, power pins and configured GPIO pins stamp as Norton sources,
  * blink pins follow the sim clock, and PWM pins are solved twice (on/off)
  * with outputs combined by duty — exact time-averaging for square waves.
  * Explicit non-goals: AC/transient analysis, firmware emulation.
  */
 
-import type { AnalogOutputs, DigiEdge, DigiNode, LibraryPin, PinConfig, TechNode } from '../../types';
+import type { AnalogOutputs, DigiEdge, DigiNode, LibraryPin, MosfetOutputs, PinConfig, TechNode } from '../../types';
 import { PDKManager } from '../pdk/PDKManager';
 import { CellRegistry } from '../hierarchy/CellRegistry';
 
@@ -31,9 +33,17 @@ const GPIO_R = 40;
 /** Board power-rail internal resistance. */
 const RAIL_R = 1;
 /** Leak from every net to reference so floating sub-nets stay solvable. */
-const G_MIN = 1e-9;
-/** Segment-selection iterations for the LED piecewise model. */
-const MAX_NEWTON_ITERATIONS = 8;
+const G_MIN = 1e-12;
+/** A pivot this small means the equations have no unique solution. */
+const MIN_PIVOT = 1e-14;
+/** Newton steps allowed: LED segments settle in a few, MOSFETs need more. */
+const MAX_NEWTON_ITERATIONS = 200;
+/** MOSFET islands are settled once no net moves more than this (volts). */
+const SETTLED_V = 1e-9;
+/** Largest voltage change per Newton step, so MOSFETs cannot overshoot (volts). */
+const MAX_STEP_V = 0.5;
+/** Voltage nudge used to measure a MOSFET's conductances (volts). */
+const SLOPE_V = 1e-6;
 
 /** Default part parameters when the node carries none. */
 export const DEFAULT_VSOURCE_V = 5;
@@ -70,6 +80,43 @@ export function terminalsOfNode(node: DigiNode): readonly string[] {
     return ['in', 'out', 'vdd', 'vss'];
   }
   return TERMINALS[node.type ?? ''] ?? ['a', 'b'];
+}
+
+/** Voltages at a MOSFET's terminals. */
+interface FetVoltages {
+  d: number;
+  g: number;
+  s: number;
+  b: number;
+}
+
+/**
+ * Operating point of a MOSFET, whichever way round it conducts. The device is
+ * symmetric, so with the drain on the source side the two swap roles.
+ *
+ * @param node - NMOS or PMOS node
+ * @param v - Terminal voltages
+ * @returns The PDK model's outputs and the signed drain-to-source current
+ */
+function fetOperatingPoint(node: DigiNode, v: FetVoltages): { op: MosfetOutputs; amps: number } {
+  const type = node.type === 'pmos' ? 'pmos' : 'nmos';
+  const isNmos = type === 'nmos';
+  const techNode: TechNode = node.data.techNode ?? '180nm';
+  const model = PDKManager.getModelCard(techNode, type);
+  const bulk = node.data.autoBulk !== false && v.b === 0 && !isNmos ? model.Vdd : v.b;
+  const reversed = isNmos ? v.d < v.s : v.d > v.s;
+  const op = PDKManager.calculateOperatingRegion(
+    type,
+    model,
+    node.data.width ?? (isNmos ? 1.2 : 2.4),
+    node.data.length ?? 0.18,
+    node.data.nf ?? 1,
+    reversed ? v.s : v.d,
+    v.g,
+    reversed ? v.d : v.s,
+    bulk
+  );
+  return { op, amps: isNmos === reversed ? -op.ids : op.ids };
 }
 
 /** How one board pin behaves electrically. */
@@ -141,8 +188,14 @@ export function solveAnalogIsland(
   timeSeconds = 0
 ): Map<string, AnalogOutputs> {
   const outputs = new Map<string, AnalogOutputs>(
-    nodes.map((n) => [n.id, { current: 0, voltageDrop: 0 }])
+    nodes.map((n) => [n.id, { current: 0, voltageDrop: 0, voltages: {} }])
   );
+  const unsolved = (reason: string): Map<string, AnalogOutputs> =>
+    new Map(nodes.map((n) => [n.id, { current: 0, voltageDrop: 0, unsolved: reason }]));
+
+  const cell = nodes.find((n) => n.type === 'subckt');
+  if (cell) return unsolved(`${cell.data.label} is a cell, and cells have no analog model`);
+
   const nodeById = new Map(nodes.map((n) => [n.id, n]));
 
   // --- Electrical nets: union-find over "<nodeId>/<terminal>" keys ----------
@@ -230,7 +283,7 @@ export function solveAnalogIsland(
 
   const netCount = roots.length;
   const unknowns = netCount - 1 + sources.length;
-  if (unknowns <= 0 || (sources.length === 0 && drives.length === 0)) {
+  if (sources.length === 0 && drives.length === 0) {
     return outputs; // nothing drives this island
   }
 
@@ -242,15 +295,17 @@ export function solveAnalogIsland(
   };
 
   const leds = nodes.filter((n) => n.type === 'led');
+  const fets = nodes.filter((n) => n.type === 'nmos' || n.type === 'pmos');
 
   /**
    * One full DC solve with PWM pins forced on or off.
    * @param pwmOn - Whether PWM pins drive their HIGH level (vs 0V)
-   * @returns Per-node outputs for this PWM phase
+   * @returns Per-node outputs for this PWM phase, or why there are none
    */
-  const solveOnce = (pwmOn: boolean): Map<string, AnalogOutputs> => {
+  const solveOnce = (pwmOn: boolean): Map<string, AnalogOutputs> | string => {
     let ledOn = new Map<string, boolean>(leds.map((l) => [l.id, true]));
     let voltages: number[] = [];
+    let settled = false;
 
     /**
      * Solved voltage of a terminal's net (0 for the reference net).
@@ -263,7 +318,14 @@ export function solveAnalogIsland(
       return index >= 0 && index < voltages.length ? voltages[index] : 0;
     };
 
-    for (let iteration = 0; iteration < MAX_NEWTON_ITERATIONS; iteration++) {
+    const fetVoltages = (id: string): FetVoltages => ({
+      d: voltageAt(id, 'd'),
+      g: voltageAt(id, 'g'),
+      s: voltageAt(id, 's'),
+      b: voltageAt(id, 'b'),
+    });
+
+    for (let iteration = 0; iteration < MAX_NEWTON_ITERATIONS && !settled; iteration++) {
       const size = unknowns;
       const matrix: number[][] = Array.from({ length: size }, () => Array(size).fill(0));
       const rhs: number[] = Array(size).fill(0);
@@ -309,43 +371,25 @@ export function solveAnalogIsland(
             stampG(`${node.id}/anode`, `${node.id}/cathode`, G_MIN);
           }
         } else if (type === 'nmos' || type === 'pmos') {
-          const isNmos = type === 'nmos';
-          const techNode: TechNode = node.data.techNode ?? '180nm';
-          const model = PDKManager.getModelCard(techNode, isNmos ? 'nmos' : 'pmos');
-          const width = node.data.width ?? (isNmos ? 1.2 : 2.4);
-          const length = node.data.length ?? 0.18;
-          const nf = node.data.nf ?? 1;
-
-          const vd = voltageAt(node.id, 'd');
-          const vg = voltageAt(node.id, 'g');
-          const vs = voltageAt(node.id, 's');
-          let vb = voltageAt(node.id, 'b');
-
-          if (node.data.autoBulk !== false && vb === 0) {
-            vb = isNmos ? 0 : model.Vdd;
+          // I(v) ≈ I(v0) + Σ slope·(v − v0) over drain, gate and source.
+          const v0 = fetVoltages(node.id);
+          const amps = fetOperatingPoint(node, v0).amps;
+          const drain = varOfKey(`${node.id}/d`);
+          const sourceVar = varOfKey(`${node.id}/s`);
+          let offset = amps;
+          for (const terminal of ['d', 'g', 's'] as const) {
+            const nudged = { ...v0, [terminal]: v0[terminal] + SLOPE_V };
+            const slope = (fetOperatingPoint(node, nudged).amps - amps) / SLOPE_V;
+            offset -= slope * v0[terminal];
+            const column = varOfKey(`${node.id}/${terminal}`);
+            if (column < 0) continue;
+            if (drain >= 0) matrix[drain][column] += slope;
+            if (sourceVar >= 0) matrix[sourceVar][column] -= slope;
           }
-
-          const op = PDKManager.calculateOperatingRegion(
-            isNmos ? 'nmos' : 'pmos',
-            model,
-            width,
-            length,
-            nf,
-            vd,
-            vg,
-            vs,
-            vb
-          );
-
+          stampI(`${node.id}/d`, -offset);
+          stampI(`${node.id}/s`, offset);
           stampG(`${node.id}/g`, `${node.id}/s`, G_MIN);
-
-          if (op.region === 'Cutoff') {
-            stampG(`${node.id}/d`, `${node.id}/s`, G_MIN);
-          } else {
-            const vdsEff = Math.max(0.01, Math.abs(vd - vs));
-            const g_ds = Math.max(1e-4, op.ids / vdsEff);
-            stampG(`${node.id}/d`, `${node.id}/s`, g_ds);
-          }
+          stampG(`${node.id}/d`, `${node.id}/s`, G_MIN);
         }
       }
       // Board pins: Norton source (volts behind ohms) from pin net to reference.
@@ -378,7 +422,17 @@ export function solveAnalogIsland(
         if (net !== referenceNet) matrix[netVar(net)][netVar(net)] += G_MIN;
       }
 
-      voltages = gaussianSolve(matrix, rhs);
+      const solution = gaussianSolve(matrix, rhs);
+      if (!solution) return 'the supplies are shorted or contradict each other';
+      let moved = 0;
+      if (fets.length > 0) {
+        for (let i = 0; i < netCount - 1; i++) {
+          const step = solution[i] - (voltages[i] ?? 0);
+          moved = Math.max(moved, Math.abs(step));
+          solution[i] = (voltages[i] ?? 0) + Math.max(-MAX_STEP_V, Math.min(MAX_STEP_V, step));
+        }
+      }
+      voltages = solution;
 
       // Re-pick LED segments; stop as soon as every choice is consistent.
       const nextOn = new Map<string, boolean>();
@@ -390,7 +444,35 @@ export function solveAnalogIsland(
         if (on !== ledOn.get(led.id)) changed = true;
       }
       ledOn = nextOn;
-      if (!changed) break;
+      settled = !changed && moved < SETTLED_V;
+    }
+    if (!settled) return 'the solver did not settle on one answer';
+
+    // Nets that conduct to the reference. Any other net floats and has no voltage.
+    const link = roots.map((_, net) => net);
+    const linkOf = (net: number): number => (link[net] === net ? net : (link[net] = linkOf(link[net])));
+    const join = (keyA: string, keyB: string): void => {
+      link[linkOf(netOf.get(keyA)!)] = linkOf(netOf.get(keyB)!);
+    };
+    for (const node of nodes) {
+      const type = node.type ?? '';
+      if (
+        type === 'resistor' ||
+        type === 'potentiometer' ||
+        (type === 'analogSwitch' && node.data.closed)
+      ) {
+        join(`${node.id}/a`, `${node.id}/b`);
+      } else if (type === 'led' && ledOn.get(node.id)) {
+        join(`${node.id}/anode`, `${node.id}/cathode`);
+      } else if (type === 'vsource') {
+        join(`${node.id}/pos`, `${node.id}/neg`);
+      } else if (type === 'nmos' || type === 'pmos') {
+        const { region } = fetOperatingPoint(node, fetVoltages(node.id)).op;
+        if (region !== 'Cutoff') join(`${node.id}/d`, `${node.id}/s`);
+      }
+    }
+    for (const { nodeId, terminal } of drives) {
+      link[linkOf(netOf.get(`${nodeId}/${terminal}`)!)] = linkOf(referenceNet);
     }
 
     // --- Per-component outputs for this phase -------------------------------
@@ -400,6 +482,12 @@ export function solveAnalogIsland(
     nodes.forEach((node) => {
       const type = node.type ?? '';
       const out = phase.get(node.id)!;
+      out.voltages = {};
+      for (const terminal of terminalsOfNode(node)) {
+        if (linkOf(netOf.get(`${node.id}/${terminal}`)!) === linkOf(referenceNet)) {
+          out.voltages[terminal] = voltageAt(node.id, terminal);
+        }
+      }
       if (type === 'resistor' || type === 'potentiometer' || type === 'analogSwitch') {
         const drop = voltageAt(node.id, 'a') - voltageAt(node.id, 'b');
         if (type === 'analogSwitch') {
@@ -421,36 +509,10 @@ export function solveAnalogIsland(
         out.voltageDrop = drop;
         out.brightness = Math.min(1, current / LED_FULL_A);
       } else if (type === 'nmos' || type === 'pmos') {
-        const isNmos = type === 'nmos';
-        const techNode: TechNode = node.data.techNode ?? '180nm';
-        const model = PDKManager.getModelCard(techNode, isNmos ? 'nmos' : 'pmos');
-        const width = node.data.width ?? (isNmos ? 1.2 : 2.4);
-        const length = node.data.length ?? 0.18;
-        const nf = node.data.nf ?? 1;
-
-        const vd = voltageAt(node.id, 'd');
-        const vg = voltageAt(node.id, 'g');
-        const vs = voltageAt(node.id, 's');
-        let vb = voltageAt(node.id, 'b');
-
-        if (node.data.autoBulk !== false && vb === 0) {
-          vb = isNmos ? 0 : model.Vdd;
-        }
-
-        const op = PDKManager.calculateOperatingRegion(
-          isNmos ? 'nmos' : 'pmos',
-          model,
-          width,
-          length,
-          nf,
-          vd,
-          vg,
-          vs,
-          vb
-        );
-
+        const v = fetVoltages(node.id);
+        const { op } = fetOperatingPoint(node, v);
         out.current = op.ids;
-        out.voltageDrop = Math.abs(vd - vs);
+        out.voltageDrop = Math.abs(v.d - v.s);
         out.region = op.region;
         out.vth = op.vth;
         out.cdf = op.cdf;
@@ -476,8 +538,10 @@ export function solveAnalogIsland(
   // otherwise one solve is exact.
   const pwmDrives = drives.filter((d) => d.drive.pwm);
   const onPhase = solveOnce(true);
+  if (typeof onPhase === 'string') return unsolved(onPhase);
   const duty = pwmDrives.length > 0 ? (pwmDrives[0].drive.duty ?? 50) / 100 : 1;
   const offPhase = pwmDrives.length > 0 && duty < 1 ? solveOnce(false) : null;
+  if (typeof offPhase === 'string') return unsolved(offPhase);
 
   nodes.forEach((node) => {
     const out = outputs.get(node.id)!;
@@ -486,6 +550,14 @@ export function solveAnalogIsland(
     const mix = (a: number, b: number): number => duty * a + (1 - duty) * b;
     out.current = off ? mix(on.current, off.current) : on.current;
     out.voltageDrop = off ? mix(on.voltageDrop, off.voltageDrop) : on.voltageDrop;
+    out.voltages = on.voltages;
+    if (off) {
+      out.voltages = {};
+      for (const [terminal, volts] of Object.entries(on.voltages ?? {})) {
+        const low = off.voltages?.[terminal];
+        if (low !== undefined) out.voltages[terminal] = mix(volts, low);
+      }
+    }
     if (on.brightness !== undefined) {
       out.brightness = off ? mix(on.brightness, off.brightness ?? 0) : on.brightness;
     }
@@ -501,13 +573,12 @@ export function solveAnalogIsland(
 
 /**
  * Solve Ax = b by Gaussian elimination with partial pivoting.
- * Near-singular pivots zero their variable instead of exploding (floating nets).
  *
  * @param matrix - Dense square matrix (mutated)
  * @param rhs - Right-hand side (mutated)
- * @returns Solution vector
+ * @returns Solution vector, or null when the system has no unique solution
  */
-export function gaussianSolve(matrix: number[][], rhs: number[]): number[] {
+export function gaussianSolve(matrix: number[][], rhs: number[]): number[] | null {
   const size = rhs.length;
   for (let col = 0; col < size; col++) {
     // Partial pivot: bring the largest remaining |entry| to the diagonal.
@@ -520,7 +591,7 @@ export function gaussianSolve(matrix: number[][], rhs: number[]): number[] {
       [rhs[col], rhs[pivotRow]] = [rhs[pivotRow], rhs[col]];
     }
     const pivot = matrix[col][col];
-    if (Math.abs(pivot) < 1e-12) continue; // floating variable → stays 0
+    if (Math.abs(pivot) < MIN_PIVOT) return null;
     for (let row = col + 1; row < size; row++) {
       const factor = matrix[row][col] / pivot;
       if (factor === 0) continue;
@@ -530,11 +601,9 @@ export function gaussianSolve(matrix: number[][], rhs: number[]): number[] {
   }
   const solution = Array(size).fill(0);
   for (let row = size - 1; row >= 0; row--) {
-    const pivot = matrix[row][row];
-    if (Math.abs(pivot) < 1e-12) continue;
     let sum = rhs[row];
     for (let col = row + 1; col < size; col++) sum -= matrix[row][col] * solution[col];
-    solution[row] = sum / pivot;
+    solution[row] = sum / matrix[row][row];
   }
   return solution;
 }

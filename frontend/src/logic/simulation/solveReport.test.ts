@@ -4,11 +4,18 @@
  */
 
 import { solveCircuit } from './solveReport';
-import type { DigiEdge, DigiNode, NodeData } from '../../types';
+import type { DigiEdge, DigiNode, NodeData, SolveReport } from '../../types';
 
 const part = (id: string, type: string, data: Partial<NodeData> = {}): DigiNode => ({
   id, type, position: { x: 0, y: 0 }, data: { label: id, ...data },
 });
+
+/** Solve a circuit that must have an answer. */
+const solved = (nodes: DigiNode[], edges: DigiEdge[]): Extract<SolveReport, { status: 'ok' }> => {
+  const report = solveCircuit(nodes, edges);
+  if (report.status !== 'ok') throw new Error(JSON.stringify(report));
+  return report;
+};
 
 /** Wire two "part/terminal" ends; a part without a slash has one terminal. */
 const wire = (from: string, to: string): DigiEdge => {
@@ -26,11 +33,10 @@ const nand = (a: number, b: number): [DigiNode[], DigiEdge[]] => [
 ];
 
 test('solves a series LED: (5 - 1.9) / (220 + 8) = 13.6 mA', () => {
-  const report = solveCircuit(
+  const report = solved(
     [part('V', 'vsource', { param: 5 }), part('R', 'resistor', { param: 220 }), part('D', 'led'), part('G', 'ground')],
     [wire('V/pos', 'R/a'), wire('R/b', 'D/anode'), wire('D/cathode', 'G/gnd'), wire('V/neg', 'G/gnd')],
   );
-  expect(report.status).toBe('ok');
   expect(report.currents!.D).toBeCloseTo(3.1 / 228, 7);
   expect(report.terminal_voltages!.D.anode).toBeCloseTo(1.9 + 8 * (3.1 / 228), 5);
   expect(report.logic_values).toBeUndefined();
@@ -41,7 +47,7 @@ test.each([[0, 0, 1], [0, 1, 1], [1, 0, 1], [1, 1, 0]])('CMOS NAND %i,%i gives %
 });
 
 test('reports a floating CMOS output as Z', () => {
-  const report = solveCircuit([part('A', 'input', { value: 0 }), part('N', 'nmos'), part('G', 'ground'), part('Y', 'output')],
+  const report = solved([part('A', 'input', { value: 0 }), part('N', 'nmos'), part('G', 'ground'), part('Y', 'output')],
     [wire('A', 'N/g'), wire('N/s', 'G/gnd'), wire('N/d', 'Y')]);
   expect(report.logic_values!.Y).toBe('Z');
 });
@@ -50,7 +56,7 @@ test('settles a gate chain drawn in reverse order', () => {
   const count = 120;
   const gates = Array.from({ length: count }, (_, i) => part(`N${i}`, 'notGate')).reverse();
   const edges = Array.from({ length: count - 1 }, (_, i) => wire(`N${i}`, `N${i + 1}`));
-  const report = solveCircuit([part('Y', 'output'), ...gates, part('I', 'input', { value: 1 })], [...edges, wire('I', 'N0'), wire(`N${count - 1}`, 'Y')]);
+  const report = solved([part('Y', 'output'), ...gates, part('I', 'input', { value: 1 })], [...edges, wire('I', 'N0'), wire(`N${count - 1}`, 'Y')]);
   expect(report.logic_values!.Y).toBe(1);
 });
 
@@ -58,7 +64,7 @@ test('settles a long pass-transistor chain', () => {
   const count = 80;
   const fets = Array.from({ length: count }, (_, i) => part(`M${i}`, 'nmos')).reverse();
   const edges = Array.from({ length: count }, (_, i) => [wire('EN', `M${i}/g`), i ? wire(`M${i - 1}/d`, `M${i}/s`) : wire('G/gnd', 'M0/s')]).flat();
-  const report = solveCircuit([part('EN', 'input', { value: 1 }), part('G', 'ground'), part('Y', 'output'), ...fets], [...edges, wire(`M${count - 1}/d`, 'Y')]);
+  const report = solved([part('EN', 'input', { value: 1 }), part('G', 'ground'), part('Y', 'output'), ...fets], [...edges, wire(`M${count - 1}/d`, 'Y')]);
   expect(report.logic_values!.Y).toBe(0);
 });
 

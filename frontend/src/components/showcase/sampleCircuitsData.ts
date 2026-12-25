@@ -22,9 +22,6 @@ export const SAMPLE_CIRCUITS: SampleCircuit[] = [
     stats: {
       nodes: 6,
       edges: 6,
-      speed: '1.2 GHz',
-      power: '45 µW',
-      gain: '-18.5 V/V',
     },
     features: [
       'Matched 2:1 Wp/Wn channel mobility symmetry',
@@ -130,7 +127,7 @@ export const SAMPLE_CIRCUITS: SampleCircuit[] = [
     title: '3-Stage CMOS Ring Oscillator',
     subtitle: 'Self-Sustaining Periodic Oscillation & Dynamic Falstad Signal Flow',
     description:
-      'Odd-numbered 3-stage CMOS inverter chain closed in an unstable negative-feedback loop. Generates self-sustaining 215 MHz clock waveforms with animated Falstad green-dot current particle flow and phase-delayed node probes.',
+      'Odd-numbered 3-stage CMOS inverter chain closed in an unstable negative-feedback loop. Drawn with animated Falstad green-dot current particle flow and phase-delayed node probes.',
     techNode: '180nm',
     category: 'cmos',
     difficulty: 'Intermediate',
@@ -139,8 +136,6 @@ export const SAMPLE_CIRCUITS: SampleCircuit[] = [
     stats: {
       nodes: 8,
       edges: 8,
-      speed: '215 MHz',
-      power: '180 µW',
     },
     features: [
       '3-inverter propagation delay feedback loop',
@@ -227,7 +222,7 @@ export const SAMPLE_CIRCUITS: SampleCircuit[] = [
   {
     id: 'nmos-diff-pair-amp',
     title: 'NMOS Differential Pair Amplifier',
-    subtitle: 'Matched Input Pair with Resistive Load & +26.4 dB Differential Gain',
+    subtitle: 'Matched Input Pair with Resistive Load',
     description:
       'Classic analog differential amplifier with matched 180nm NMOS transistors (M1, M2 with W=5.0µm, L=0.18µm), 10kΩ drain pull-up loads, and tail current resistor. Analyzes small-signal AC gain, common-mode rejection (CMRR), and output swing.',
     techNode: '180nm',
@@ -238,9 +233,6 @@ export const SAMPLE_CIRCUITS: SampleCircuit[] = [
     stats: {
       nodes: 11,
       edges: 11,
-      gain: '+26.4 dB',
-      bandwidth: '450 MHz',
-      power: '320 µW',
     },
     features: [
       'Matched dual-gate NMOS differential pair',
@@ -418,8 +410,6 @@ export const SAMPLE_CIRCUITS: SampleCircuit[] = [
     stats: {
       nodes: 12,
       edges: 14,
-      speed: '85 MHz',
-      power: '32 µW',
     },
     features: [
       '4-bit cascaded binary addition architecture',
@@ -532,8 +522,6 @@ export const SAMPLE_CIRCUITS: SampleCircuit[] = [
     stats: {
       nodes: 8,
       edges: 8,
-      speed: '1.4 kHz',
-      power: '25 mW',
     },
     features: [
       'Tunable duty cycle pulse generator (50%–95%)',
@@ -663,9 +651,6 @@ export const SAMPLE_CIRCUITS: SampleCircuit[] = [
     stats: {
       nodes: 8,
       edges: 8,
-      speed: '2.4 GHz',
-      bandwidth: '190 MHz',
-      gain: '-0.8 dB',
     },
     features: [
       '2.4 GHz ISM band center resonance frequency',
