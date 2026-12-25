@@ -59,6 +59,7 @@ const SWITCH_DIGITAL_TYPES: ReadonlySet<string> = new Set([
   'pmos',
   'subckt',
   'vsource',
+  'vdd',
   'ground',
   'clockSource',
 ]);

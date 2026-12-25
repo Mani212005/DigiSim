@@ -10,6 +10,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ANALOG_TYPES, terminalsOfNode } from '../../logic/simulation';
 import { findNets, pinsOf } from '../../logic/wiring/nets';
 import { isJunction } from '../../logic/wiring/pins';
+import { supplyVolts } from '../../logic/wiring/supplies';
 import type { DigiEdge, DigiNode, InteractiveProbeTooltipProps, ProbedElectricalState } from '../../types';
 import './InteractiveProbeTooltip.css';
 
@@ -63,6 +64,7 @@ export function deriveLogicState(val: number | string | undefined, volts?: numbe
 /** Parts with one current, so a wire that is alone on a terminal carries it. */
 const TWO_TERMINAL_TYPES: ReadonlySet<string> = new Set([
   'vsource',
+  'vdd',
   'resistor',
   'potentiometer',
   'analogSwitch',
@@ -89,6 +91,7 @@ function terminalVoltage(node: DigiNode, terminal: string): number | undefined {
   const solved = node.data.voltages?.[terminal];
   if (solved !== undefined) return solved;
   if (node.type === 'ground') return 0;
+  if (node.type === 'vdd') return supplyVolts(node);
   // Rails of a transistor logic circuit: the switch solver takes a supply's negative side as ground.
   if (node.type === 'vsource' && !node.data.voltages) return terminal === 'neg' ? 0 : node.data.param;
   return undefined;
@@ -152,7 +155,7 @@ export function InteractiveProbeTooltip({
   const [pos, setPos] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [isVisible, setIsVisible] = useState(false);
 
-  const vdd = Math.max(0, ...nodes.map((n) => (n.type === 'vsource' ? n.data.param ?? 0 : 0))) || defaultVdd;
+  const vdd = Math.max(0, ...nodes.map((n) => (n.type === 'vsource' || n.type === 'vdd' ? n.data.param ?? 0 : 0))) || defaultVdd;
 
   // History buffer for sparkline waveforms keyed by target ID
   const historyMapRef = useRef<Map<string, number[]>>(new Map());

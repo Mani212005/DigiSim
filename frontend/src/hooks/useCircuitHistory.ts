@@ -11,8 +11,11 @@ import type { ProjectState } from '../types';
 const MAX_STEPS = 50;
 
 export interface CircuitHistory {
-  /** Remember the circuit as it is now, just before changing it. */
-  checkpoint: (before?: ProjectState) => void;
+  /**
+   * Remember the circuit as it is now, just before changing it. Changes in a row with the same
+   * `group`, such as typing one value, are one step.
+   */
+  checkpoint: (before?: ProjectState, group?: string) => void;
   undo: () => void;
   redo: () => void;
   /** Forget everything, for a different circuit. */
@@ -33,6 +36,7 @@ export function useCircuitHistory(
 ): CircuitHistory {
   const past = useRef<ProjectState[]>([]);
   const future = useRef<ProjectState[]>([]);
+  const lastGroup = useRef<string | undefined>(undefined);
   const [steps, setSteps] = useState({ canUndo: false, canRedo: false });
   const report = useCallback(
     () => setSteps({ canUndo: past.current.length > 0, canRedo: future.current.length > 0 }),
@@ -40,7 +44,10 @@ export function useCircuitHistory(
   );
 
   const checkpoint = useCallback(
-    (before: ProjectState = current.current) => {
+    (before: ProjectState = current.current, group?: string) => {
+      const isSameStep = group !== undefined && group === lastGroup.current;
+      lastGroup.current = group;
+      if (isSameStep) return;
       past.current = [...past.current.slice(1 - MAX_STEPS), before];
       future.current = [];
       report();
@@ -54,6 +61,7 @@ export function useCircuitHistory(
       const circuit = from.current.pop();
       if (!circuit) return;
       to.current.push(current.current);
+      lastGroup.current = undefined;
       show(circuit);
       report();
     },
@@ -65,6 +73,7 @@ export function useCircuitHistory(
   const reset = useCallback(() => {
     past.current = [];
     future.current = [];
+    lastGroup.current = undefined;
     report();
   }, [report]);
 

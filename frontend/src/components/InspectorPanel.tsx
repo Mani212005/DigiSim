@@ -18,6 +18,7 @@ export interface InspectorPanelProps {
 const ALL_ANALOG_TYPES: ReadonlySet<string> = new Set([
   'analog',
   'vsource',
+  'vdd',
   'ground',
   'resistor',
   'capacitor',
@@ -52,7 +53,7 @@ function readingOf({ type, data }: DigiNode): string {
   if (isLogic) return LOGIC_LEVELS.get(data.value) ?? 'Not simulated';
   if (data.notSimulated) return 'Not simulated';
   if (data.voltageDrop !== undefined) return `${data.voltageDrop.toFixed(2)} V`;
-  if (type === 'vsource' && data.param !== undefined) return `${data.param.toFixed(2)} V`;
+  if ((type === 'vsource' || type === 'vdd') && data.param !== undefined) return `${data.param.toFixed(2)} V`;
   if (type === 'ground') return '0.00 V';
   return 'Not simulated';
 }
@@ -146,7 +147,7 @@ const InspectorPanel: React.FC<InspectorPanelProps> = ({
             />
           </div>
 
-          {node.type === 'vsource' && (
+          {(node.type === 'vsource' || node.type === 'vdd') && (
             <div className="form-group">
               <label htmlFor="node-voltage-input">Voltage (V)</label>
               <input

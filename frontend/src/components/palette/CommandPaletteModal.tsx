@@ -222,8 +222,16 @@ export function CommandPaletteModal({
         title: 'DC Voltage Source',
         category: 'Components',
         description: 'DC Power Supply Source (5V Default)',
-        keywords: 'vsource dc voltage source battery supply vdd power 5v',
+        keywords: 'vsource dc voltage source battery supply power 5v',
         onSelect: () => onAddComponent('vsource', 'Voltage Source', { param: 5 }),
+      },
+      {
+        id: 'comp-vdd',
+        title: 'Supply (VDD)',
+        category: 'Components',
+        description: 'One-pin supply, 5 V to ground by default',
+        keywords: 'vdd vcc supply power rail 5v one pin',
+        onSelect: () => onAddComponent('vdd', 'VDD'),
       },
       {
         id: 'comp-ground',

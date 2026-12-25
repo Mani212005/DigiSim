@@ -223,7 +223,7 @@ export interface HardwareNodeProps {
 }
 
 /** Where an analog terminal's handle sits on the node. */
-export type TerminalSide = 'left' | 'right' | 'top';
+export type TerminalSide = 'left' | 'right' | 'top' | 'bottom';
 
 /** One electrical terminal of an analog part. */
 export interface AnalogTerminal {
@@ -455,6 +455,8 @@ export interface NetlistExportComponent {
   type: string;
   /** Human-readable label from the canvas. */
   label: string;
+  /** The part's value: volts, ohms and so on. Left out for parts without one. */
+  value?: number;
   /** Optional canvas position — honored on import, omitted on export. */
   x?: number;
   y?: number;
@@ -481,8 +483,9 @@ export interface NetlistExportJSON {
 export interface NetlistImportNode {
   /** Local key unique within the parse result, referenced by import edges. */
   key: string;
-  type: CircuitNodeType;
+  type: string;
   label: string;
+  value?: number;
   x: number;
   y: number;
 }
@@ -491,7 +494,8 @@ export interface NetlistImportNode {
 export interface NetlistImportEdge {
   sourceKey: string;
   targetKey: string;
-  targetHandle: 'a' | 'b' | null;
+  sourceHandle: string | null;
+  targetHandle: string | null;
 }
 
 /** Successfully parsed netlist ready to be placed on the canvas. */

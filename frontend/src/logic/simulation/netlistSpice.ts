@@ -8,18 +8,30 @@
 
 import type { DigiEdge, DigiNode, NetlistSpiceOptions } from '../../types';
 import { electricalCircuit } from '../wiring/nets';
+import { isSupply, supplyName, supplyVolts } from '../wiring/supplies';
 import { terminalsOfNode } from './mna';
 
+/** What logic inputs swing to when the circuit has no supply. */
+const DEFAULT_LOGIC_V = 5;
+
 /**
- * Maps terminal keys across nodes and edges into distinct electrical net names.
- * Reference / ground terminals are mapped to net '0'.
+ * Name of a supply's net, from the name on its symbol.
+ * @param node - Supply symbol
+ * @returns A name netlists accept, unlike the numbered ones
+ */
+function supplyNetName(node: DigiNode): string {
+  const name = supplyName(node).replace(/[^A-Z0-9_]+/g, '_');
+  return /^N?\d*$/.test(name) ? `V_${name}` : name;
+}
+
+/**
+ * Name the electrical net of every terminal. Ground is net '0', a supply's net carries the
+ * supply's name, and the others are numbered.
  *
  * @param canvasNodes - Canvas node list
  * @param canvasEdges - Canvas edge list
- * @returns Map from terminal key (`${nodeId}/${terminal}`) to net name (`N001`, `0`, etc.)
+ * @returns Map from terminal key (`${nodeId}/${terminal}`) to net name (`N001`, `VDD`, `0`, etc.)
  */
-
-/** Map node terminal keys to electrical net identifiers. */
 export function buildNetMap(
   canvasNodes: DigiNode[],
   canvasEdges: DigiEdge[]
@@ -84,10 +96,26 @@ export function buildNetMap(
   for (let i = 1; i < gndKeys.length; i++) {
     union(gndKeys[0], gndKeys[i]);
   }
+  // Without any ground, the first source's negative side is the reference, as in the solver.
+  const supplies = nodes.filter(isSupply);
+  const firstSource = nodes.find(({ type }) => type === 'vsource');
+  if (gndKeys.length === 0 && supplies.length === 0 && firstSource) gndKeys.push(`${firstSource.id}/neg`);
+
+  // Supply symbols with one name are one net.
+  const supplyKeys = new Map<string, string>();
+  for (const node of supplies) {
+    const name = supplyNetName(node);
+    if (!supplyKeys.has(name)) supplyKeys.set(name, `${node.id}/vdd`);
+    union(`${node.id}/vdd`, supplyKeys.get(name)!);
+  }
 
   const rootToNetName = new Map<string, string>();
   let netIndex = 1;
   const refRoot = gndKeys.length > 0 ? find(gndKeys[0]) : null;
+
+  supplyKeys.forEach((key, name) => {
+    if (!rootToNetName.has(find(key))) rootToNetName.set(find(key), name);
+  });
 
   const result = new Map<string, string>();
   for (const key of Array.from(parent.keys())) {
@@ -105,6 +133,56 @@ export function buildNetMap(
   }
 
   return result;
+}
+
+/** One ideal source in a netlist. */
+interface NetlistSource {
+  name: string;
+  pos: string;
+  neg: string;
+  volts: number;
+}
+
+/**
+ * List everything that holds a net at a voltage: sources, logic inputs, and each supply once.
+ * @param nodes - Canvas nodes
+ * @param getNet - Net of a part's terminal
+ * @returns The sources
+ */
+function sourcesOf(nodes: DigiNode[], getNet: (nodeId: string, terminal: string) => string): NetlistSource[] {
+  const supplies = nodes.filter(isSupply);
+  const rail = supplies[0] ? supplyVolts(supplies[0]) : nodes.find(({ type }) => type === 'vsource')?.data.param;
+  const seen = new Set<string>();
+  return nodes.flatMap((node): NetlistSource[] => {
+    const name = node.data.label;
+    if (node.type === 'vsource') {
+      return [{ name, pos: getNet(node.id, 'pos'), neg: getNet(node.id, 'neg'), volts: node.data.param ?? 5 }];
+    }
+    if (node.type === 'input') {
+      return [{ name, pos: getNet(node.id, 'a'), neg: '0', volts: node.data.value === 1 ? rail ?? DEFAULT_LOGIC_V : 0 }];
+    }
+    if (!isSupply(node)) return [];
+    const pos = getNet(node.id, 'vdd');
+    const volts = supplyVolts(node);
+    // A supply of 0 V wired to ground, such as VSS, is ground.
+    if (seen.has(`${pos} ${volts}`) || (pos === '0' && volts === 0)) return [];
+    seen.add(`${pos} ${volts}`);
+    return [{ name, pos, neg: '0', volts }];
+  });
+}
+
+/**
+ * Net of a transistor's bulk. An automatic one is tied to ground, or to the supply for a PMOS.
+ * @param node - Transistor
+ * @param nodes - Canvas nodes
+ * @param getNet - Net of a part's terminal
+ * @returns Net name
+ */
+function bulkNet(node: DigiNode, nodes: DigiNode[], getNet: (nodeId: string, terminal: string) => string): string {
+  if (node.data.autoBulk === false) return getNet(node.id, 'b');
+  if (node.type === 'nmos') return '0';
+  const supply = nodes.find(isSupply);
+  return supply ? getNet(supply.id, 'vdd') : getNet(node.id, 's');
 }
 
 /**
@@ -161,6 +239,10 @@ export function generateSpiceNetlist(
   let pmosCount = 1;
   let gateCount = 1;
 
+  for (const { name, pos, neg, volts } of sourcesOf(nodes, getNet)) {
+    lines.push(`V${vCount++} ${pos} ${neg} DC ${volts} ; ${name.replace(/\s+/g, '_')}`);
+  }
+
   for (const node of nodes) {
     const type = node.type ?? '';
     const name = node.data.label.replace(/\s+/g, '_');
@@ -180,12 +262,9 @@ export function generateSpiceNetlist(
       const r2 = Math.max(0.1, maxOhms * (1 - pct));
       lines.push(`Rpot1_${resCount} ${nA} ${nWip} ${r1.toFixed(1)} ; ${name} upper`);
       lines.push(`Rpot2_${resCount++} ${nWip} ${nB} ${r2.toFixed(1)} ; ${name} lower`);
-    } else if (type === 'vsource' || type === 'input') {
-      const pos = getNet(node.id, 'pos');
-      const neg = getNet(node.id, 'neg');
-      const volts = node.data.param ?? (node.data.value === 1 ? 5 : 0);
-      lines.push(`V${vCount++} ${pos} ${neg} DC ${volts} ; ${name}`);
-    } else if (type === 'led' || type === 'output') {
+    } else if (type === 'output') {
+      lines.push(`* Output ${name} is net ${getNet(node.id, 'a')}`);
+    } else if (type === 'led') {
       const anode = getNet(node.id, 'anode');
       const cathode = getNet(node.id, 'cathode');
       lines.push(`D${ledCount++} ${anode} ${cathode} DLED ; ${name}`);
@@ -198,7 +277,7 @@ export function generateSpiceNetlist(
       const d = getNet(node.id, 'd');
       const g = getNet(node.id, 'g');
       const s = getNet(node.id, 's');
-      const b = getNet(node.id, 'b') !== '0' ? getNet(node.id, 'b') : s;
+      const b = bulkNet(node, nodes, getNet);
       const w = node.data.width ?? 1.8;
       const l = node.data.length ?? 0.18;
       lines.push(`M_NMOS${nmosCount++} ${d} ${g} ${s} ${b} NMOS180 W=${w}u L=${l}u ; ${name}`);
@@ -206,7 +285,7 @@ export function generateSpiceNetlist(
       const d = getNet(node.id, 'd');
       const g = getNet(node.id, 'g');
       const s = getNet(node.id, 's');
-      const b = getNet(node.id, 'b') !== '0' ? getNet(node.id, 'b') : s;
+      const b = bulkNet(node, nodes, getNet);
       const w = node.data.width ?? 3.6;
       const l = node.data.length ?? 0.18;
       lines.push(`M_PMOS${pmosCount++} ${d} ${g} ${s} ${b} PMOS180 W=${w}u L=${l}u ; ${name}`);
@@ -260,6 +339,9 @@ export function generateSpectreNetlist(
 
   lines.push('// --- Components ---');
   let idx = 1;
+  for (const { name, pos, neg, volts } of sourcesOf(nodes, getNet)) {
+    lines.push(`v${idx++} (${pos} ${neg}) vsource dc=${volts} type=dc // ${name.toLowerCase().replace(/\s+/g, '_')}`);
+  }
   for (const node of nodes) {
     const type = node.type ?? '';
     const name = node.data.label.toLowerCase().replace(/\s+/g, '_');
@@ -269,16 +351,13 @@ export function generateSpectreNetlist(
       const nB = getNet(node.id, 'b');
       const ohms = node.data.param ?? 220;
       lines.push(`r${idx++} (${nA} ${nB}) resistor r=${ohms} // ${name}`);
-    } else if (type === 'vsource' || type === 'input') {
-      const pos = getNet(node.id, 'pos');
-      const neg = getNet(node.id, 'neg');
-      const volts = node.data.param ?? (node.data.value === 1 ? 5 : 0);
-      lines.push(`v${idx++} (${pos} ${neg}) vsource dc=${volts} type=dc // ${name}`);
+    } else if (type === 'output') {
+      lines.push(`// Output ${name} is net ${getNet(node.id, 'a')}`);
     } else if (type === 'nmos' || type === 'nmosNode') {
       const d = getNet(node.id, 'd');
       const g = getNet(node.id, 'g');
       const s = getNet(node.id, 's');
-      const b = getNet(node.id, 'b') !== '0' ? getNet(node.id, 'b') : s;
+      const b = bulkNet(node, nodes, getNet);
       const w = node.data.width ?? 1.8;
       const l = node.data.length ?? 0.18;
       lines.push(`m${idx++} (${d} ${g} ${s} ${b}) nmos180 w=${w}u l=${l}u // ${name}`);
@@ -286,7 +365,7 @@ export function generateSpectreNetlist(
       const d = getNet(node.id, 'd');
       const g = getNet(node.id, 'g');
       const s = getNet(node.id, 's');
-      const b = getNet(node.id, 'b') !== '0' ? getNet(node.id, 'b') : s;
+      const b = bulkNet(node, nodes, getNet);
       const w = node.data.width ?? 3.6;
       const l = node.data.length ?? 0.18;
       lines.push(`m${idx++} (${d} ${g} ${s} ${b}) pmos180 w=${w}u l=${l}u // ${name}`);

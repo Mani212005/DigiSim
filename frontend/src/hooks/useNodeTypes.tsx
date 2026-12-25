@@ -26,6 +26,7 @@ import {
   LedNode,
   PotentiometerNode,
   ResistorNode,
+  SupplyNode,
   VSourceNode,
 } from '../nodes/AnalogNodes';
 import NmosNode from '../components/nodes/NmosNode';
@@ -72,6 +73,9 @@ export function useNodeTypes(updateNodeData: UpdateNodeData, libraryApi: ReturnT
       ),
       vsource: (props: NodeProps<NodeData>) => (
         <VSourceNode id={props.id} data={props.data} updateNodeData={updateNodeData} />
+      ),
+      vdd: (props: NodeProps<NodeData>) => (
+        <SupplyNode id={props.id} data={props.data} updateNodeData={updateNodeData} />
       ),
       ground: GroundNode,
       clockSource: (props: NodeProps<NodeData>) => (

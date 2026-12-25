@@ -13,6 +13,7 @@ const POSITION_BY_SIDE: Record<TerminalSide, Position> = {
   left: Position.Left,
   right: Position.Right,
   top: Position.Top,
+  bottom: Position.Bottom,
 };
 
 /**

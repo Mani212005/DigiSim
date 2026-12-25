@@ -95,6 +95,13 @@ export const COMPONENT_TOOLTIP_DATA: Record<string, ComponentTooltipInfo> = {
     formula: 'V(+) - V(-) = V_DC  (Default: 5.0V)',
     hint: 'Editable voltage parameter on canvas',
   },
+  vdd: {
+    name: 'Supply (VDD)',
+    category: 'POWER & REF',
+    description: 'Holds its wire at a voltage. The return to ground is built in, so it needs one wire only.',
+    pins: '1 Pin: [VDD]',
+    hint: 'Symbols with the same name are one net. Edit the voltage on the canvas.',
+  },
   ground: {
     name: 'Circuit Ground (GND)',
     category: 'POWER & REF',
