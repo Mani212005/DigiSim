@@ -7,6 +7,7 @@ import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import Sidebar, { ComponentTooltipCard } from './Sidebar';
 import { COMPONENT_TOOLTIP_DATA } from './palette/componentTooltipData';
+import type { PartsTab } from '../types';
 
 describe('Sidebar and ComponentTooltipCard', () => {
   const analogPalette = [
@@ -64,7 +65,11 @@ describe('Sidebar and ComponentTooltipCard', () => {
   });
 
   it('renders silicon transistors and digital I/O chips with attached tooltips in Sidebar', () => {
-    render(<Sidebar {...mockProps} />);
+    const SidebarWithTabs = (): React.ReactElement => {
+      const [partsTab, setPartsTab] = React.useState<PartsTab>('silicon');
+      return <Sidebar {...mockProps} partsTab={partsTab} setPartsTab={setPartsTab} />;
+    };
+    render(<SidebarWithTabs />);
     // Initial active tab is 'silicon'
     expect(screen.getByRole('button', { name: 'Add NMOS Transistor' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add PMOS Transistor' })).toBeInTheDocument();

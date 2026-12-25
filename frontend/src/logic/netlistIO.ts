@@ -18,6 +18,7 @@ import type {
   ProjectState,
 } from '../types';
 import { ANALOG_DEFAULT_DATA } from './analogDefaults';
+import { openAll } from './library/elements';
 import { electricalCircuit } from './wiring/nets';
 import { unifySupplies } from './wiring/supplies';
 
@@ -43,14 +44,16 @@ export function exportNetlist(
   canvasEdges: DigiEdge[],
   circuitName: string
 ): NetlistExportJSON {
-  const { nodes, edges } = electricalCircuit(canvasNodes, canvasEdges);
+  // The file has no place for the user's own elements, so it lists their parts.
+  const opened = openAll({ nodes: canvasNodes, edges: canvasEdges });
+  const { nodes, edges } = electricalCircuit(opened.nodes, opened.edges);
   const ordered = nodes.slice().sort((a, b) => idOrder(a.id) - idOrder(b.id));
   
   const validNodes = ordered.filter(n => n.type);
   const nodeMap = new Map(validNodes.map(n => [n.id, n]));
   const validEdges = edges.filter(e => nodeMap.has(e.source) && nodeMap.has(e.target));
   
-  const idToCompId = new Map(validNodes.map(n => [n.id, `${n.type || 'comp'}_${n.id}`]));
+  const idToCompId = new Map(validNodes.map(n => [n.id, `${n.type || 'comp'}_${n.id.replace(/\./g, '_')}`]));
 
   const components: NetlistExportComponent[] = validNodes.map(n => ({
     id: idToCompId.get(n.id)!,

@@ -7,11 +7,15 @@
  * inside runSimulation, and solves fully-analog islands with the MNA DC
  * solver. Islands mixing gates with true analog parts simulate digitally and
  * flag the analog parts — bridging the two domains arrives with board pin
- * stubs (S3). Transistor/supply nodes never raise the mixed warning.
+ * stubs (S3). Transistor/supply nodes never raise the mixed warning. The analog
+ * solver sees the user's own elements opened up into their parts.
  */
 
 import type { DigiEdge, DigiNode, NodeData } from '../../types';
-import { electricalEdges } from '../wiring/nets';
+import { innerId, openAll } from '../library/elements';
+import type { OpenedCircuit } from '../library/elements';
+import { electricalCircuit, findNets } from '../wiring/nets';
+import { terminalOf } from '../wiring/pins';
 import { runSimulation } from './digital';
 import { ANALOG_TYPES, partitionIslands } from './islands';
 import { solveAnalogIsland } from './mna';
@@ -47,6 +51,7 @@ const READINGS = ['current', 'voltageDrop', 'voltages', 'brightness', 'region', 
 export function readingsDiffer(a: NodeData, b: NodeData): boolean {
   return (
     a.value !== b.value ||
+    a.memory !== b.memory ||
     READINGS.some((key) =>
       key === 'voltages' ? JSON.stringify(a.voltages) !== JSON.stringify(b.voltages) : a[key] !== b[key]
     )
@@ -62,6 +67,7 @@ const SWITCH_DIGITAL_TYPES: ReadonlySet<string> = new Set([
   'vdd',
   'ground',
   'clockSource',
+  'port',
 ]);
 
 /**
@@ -82,40 +88,41 @@ export function simulate(
   // gate circuits behave exactly as before (analog types evaluate to 0 there).
   const result = runSimulation(nodes, edges);
 
+  const opened = openAll({ nodes, edges });
+  const circuit = electricalCircuit(opened.nodes, opened.edges);
+
   // Drop the last solve's readings: only a part solved below gets new ones.
-  let hasAnalogParts = false;
-  let hasUnmodelledParts = false;
   for (const node of result) {
-    const isAnalog = ANALOG_TYPES.has(node.type ?? '');
-    if (isAnalog) hasAnalogParts = true;
-    if (isAnalog || node.type === 'hardware') {
+    if (ANALOG_TYPES.has(node.type ?? '') || node.type === 'hardware' || node.type === 'customComponent') {
       for (const key of READINGS) delete node.data[key];
     }
-    if (PARTS_WITHOUT_MODEL.has(node.type ?? '')) hasUnmodelledParts = true;
   }
+  const byId = new Map(result.map((node) => [node.id, node]));
+  /** Flag a part that has no answer, or the element it is inside of. */
+  const flag = (id: string, warning: string): void => {
+    const node = byId.get(opened.ownerOf.get(id) ?? id);
+    if (node) Object.assign(node.data, { simWarning: warning, notSimulated: true });
+  };
 
   // An island needs an analog part to be solved or receive a mixed warning.
-  if (!hasAnalogParts && !hasUnmodelledParts) return result;
+  const isAnalog = ({ type }: DigiNode): boolean => ANALOG_TYPES.has(type ?? '');
+  const isUnmodelled = ({ type }: DigiNode): boolean => PARTS_WITHOUT_MODEL.has(type ?? '');
+  if (!circuit.nodes.some((node) => isAnalog(node) || isUnmodelled(node))) return result;
 
-  const byId = new Map(result.map((node) => [node.id, node]));
-  for (const island of partitionIslands(nodes, electricalEdges(nodes, edges))) {
-    const unmodelled = island.nodes.find(({ type }) => PARTS_WITHOUT_MODEL.has(type ?? ''));
+  const voltages = new Map<string, Record<string, number>>();
+  for (const island of partitionIslands(circuit.nodes, circuit.edges)) {
+    const unmodelled = island.nodes.find(isUnmodelled);
     if (unmodelled) {
       const reason = `Not simulated: this circuit has ${PARTS_WITHOUT_MODEL.get(unmodelled.type ?? '')}, which DigiSim cannot simulate yet`;
-      for (const { id, type } of island.nodes) {
-        const node = byId.get(id);
-        if (!node || !(ANALOG_TYPES.has(type ?? '') || PARTS_WITHOUT_MODEL.has(type ?? ''))) continue;
-        node.data.simWarning = reason;
-        node.data.notSimulated = true;
-      }
+      for (const node of island.nodes) if (isAnalog(node) || isUnmodelled(node)) flag(node.id, reason);
     } else if (island.kind === 'analog') {
-      const solved = solveAnalogIsland(island.nodes, island.edges, timeSeconds);
-      solved.forEach((outputs, nodeId) => {
+      solveAnalogIsland(island.nodes, island.edges, timeSeconds).forEach((outputs, nodeId) => {
+        if (outputs.unsolved) return flag(nodeId, `Not simulated: ${outputs.unsolved}`);
+        if (outputs.voltages) voltages.set(nodeId, outputs.voltages);
         const node = byId.get(nodeId);
-        if (!node) return;
-        if (outputs.unsolved) {
-          node.data.simWarning = `Not simulated: ${outputs.unsolved}`;
-          node.data.notSimulated = true;
+        if (!node) {
+          const owner = byId.get(opened.ownerOf.get(nodeId) ?? '');
+          if (owner && outputs.simWarning) owner.data.simWarning = outputs.simWarning;
           return;
         }
         node.data.current = outputs.current;
@@ -128,17 +135,30 @@ export function simulate(
         if (outputs.cdf) node.data.cdf = outputs.cdf;
       });
     } else if (island.mixed) {
-      for (const islandNode of island.nodes) {
-        const t = islandNode.type ?? '';
-        if (ANALOG_TYPES.has(t) && !SWITCH_DIGITAL_TYPES.has(t)) {
-          const node = byId.get(islandNode.id);
-          if (node) {
-            node.data.simWarning = MIXED_ISLAND_WARNING;
-            node.data.notSimulated = true;
-          }
-        }
+      for (const node of island.nodes) {
+        if (isAnalog(node) && !SWITCH_DIGITAL_TYPES.has(node.type ?? '')) flag(node.id, MIXED_ISLAND_WARNING);
       }
     }
   }
+  setPinVoltages(opened, voltages, byId);
   return result;
+}
+
+/**
+ * Give elements the solved voltage on each of their pins, for the probe.
+ * @param opened - The circuit with its elements opened up
+ * @param voltages - Solved voltages per part and terminal
+ * @param byId - Canvas parts to write to
+ */
+function setPinVoltages(opened: OpenedCircuit, voltages: Map<string, Record<string, number>>, byId: Map<string, DigiNode>): void {
+  if (opened.ownerOf.size === 0 || voltages.size === 0) return;
+  for (const { pins, junctions } of findNets(opened.nodes, opened.edges)) {
+    const volts = pins.map(({ nodeId, handle }) => voltages.get(nodeId)?.[terminalOf(handle)]).find((v) => v !== undefined);
+    if (volts === undefined) continue;
+    for (const id of junctions) {
+      const owner = opened.ownerOf.get(id);
+      const element = owner === undefined ? undefined : byId.get(owner);
+      if (element) element.data.voltages = { ...element.data.voltages, [id.slice(innerId(owner!, '').length)]: volts };
+    }
+  }
 }

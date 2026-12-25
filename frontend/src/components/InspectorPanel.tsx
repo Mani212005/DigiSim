@@ -5,7 +5,8 @@
  */
 
 import React, { useState } from 'react';
-import type { DigiNode, UpdateNodeData } from '../types';
+import { definitionOf, partName } from '../logic/library/elements';
+import type { DigiNode, ElementPin, UpdateNodeData } from '../types';
 import './InspectorPanel.css';
 
 export interface InspectorPanelProps {
@@ -48,7 +49,8 @@ const LOGIC_LEVELS: ReadonlyMap<unknown, string> = new Map<unknown, string>([
  * @param node - Inspected part
  * @returns Text for the readings row
  */
-function readingOf({ type, data }: DigiNode): string {
+function readingOf(node: DigiNode): string {
+  const { type, data } = node;
   const isLogic = !ALL_ANALOG_TYPES.has(type ?? '') || type === 'clockSource' || type === 'clock';
   if (isLogic) return LOGIC_LEVELS.get(data.value) ?? 'Not simulated';
   if (data.notSimulated) return 'Not simulated';
@@ -56,6 +58,15 @@ function readingOf({ type, data }: DigiNode): string {
   if ((type === 'vsource' || type === 'vdd') && data.param !== undefined) return `${data.param.toFixed(2)} V`;
   if (type === 'ground') return '0.00 V';
   return 'Not simulated';
+}
+
+/** The reading on one pin of an element: a voltage among analog parts, otherwise the level it drives. */
+function pinReading({ data }: DigiNode, { id, type }: ElementPin): string {
+  const volts = data.voltages?.[id];
+  if (volts !== undefined) return `${volts.toFixed(2)} V`;
+  if (type === 'INPUT') return 'Input';
+  const levels = data.value;
+  return (typeof levels === 'object' && LOGIC_LEVELS.get(levels[id])) || 'Not simulated';
 }
 
 const InspectorPanel: React.FC<InspectorPanelProps> = ({
@@ -84,6 +95,7 @@ const InspectorPanel: React.FC<InspectorPanelProps> = ({
   };
 
   const isAnalog = ALL_ANALOG_TYPES.has(node.type ?? '');
+  const element = definitionOf(node);
 
   return (
     <aside
@@ -93,7 +105,7 @@ const InspectorPanel: React.FC<InspectorPanelProps> = ({
       <div className="inspector-header">
         <div className="header-title-group">
           <span className="hud-status-dot" />
-          <h3>{node.data?.label || (node.type ? node.type.toUpperCase() : 'UNKNOWN')}</h3>
+          <h3>{partName(node) || (node.type ? node.type.toUpperCase() : 'UNKNOWN')}</h3>
         </div>
         <div className="header-actions">
           <button
@@ -117,10 +129,19 @@ const InspectorPanel: React.FC<InspectorPanelProps> = ({
             <span className="info-label">Signal Type</span>
             <span className="info-value signal-type-badge">{isAnalog ? 'Analog' : 'Digital CMOS'}</span>
           </div>
-          <div className="info-row">
-            <span className="info-label">{isAnalog ? 'Voltage Across' : 'Logic Level'}</span>
-            <span className="info-value highlight">{readingOf(node)}</span>
-          </div>
+          {element ? (
+            element.pins.map((pin) => (
+              <div className="info-row" key={pin.id}>
+                <span className="info-label">{pin.label}</span>
+                <span className="info-value highlight">{pinReading(node, pin)}</span>
+              </div>
+            ))
+          ) : (
+            <div className="info-row">
+              <span className="info-label">{isAnalog ? 'Voltage Across' : 'Logic Level'}</span>
+              <span className="info-value highlight">{readingOf(node)}</span>
+            </div>
+          )}
           {node.data.detectionConfidence !== undefined && (
             <div className="info-row">
               <span className="info-label">Detection confidence</span>
@@ -136,16 +157,19 @@ const InspectorPanel: React.FC<InspectorPanelProps> = ({
         </div>
 
         <div className="inspector-section config-section">
-          <div className="form-group">
-            <label htmlFor="node-label-input">Label</label>
-            <input
-              id="node-label-input"
-              type="text"
-              value={node.data?.label || ''}
-              onChange={handleChange}
-              placeholder="Component Label"
-            />
-          </div>
+          {/* An element is renamed in My Library, for all its copies. */}
+          {!element && (
+            <div className="form-group">
+              <label htmlFor="node-label-input">Label</label>
+              <input
+                id="node-label-input"
+                type="text"
+                value={node.data?.label || ''}
+                onChange={handleChange}
+                placeholder="Component Label"
+              />
+            </div>
+          )}
 
           {(node.type === 'vsource' || node.type === 'vdd') && (
             <div className="form-group">

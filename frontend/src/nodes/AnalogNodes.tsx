@@ -96,6 +96,23 @@ export function SupplyNode({ id, data, updateNodeData }: AnalogNodeProps): React
 }
 
 /**
+ * A pin of an element as seen from inside, for signals that go both ways.
+ */
+export function PortNode({ data }: HardwareNodeProps): React.ReactElement {
+  return (
+    <AnalogShell
+      data={data}
+      terminals={[{ terminal: 'port', side: 'right' }]}
+      glyph={
+        <svg width="36" height="20" viewBox="0 0 36 20" aria-hidden="true">
+          <path d="M8 2H28L35 10L28 18H8L1 10Z" fill="none" />
+        </svg>
+      }
+    />
+  );
+}
+
+/**
  * Ground reference node (single terminal, defines 0V for its island).
  */
 export function GroundNode({ data }: HardwareNodeProps): React.ReactElement {

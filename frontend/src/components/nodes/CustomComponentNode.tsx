@@ -1,90 +1,66 @@
 /**
  * @file CustomComponentNode.tsx
- * @description ReactFlow node component for rendering custom subcircuit instances.
+ * @description One of the user's own elements on the canvas. Double-click looks inside.
  */
 
-import React from 'react';
-import { Handle, Position } from 'reactflow';
+import React, { useEffect } from 'react';
+import { Handle, Position, useUpdateNodeInternals } from 'reactflow';
 import type { NodeProps } from 'reactflow';
+import { openElement } from '../../hooks/useCellNavigation';
 import { useLibraryElements } from '../../hooks/useLibraryElements';
+import { pinPosition } from '../../logic/library/elementSymbol';
 import { findElement } from '../../logic/library/personalLibrary';
-import type { NodeData } from '../../types/index';
-import './CustomComponentNode.css';
+import type { ElementPin, NodeData } from '../../types';
+import ElementSymbol from '../ElementSymbol';
 
-export interface CustomComponentNodeProps extends NodeProps<NodeData> {
-}
-
-const getPosition = (side: string): Position => {
-  switch (side) {
-    case 'LEFT': return Position.Left;
-    case 'RIGHT': return Position.Right;
-    case 'TOP': return Position.Top;
-    case 'BOTTOM': return Position.Bottom;
-    default: return Position.Left;
-  }
+const POSITION: Record<ElementPin['side'], Position> = {
+  LEFT: Position.Left,
+  RIGHT: Position.Right,
+  TOP: Position.Top,
+  BOTTOM: Position.Bottom,
 };
 
-export default function CustomComponentNode({ id, data }: CustomComponentNodeProps) {
+/**
+ * A placed element with a connection point for each pin.
+ * @param props - Node id and data
+ * @returns The element as the library has it now
+ */
+export default function CustomComponentNode({ id, data }: NodeProps<NodeData>): React.ReactElement {
   useLibraryElements();
-  const def = findElement(data.subcircuitRef);
+  const element = findElement(data.subcircuitRef);
 
-  if (!def) {
-    return (
-      <div className="custom-component-node missing">
-        <div>Missing Definition</div>
-        <div>{data.label || 'Unknown'}</div>
-      </div>
-    );
+  // ReactFlow measures the connection points once, so it has to hear when they move.
+  const updateNodeInternals = useUpdateNodeInternals();
+  useEffect(() => updateNodeInternals(id), [id, element, updateNodeInternals]);
+
+  if (!element) {
+    return <div className="element-missing">{data.label}: this browser does not have this element.</div>;
   }
-
   return (
-    <div className={`custom-component-node shape-${def.symbolShape?.toLowerCase() || 'rectangle'}`} onDoubleClick={(e) => {
-      e.stopPropagation();
-      const event = new CustomEvent('digisim:drilldown_digital', {
-        detail: { componentId: def.id, nodeId: id },
-        bubbles: true,
-      });
-      window.dispatchEvent(event);
-    }}>
-      <div className="custom-component-header">
-        <span className="custom-component-name">{def.name}</span>
-      </div>
-
-      {def.pins.map((pin) => {
-        const pos = getPosition(pin.side);
-        // Spread same-side pins along the edge so every pin is wireable
-        // (two LEFT inputs otherwise stack exactly on top of each other).
-        const sidePins = def.pins.filter((p) => p.side === pin.side);
-        const sideIndex = sidePins.findIndex((p) => p.id === pin.id);
-        const spread = `${((sideIndex + 1) / (sidePins.length + 1)) * 100}%`;
-        const pinOffset =
-          pin.side === 'LEFT' || pin.side === 'RIGHT' ? { top: spread } : { left: spread };
-        return (
-          <React.Fragment key={pin.id}>
-            {pin.type !== 'OUTPUT' && (
-              <Handle
-                type="target"
-                id={`t:${pin.id}`}
-                position={pos}
-                className="custom-pin"
-                style={pinOffset}
-              />
-            )}
-            {pin.type !== 'INPUT' && (
-              <Handle
-                type="source"
-                id={`s:${pin.id}`}
-                position={pos}
-                className="custom-pin"
-                style={pinOffset}
-              />
-            )}
-            <span className={`pin-label pin-label-${pin.side.toLowerCase()}`} data-id={pin.id}>
-              {pin.label}
-            </span>
-          </React.Fragment>
-        );
-      })}
+    <div
+      title={data.simWarning ?? 'Double-click to look inside'}
+      onDoubleClick={(event) => {
+        event.stopPropagation();
+        openElement(element.id);
+      }}
+    >
+      <ElementSymbol element={element}>
+        {element.pins.map((pin) => {
+          const { x, y } = pinPosition(element, pin);
+          const isUpright = pin.side === 'LEFT' || pin.side === 'RIGHT';
+          const handle = {
+            position: POSITION[pin.side],
+            className: 'element-symbol__handle',
+            style: isUpright ? { top: y } : { left: x },
+          };
+          return (
+            <React.Fragment key={pin.id}>
+              {pin.type !== 'OUTPUT' && <Handle type="target" id={`t:${pin.id}`} {...handle} />}
+              {pin.type !== 'INPUT' && <Handle type="source" id={`s:${pin.id}`} {...handle} />}
+            </React.Fragment>
+          );
+        })}
+      </ElementSymbol>
     </div>
   );
 }

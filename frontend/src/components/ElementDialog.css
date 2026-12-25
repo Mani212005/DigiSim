@@ -1,0 +1,94 @@
+.element-dialog.review-card {
+  width: min(760px, 94vw);
+  max-width: none;
+  max-height: 90vh;
+  overflow-y: auto;
+  font-size: 14px;
+}
+.element-dialog .review-actions {
+  align-items: center;
+  margin-top: 16px;
+}
+.element-dialog__columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 24px;
+}
+.element-dialog__name {
+  display: grid;
+  gap: 4px;
+}
+.element-dialog fieldset {
+  margin: 16px 0 0;
+  padding: 0;
+  border: 0;
+}
+.element-dialog fieldset > label {
+  margin-right: 16px;
+}
+.element-dialog legend,
+.element-dialog figcaption,
+.element-dialog th {
+  padding: 0 8px 4px 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+}
+.element-dialog td {
+  padding: 3px 8px 3px 0;
+  white-space: nowrap;
+}
+.element-dialog td input:not([type='checkbox']) {
+  width: 100%;
+  min-width: 80px;
+}
+.element-dialog input:not([type='checkbox'], [type='radio']),
+.element-dialog select,
+.element-dialog td button {
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border: 1px solid #475569;
+  border-radius: 4px;
+  background: #0f172a;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+}
+.element-dialog td button + button {
+  margin-left: 4px;
+}
+.element-dialog td button {
+  cursor: pointer;
+}
+.element-dialog :disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+.element-dialog figure {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+.element-dialog__preview {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 160px;
+  padding: 16px;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  overflow: auto;
+}
+.element-dialog__problem {
+  flex: 1;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+@media (max-width: 640px) {
+  .element-dialog__columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -22,7 +22,8 @@ function SelectionToolbar({
   viewport,
   onDelete,
   onDuplicate,
-  onPackage,
+  onCombine,
+  onOpen,
 }: SelectionToolbarProps): React.ReactElement | null {
   if (anchorNodes.length < 1) return null;
 
@@ -38,7 +39,8 @@ function SelectionToolbar({
       aria-label="Selection actions"
       style={{ '--x': `${screenX}px`, top: Math.max(8, screenY - HEIGHT) } as React.CSSProperties}
     >
-      {onPackage && <button onClick={onPackage}>Combine</button>}
+      {onCombine && <button onClick={onCombine}>Combine</button>}
+      {onOpen && <button onClick={onOpen}>Open</button>}
       {onDuplicate && <button onClick={onDuplicate}>Duplicate</button>}
       <button onClick={onDelete}>Delete</button>
     </div>

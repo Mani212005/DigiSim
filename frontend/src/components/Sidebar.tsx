@@ -11,7 +11,7 @@ import './Sidebar.css';
 import { ComponentLibraryPanel } from './ComponentLibraryPanel';
 
 import { COMPONENT_TOOLTIP_DATA, ComponentTooltipInfo } from './palette/componentTooltipData';
-import type { SidebarView } from '../types';
+import type { PartsTab, SidebarView } from '../types';
 
 interface SidebarProps {
   sidebarOpen: boolean;
@@ -20,6 +20,8 @@ interface SidebarProps {
   sidebarWidth: number;
   sidebarView: SidebarView;
   setSidebarView: (view: SidebarView) => void;
+  partsTab: PartsTab;
+  setPartsTab: (tab: PartsTab) => void;
   setSidebarPinned: (pinned: boolean) => void;
   setSidebarPeek: (peek: boolean) => void;
   setSidebarOpen: React.Dispatch<React.SetStateAction<boolean>>;
@@ -248,6 +250,8 @@ export default function Sidebar({
   sidebarWidth,
   sidebarView,
   setSidebarView,
+  partsTab,
+  setPartsTab,
   setSidebarPinned,
   setSidebarPeek,
   setSidebarOpen,
@@ -260,8 +264,6 @@ export default function Sidebar({
   clearCanvas,
   startSidebarResize,
 }: SidebarProps): React.ReactElement {
-  const [activeTab, setActiveTab] = useState<'silicon' | 'passives' | 'logic' | 'custom'>('silicon');
-
   return (
     <>
       <button
@@ -354,25 +356,25 @@ export default function Sidebar({
             <div className="sidebar-header">
               <div className="segment-control">
                 <button
-                  className={`segment-tab ${activeTab === 'silicon' ? 'active' : ''}`}
-                  onClick={() => setActiveTab('silicon')}
+                  className={`segment-tab ${partsTab === 'silicon' ? 'active' : ''}`}
+                  onClick={() => setPartsTab('silicon')}
                 >
                   Transistors
                 </button>
                 <button
-                  className={`segment-tab ${activeTab === 'passives' ? 'active' : ''}`}
-                  onClick={() => setActiveTab('passives')}
+                  className={`segment-tab ${partsTab === 'passives' ? 'active' : ''}`}
+                  onClick={() => setPartsTab('passives')}
                 >
                   Passives & Ref
                 </button>
                 <button
-                  className={`segment-tab ${activeTab === 'logic' ? 'active' : ''}`}
-                  onClick={() => setActiveTab('logic')}
+                  className={`segment-tab ${partsTab === 'logic' ? 'active' : ''}`}
+                  onClick={() => setPartsTab('logic')}
                 >
                   Digital I/O</button>
                 <button
-                  className={`segment-tab ${activeTab === 'custom' ? 'active' : ''}`}
-                  onClick={() => setActiveTab('custom')}
+                  className={`segment-tab ${partsTab === 'custom' ? 'active' : ''}`}
+                  onClick={() => setPartsTab('custom')}
                 >
                   My Library
                 </button>
@@ -380,8 +382,8 @@ export default function Sidebar({
             </div>
 
             <div className="sidebar-content">
-              {(activeTab === 'silicon' || activeTab === 'passives') &&
-                PART_SECTIONS[activeTab].map(({ title, types }) => (
+              {(partsTab === 'silicon' || partsTab === 'passives') &&
+                PART_SECTIONS[partsTab].map(({ title, types }) => (
                   <Accordion key={title} title={title}>
                     {types.map((type) => {
                       const part = analogPalette.find((entry) => entry.type === type);
@@ -391,14 +393,14 @@ export default function Sidebar({
                 ))}
 
               {/* Tab 3: Digital Standard Cells & I/O */}
-              {activeTab === 'custom' && (
+              {partsTab === 'custom' && (
                 <ComponentLibraryPanel 
                   onPaletteDragStart={onPaletteDragStart} 
                   addNode={(type, label, ref) => addNode(type, label, undefined, { subcircuitRef: ref })} 
                 />
               )}
 
-              {activeTab === 'logic' && (
+              {partsTab === 'logic' && (
                 <>
                   <Accordion title="Digital I/O Terminals">
                     <PartChip type="input" label="Input" {...{ onPaletteDragStart, addNode }} />

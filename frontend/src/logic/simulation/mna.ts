@@ -61,6 +61,7 @@ const TERMINALS: Record<string, string[]> = {
   analogSwitch: ['a', 'b'],
   potentiometer: ['a', 'b'],
   ground: ['gnd'],
+  port: ['port'],
   nmos: ['d', 'g', 's', 'b'],
   pmos: ['s', 'g', 'd', 'b'],
 };

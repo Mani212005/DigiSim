@@ -35,23 +35,25 @@ import { useIsTouch } from './hooks/useIsTouch';
 import { ANALOG_DEFAULT_DATA } from './logic/analogDefaults';
 
 import { useNodeTypes } from './hooks/useNodeTypes';
+import { useCellNavigation, openElement } from './hooks/useCellNavigation';
 import { useCircuitHistory } from './hooks/useCircuitHistory';
+import { useCombine } from './hooks/useCombine';
+import { useLibraryElements } from './hooks/useLibraryElements';
 import { useWiring } from './hooks/useWiring';
 import { drawnWires } from './components/canvas/drawnWires';
 import { WireEdge } from './components/canvas/WireEdge';
 import { WireGuide } from './components/canvas/WireGuide';
 import { newId, reserveIds } from './logic/circuitIds';
 import { duplicate, remove, settleJunctions } from './logic/wiring/editWires';
+import { ELEMENT, dropLostWires } from './logic/library/elements';
 import { isJunction } from './logic/wiring/pins';
 import { changePart, unifySupplies } from './logic/wiring/supplies';
-
-import { CellRegistry } from './logic/hierarchy/CellRegistry';
 
 import { useLogicSimulation } from './hooks/useLogicSimulation';
 import { readingsDiffer } from './logic/simulation';
 import { useAuth } from './hooks/useAuth';
 import { useLibrary } from './hooks/useLibrary';
-import { PackageSubcircuitModal } from './components/PackageSubcircuitModal';
+import ElementPath from './components/ElementPath';
 
 import TerminalPanel from './components/TerminalPanel';
 import NetlistPanel from './components/NetlistPanel';
@@ -72,7 +74,7 @@ import ComponentPropertiesModal from './components/hud/ComponentPropertiesModal'
 import { exportNetlist, placeNetlist } from './logic/netlistIO';
 import { downloadGerberFile } from './logic/gerberExport';
 import { downloadSpiceNetlist, downloadSpectreNetlist } from './logic/simulation/netlistSpice';
-import { findElement, removeShippedCells, saveElements } from './logic/library/personalLibrary';
+import { adoptElements, removeShippedCells } from './logic/library/personalLibrary';
 import {
   readDraft,
   readLastProject,
@@ -87,11 +89,11 @@ import type { TechNode } from './types/pdk';
 import type {
   ActiveProject,
   CanvasDropPayload,
-  CustomComponentDefinition,
   DigiEdge,
   DigiNode,
   LibraryComponent,
   NetlistImportPayload,
+  PartsTab,
   ProjectFolder,
   ProjectState,
   SampleCircuit,
@@ -123,12 +125,9 @@ const RETRY_MS = 8000;
 /** How often the canvas is kept in this browser while no project is open. */
 const DRAFT_MS = 400;
 
-/** Shown when an edit is attempted while viewing the inside of a cell. */
+/** Shown when an edit is attempted while viewing the inside of a ready-made cell. */
 const CELL_READ_ONLY_MESSAGE =
-  'Cell views are read-only: edits inside a cell are not saved, but simulation controls stay live. Go back to the Top Level Canvas to edit.';
-
-/** One level of cell navigation: the canvas that was showing before entering the cell. */
-type HierarchyLevel = { label: string; cellName: string; nodes: DigiNode[]; edges: DigiEdge[] };
+  'A ready-made cell cannot be changed. You can try its inputs and switches. Go back to the main circuit to edit.';
 
 /** Values that change by using a circuit, not by editing it: they work inside a cell and are not undone. */
 const USED_NOT_EDITED: ReadonlySet<string> = new Set(['value', 'closed', 'percent', 'imageId']);
@@ -176,30 +175,23 @@ function App(): React.ReactElement {
     if (kept) reserveIds(kept);
     return kept;
   });
-  // Raw canvas setters: only navigation (entering/leaving cells), simulation
+  // Raw canvas setters: only navigation (opening and leaving elements), simulation
   // results and stimulus, and whole-project replacement may use these directly.
-  // Every edit goes through the guarded setNodes/setEdges below, or checks
+  // Every edit goes through the guarded setNodes below, or checks
   // refuseCellEdit itself before writing (DigiCopilot auto-arrange).
   const [nodes, setCanvasNodes, applyNodeChanges] = useNodesState(draft?.nodes ?? initialNodes);
   const [edges, setCanvasEdges, applyEdgeChanges] = useEdgesState(draft?.edges ?? initialEdges);
   const [notice, setNotice] = useState<string | null>(null);
 
-  // Cell navigation. Each entry is the canvas shown before entering a cell, so
-  // the first entry is always the root circuit: the one a project saves.
-  const [hierarchyStack, setHierarchyStack] = useState<HierarchyLevel[]>([]);
-  const inCell = hierarchyStack.length > 0;
-  const inCellRef = useRef(inCell);
-  inCellRef.current = inCell;
-  const rootNodes = inCell ? hierarchyStack[0].nodes : nodes;
-  const rootEdges = inCell ? hierarchyStack[0].edges : edges;
-
+  /** Whether the canvas shows the inside of a ready-made cell. */
+  const readOnlyRef = useRef(false);
   /**
-   * Refuse an edit while a cell is open: its insides are a read-only view that
-   * is never written back, so accepting the edit would silently drop it later.
+   * Refuse an edit inside a ready-made cell: it is never written back, so
+   * accepting the edit would silently drop it later.
    * @returns True when the edit was refused
    */
   const refuseCellEdit = useCallback((): boolean => {
-    if (!inCellRef.current) return false;
+    if (!readOnlyRef.current) return false;
     setNotice(CELL_READ_ONLY_MESSAGE);
     return true;
   }, []);
@@ -210,15 +202,9 @@ function App(): React.ReactElement {
     },
     [refuseCellEdit, setCanvasNodes]
   );
-  const setEdges = useCallback<typeof setCanvasEdges>(
-    (update) => {
-      if (!refuseCellEdit()) setCanvasEdges(update);
-    },
-    [refuseCellEdit, setCanvasEdges]
-  );
   const onNodesChange = useCallback(
     (changes: NodeChange[]) => {
-      if (inCellRef.current) {
+      if (readOnlyRef.current) {
         const viewOnly = changes.filter(isViewOnlyChange);
         if (viewOnly.length < changes.length) refuseCellEdit();
         if (viewOnly.length > 0) applyNodeChanges(viewOnly);
@@ -230,7 +216,7 @@ function App(): React.ReactElement {
   );
   const onEdgesChange = useCallback(
     (changes: EdgeChange[]) => {
-      if (inCellRef.current) {
+      if (readOnlyRef.current) {
         const viewOnly = changes.filter(isViewOnlyChange);
         if (viewOnly.length < changes.length) refuseCellEdit();
         if (viewOnly.length > 0) applyEdgeChanges(viewOnly);
@@ -241,15 +227,45 @@ function App(): React.ReactElement {
     [applyEdgeChanges, refuseCellEdit]
   );
 
-  /** Leave any open cell and show the root circuit again. */
-  const exitToRoot = useCallback(() => {
-    if (hierarchyStack.length === 0) return;
-    setCanvasNodes(hierarchyStack[0].nodes);
-    setCanvasEdges(hierarchyStack[0].edges);
-    setHierarchyStack([]);
-  }, [hierarchyStack, setCanvasNodes, setCanvasEdges]);
-
   const [rfInstance, setRfInstance] = useState<ReactFlowInstance | null>(null);
+  const flowRef = useRef(rfInstance);
+  flowRef.current = rfInstance;
+  /** Show the whole circuit, once it is drawn. */
+  const fitCanvas = useCallback(() => {
+    setTimeout(() => flowRef.current?.fitView({ padding: 0.15 }), 60);
+  }, []);
+
+  /** The canvas as last rendered: the main circuit, or the inside of an open element. */
+  const canvasCircuit = useRef<ProjectState>({ nodes, edges });
+  canvasCircuit.current = { nodes, edges };
+  const replaceCircuit = useCallback(
+    (circuit: ProjectState) => {
+      reserveIds(circuit);
+      setCanvasNodes(circuit.nodes);
+      // An element may have lost a pin since the circuit was stored or remembered for undo.
+      setCanvasEdges(dropLostWires(circuit).edges);
+    },
+    [setCanvasNodes, setCanvasEdges]
+  );
+  const history = useCircuitHistory(canvasCircuit, replaceCircuit);
+  const { checkpoint, undo, redo, reset: resetHistory, canUndo, canRedo } = history;
+  const showLevel = useCallback(
+    (circuit: ProjectState) => {
+      replaceCircuit(circuit);
+      fitCanvas();
+    },
+    [replaceCircuit, fitCanvas]
+  );
+  const { path, isReadOnly, root, leaveTo, store: storeOpenElement, wouldContainItself } = useCellNavigation({
+    circuit: canvasCircuit,
+    history,
+    show: showLevel,
+    onProblem: setNotice,
+  });
+  readOnlyRef.current = isReadOnly;
+  const rootNodes = root?.nodes ?? nodes;
+  const rootEdges = root?.edges ?? edges;
+  const libraryElements = useLibraryElements();
 
   useEffect(() => {
     if (!screenshotCapture || !rfInstance) return;
@@ -272,6 +288,7 @@ function App(): React.ReactElement {
   const [sidebarPeek, setSidebarPeek] = useState(false);
   const [sidebarWidth, setSidebarWidth] = useState(250);
   const [sidebarView, setSidebarView] = useState<SidebarView>('menu');
+  const [partsTab, setPartsTab] = useState<PartsTab>('silicon');
   const sidebarPeekTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [terminalOpen, setTerminalOpen] = useState(false);
   // On a phone the netlist covers the canvas, so it starts closed there.
@@ -286,7 +303,6 @@ function App(): React.ReactElement {
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [hotkeyCheatsheetOpen, setHotkeyCheatsheetOpen] = useState(false);
   const [propModalOpen, setPropModalOpen] = useState(false);
-  const [packageNodes, setPackageNodes] = useState<DigiNode[] | null>(null);
   const [selectedPropNode, setSelectedPropNode] = useState<DigiNode | null>(null);
   const [exportDropdownOpen, setExportDropdownOpen] = useState(false);
   const [activeMenu, setActiveMenu] = useState<'file' | 'simulate' | 'tools' | 'help' | null>(null);
@@ -298,8 +314,8 @@ function App(): React.ReactElement {
 
   /**
    * Ask before an action replaces the whole circuit of an open project, then
-   * leave any open cell so the replacement lands on the root circuit. Callers
-   * write the replacement with the raw canvas setters.
+   * leave any open element so the replacement lands on the main circuit, as a step
+   * that undo takes back. Callers write the replacement with the raw canvas setters.
    * @param action - What is about to replace the circuit, e.g. "Loading an example"
    * @returns False when the user chose to keep the project unchanged
    */
@@ -314,25 +330,13 @@ function App(): React.ReactElement {
       ) {
         return false;
       }
-      setHierarchyStack([]);
+      checkpoint(leaveTo(0));
       return true;
     },
-    [activeProject, rootNodes.length]
+    [activeProject, rootNodes.length, checkpoint, leaveTo]
   );
 
-  /** The canvas as last rendered: the root circuit, or the inside of an open cell. */
-  const canvasCircuit = useRef<ProjectState>({ nodes, edges });
-  canvasCircuit.current = { nodes, edges };
-  const replaceCircuit = useCallback(
-    (circuit: ProjectState) => {
-      reserveIds(circuit);
-      setNodes(circuit.nodes);
-      setEdges(circuit.edges);
-    },
-    [setNodes, setEdges]
-  );
-  const { checkpoint, undo, redo, reset: resetHistory, canUndo, canRedo } = useCircuitHistory(canvasCircuit, replaceCircuit);
-  /** Change the circuit as one step that undo takes back. A cell view cannot be edited. */
+  /** Change the circuit as one step that undo takes back. A ready-made cell cannot be edited. */
   const editCircuit = useCallback(
     (circuit: ProjectState) => {
       if (refuseCellEdit()) return;
@@ -380,21 +384,6 @@ function App(): React.ReactElement {
     downloadGerberFile(nodes, edges, name);
     setExportDropdownOpen(false);
   }, [nodes, edges, activeProject]);
-
-  useEffect(() => {
-    const handleDrilldown = (e: Event) => {
-      const customEvent = e as CustomEvent;
-      const { componentId } = customEvent.detail;
-      
-      const def = findElement(componentId);
-      if (!def) return;
-      setHierarchyStack((s) => [...s, { label: def.name, cellName: def.name, nodes, edges }]);
-      setCanvasNodes(def.subcircuit.nodes);
-      setCanvasEdges(def.subcircuit.edges);
-    };
-    window.addEventListener('digisim:drilldown_digital', handleDrilldown);
-    return () => window.removeEventListener('digisim:drilldown_digital', handleDrilldown);
-  }, [nodes, edges, setCanvasNodes, setCanvasEdges]);
 
   useEffect(() => {
     const handleOpenProps = (e: Event) => {
@@ -453,12 +442,9 @@ function App(): React.ReactElement {
       setCanvasNodes(newNodes);
       setCanvasEdges(newEdges);
       setGalleryOpen(false);
-
-      setTimeout(() => {
-        rfInstance?.fitView({ padding: 0.15 });
-      }, 60);
+      fitCanvas();
     },
-    [rfInstance, setCanvasNodes, setCanvasEdges, confirmReplaceRoot]
+    [fitCanvas, setCanvasNodes, setCanvasEdges, confirmReplaceRoot]
   );
 
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
@@ -479,65 +465,9 @@ function App(): React.ReactElement {
   const isTouch = useIsTouch();
   const { simulateCircuit } = useLogicSimulation();
 
-  const handleDrillDown = useCallback(
-    (cellName: string, params: Record<string, number | string>) => {
-      const instantiated = CellRegistry.instantiateSchematic(cellName, params, `sub_${Date.now()}`);
-      if (instantiated.nodes.length === 0) {
-        alert(`No schematic view found for cell '${cellName}'.`);
-        return;
-      }
-      setHierarchyStack((prev) => [
-        ...prev,
-        { label: cellName, cellName, nodes, edges },
-      ]);
-      setCanvasNodes(instantiated.nodes);
-      setCanvasEdges(instantiated.edges);
-      setTimeout(() => rfInstance?.fitView({ padding: 0.15 }), 60);
-    },
-    [nodes, edges, setCanvasNodes, setCanvasEdges, rfInstance]
-  );
-
-
-
-  useEffect(() => {
-    const onCustomDrillDown = (e: Event) => {
-      const detail = (e as CustomEvent).detail;
-      if (detail && detail.cellName) {
-        handleDrillDown(detail.cellName, detail.params || {});
-      }
-    };
-    window.addEventListener('digisim:drilldown', onCustomDrillDown);
-    return () => window.removeEventListener('digisim:drilldown', onCustomDrillDown);
-  }, [handleDrillDown]);
-
-  const handlePopHierarchy = useCallback(() => {
-    if (hierarchyStack.length === 0) return;
-    const previous = hierarchyStack[hierarchyStack.length - 1];
-    setHierarchyStack((prev) => prev.slice(0, prev.length - 1));
-    setCanvasNodes(previous.nodes);
-    setCanvasEdges(previous.edges);
-    setTimeout(() => rfInstance?.fitView({ padding: 0.15 }), 60);
-  }, [hierarchyStack, setCanvasNodes, setCanvasEdges, rfInstance]);
-
-  /**
-   * Store a packaged component in the personal library.
-   * @param def - Custom component definition to save
-   */
-  const handleSaveCustomComponent = useCallback((def: CustomComponentDefinition) => {
-    // Keep only wires fully inside the packaged selection so reused
-    // cells simulate standalone (external canvas wires stay outside).
-    const keptIds = new Set(def.subcircuit.nodes.map((n) => n.id));
-    const kept = def.subcircuit.edges.filter((e) => keptIds.has(e.source) && keptIds.has(e.target));
-    if (!saveElements([{ ...def, subcircuit: { nodes: def.subcircuit.nodes, edges: kept } }])) {
-      setNotice('This browser could not store the element. Free some space and try again.');
-    }
-  }, []);
-
   useEffect(removeShippedCells, []);
 
   // Load the shared component library once for the placement palette.
-
-
   useEffect(() => {
     libraryApi
       .list()
@@ -601,16 +531,20 @@ function App(): React.ReactElement {
       extraData?: Record<string, unknown>
     ) => {
       if (refuseCellEdit()) return;
-      checkpoint();
       const newNode: DigiNode = {
         id: newId(),
         position: position || { x: 120 + Math.random() * 200, y: 80 + Math.random() * 220 },
         data: { label, value: 0, ...ANALOG_DEFAULT_DATA[type], ...extraData },
         type,
       };
+      if (wouldContainItself(newNode)) {
+        setNotice('An element cannot contain itself.');
+        return;
+      }
+      checkpoint();
       setNodes((nds) => unifySupplies(nds.concat(newNode)));
     },
-    [setNodes, refuseCellEdit, checkpoint]
+    [setNodes, refuseCellEdit, checkpoint, wouldContainItself]
   );
 
   /**
@@ -712,8 +646,6 @@ function App(): React.ReactElement {
     URL.revokeObjectURL(url);
   }, [nodes, edges, activeProject]);
 
-  const canvasRef = useRef(rfInstance);
-  canvasRef.current = rfInstance;
   /** The root circuit as last rendered: the only thing ever saved. */
   const circuit = useRef<ProjectState>({ nodes: rootNodes, edges: rootEdges });
   circuit.current = { nodes: rootNodes, edges: rootEdges };
@@ -721,14 +653,12 @@ function App(): React.ReactElement {
   /** Put a whole document on the canvas. */
   const showCircuit = useCallback(
     (state: ProjectState) => {
-      setHierarchyStack([]);
+      leaveTo(0);
       resetHistory();
-      setCanvasNodes(state.nodes);
-      setCanvasEdges(state.edges);
-      reserveIds(state);
-      setTimeout(() => canvasRef.current?.fitView({ padding: 0.15 }), 60);
+      adoptElements(state.elements ?? []);
+      showLevel(state);
     },
-    [setCanvasNodes, setCanvasEdges, resetHistory]
+    [leaveTo, resetHistory, showLevel]
   );
 
   /**
@@ -740,6 +670,7 @@ function App(): React.ReactElement {
    */
   const saveProject = useCallback(
     async (project: ActiveProject, keepalive = false): Promise<void> => {
+      storeOpenElement();
       const state = toStoredCircuit(circuit.current.nodes, circuit.current.edges);
       const json = JSON.stringify(state);
       if (json === savedJson.current) return;
@@ -777,7 +708,7 @@ function App(): React.ReactElement {
         throw error;
       }
     },
-    [projectsApi, openSignIn]
+    [projectsApi, openSignIn, storeOpenElement]
   );
 
   /** Save now instead of waiting for the canvas to go quiet. */
@@ -907,8 +838,8 @@ function App(): React.ReactElement {
     }
   }, [activeProject, projectsApi, activateProject]);
 
-  // Debounced autosave of the root circuit while a project is open. Opening a cell
-  // only changes the view, never the root, so it saves nothing. Runs again after a
+  // Debounced autosave of the main circuit while a project is open. Opening an element
+  // only changes the view, so it saves nothing; editing it does. Runs again after a
   // failed save and after signing back in.
   useEffect(() => {
     if (!activeProject || !user || conflict) return undefined;
@@ -922,7 +853,7 @@ function App(): React.ReactElement {
     return () => {
       if (saveTimer.current) clearTimeout(saveTimer.current);
     };
-  }, [rootNodes, rootEdges, activeProject, user, conflict, saveAttempt, saveProject]);
+  }, [rootNodes, rootEdges, libraryElements, activeProject, user, conflict, saveAttempt, saveProject]);
 
   // Without a project, the canvas is kept in this browser. A steady timer, because
   // a running simulation changes the canvas too often to wait for quiet.
@@ -938,13 +869,14 @@ function App(): React.ReactElement {
         saveDraft(toStoredCircuit(circuit.current.nodes, circuit.current.edges));
       }
     }, DRAFT_MS);
-  }, [rootNodes, rootEdges, looseCanvas]);
+  }, [rootNodes, rootEdges, libraryElements, looseCanvas]);
 
   // Last chance to save when the tab closes, reloads or goes to the background.
   useEffect(() => {
     const onHide = (): void => {
       if (!activeProject) {
         if (looseCanvasRef.current) {
+          storeOpenElement();
           saveDraft(toStoredCircuit(circuit.current.nodes, circuit.current.edges));
         }
       } else if (!conflict) {
@@ -960,7 +892,7 @@ function App(): React.ReactElement {
       window.removeEventListener('pagehide', onHide);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [activeProject, conflict, saveProject]);
+  }, [activeProject, conflict, saveProject, storeOpenElement]);
 
   // A page that loads already signed in returns to the project that was open.
   // Signing in later leaves the canvas alone, so a guest keeps what they built,
@@ -987,12 +919,14 @@ function App(): React.ReactElement {
     (payload: NetlistImportPayload) => {
       setNetlistImportOpen(false);
       editCircuit(placeNetlist(canvasCircuit.current, payload, newId));
-      setTimeout(() => rfInstance?.fitView({ padding: 0.15 }), 60);
+      fitCanvas();
     },
-    [editCircuit, rfInstance]
+    [editCircuit, fitCanvas]
   );
 
   const selectedNodes = useMemo(() => nodes.filter((n) => n.selected), [nodes]);
+
+  const selectedParts = selectedNodes.filter((node) => !isJunction(node));
 
   const selectedEdges = useMemo(() => edges.filter((e) => e.selected), [edges]);
 
@@ -1010,12 +944,22 @@ function App(): React.ReactElement {
     editCircuit(duplicate(canvasCircuit.current, ids, { x: 48, y: 48 }, newId));
   }, [selectedNodes, editCircuit]);
 
+  const { combine, dialog: combineDialog } = useCombine({
+    circuit: canvasCircuit,
+    onEdit: editCircuit,
+    onStored: () => {
+      setSidebarView('library');
+      setPartsTab('custom');
+    },
+    onProblem: setNotice,
+  });
+
   const canvasElement = useRef<HTMLDivElement | null>(null);
   const { guide, onPointerDown, connection } = useWiring({
     canvas: canvasElement,
     flow: rfInstance,
     circuit: canvasCircuit,
-    enabled: !inCell,
+    enabled: !isReadOnly,
     onEdit: editCircuit,
   });
 
@@ -1089,8 +1033,8 @@ function App(): React.ReactElement {
           setCommandPaletteOpen(false);
         } else if (hotkeyCheatsheetOpen) {
           setHotkeyCheatsheetOpen(false);
-        } else if (hierarchyStack.length > 0) {
-          handlePopHierarchy();
+        } else if (path.length > 0) {
+          leaveTo(path.length - 1);
         }
       } else if (event.code === 'Space') {
         event.preventDefault();
@@ -1108,8 +1052,8 @@ function App(): React.ReactElement {
   }, [
     commandPaletteOpen,
     hotkeyCheatsheetOpen,
-    hierarchyStack.length,
-    handlePopHierarchy,
+    path.length,
+    leaveTo,
     undo,
     redo,
     duplicateSelection,
@@ -1180,11 +1124,15 @@ function App(): React.ReactElement {
   }, []);
 
   const clearCanvas = useCallback(() => {
+    // Inside an element of the user, only that element is cleared.
+    if (path.length > 0 && !isReadOnly) {
+      editCircuit({ nodes: [], edges: [] });
+      return;
+    }
     if (!confirmReplaceRoot('Clearing the canvas')) return;
-    checkpoint({ nodes: rootNodes, edges: rootEdges });
     setCanvasNodes([]);
     setCanvasEdges([]);
-  }, [setCanvasNodes, setCanvasEdges, confirmReplaceRoot, checkpoint, rootNodes, rootEdges]);
+  }, [setCanvasNodes, setCanvasEdges, confirmReplaceRoot, path.length, isReadOnly, editCircuit]);
 
   const liveEdges = useMemo(() => drawnWires(nodes, edges, guide?.edgeId), [nodes, edges, guide?.edgeId]);
 
@@ -1628,17 +1576,7 @@ function App(): React.ReactElement {
           onCancel={() => setNetlistImportOpen(false)}
         />
       )}
-      {packageNodes && (
-        <PackageSubcircuitModal
-          nodes={packageNodes}
-          edges={edges}
-          onClose={() => setPackageNodes(null)}
-          onSave={(def) => {
-            handleSaveCustomComponent(def);
-            setPackageNodes(null);
-          }}
-        />
-      )}
+      {combineDialog}
       {galleryOpen && (
         <CircuitGalleryModal
           open={galleryOpen}
@@ -1693,10 +1631,11 @@ function App(): React.ReactElement {
         onDrillDown={() => {
           const subckt = nodes.find((n) => n.selected && n.type === 'subckt');
           if (subckt) {
-            handleDrillDown(subckt.data.cellName || 'INVERTER', subckt.data.params || {});
+            const { cellName = 'INVERTER', params = {} } = subckt.data;
+            window.dispatchEvent(new CustomEvent('digisim:drilldown', { detail: { cellName, params } }));
           }
         }}
-        onPopHierarchy={handlePopHierarchy}
+        onPopHierarchy={() => leaveTo(path.length - 1)}
         onFitView={() => rfInstance?.fitView({ padding: 0.15 })}
         onClearCanvas={clearCanvas}
         onOpenHotkeyCheatsheet={() => setHotkeyCheatsheetOpen(true)}
@@ -1711,7 +1650,7 @@ function App(): React.ReactElement {
         onToggleWireMode={() => setWireMode((wm) => !wm)}
         onToggleProbeMode={() => setProbeMode((pm) => !pm)}
         onUndo={undo}
-        onPopHierarchy={handlePopHierarchy}
+        onPopHierarchy={() => leaveTo(path.length - 1)}
         onToggleTerminal={() => setTerminalOpen((open) => !open)}
       />
       <HotkeyFloatingTrigger onClick={() => setHotkeyCheatsheetOpen(true)} />
@@ -1723,6 +1662,8 @@ function App(): React.ReactElement {
           sidebarWidth={sidebarWidth}
           sidebarView={sidebarView}
           setSidebarView={setSidebarView}
+          partsTab={partsTab}
+          setPartsTab={setPartsTab}
           setSidebarPinned={setSidebarPinned}
           setSidebarPeek={setSidebarPeek}
           setSidebarOpen={setSidebarOpen}
@@ -1750,53 +1691,7 @@ function App(): React.ReactElement {
               </div>
             </div>
           )}
-          {hierarchyStack.length > 0 && (
-            <div
-              className="hierarchy-breadcrumb-bar"
-              style={{
-                padding: '6px 16px',
-                background: 'rgba(15, 23, 42, 0.96)',
-                borderBottom: '1px solid rgba(129, 140, 248, 0.3)',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '10px',
-                zIndex: 20,
-                fontSize: '0.8rem',
-                color: '#c7d2fe',
-              }}
-            >
-              <button
-                onClick={handlePopHierarchy}
-                className="btn"
-                style={{
-                  padding: '3px 10px',
-                  fontSize: '0.75rem',
-                  fontWeight: 600,
-                  background: 'linear-gradient(135deg, #4f46e5, #6366f1)',
-                  color: '#ffffff',
-                  border: 'none',
-                  borderRadius: '4px',
-                  cursor: 'pointer',
-                }}
-              >
-                ← Pop to Parent
-              </button>
-              <span style={{ color: '#94a3b8' }}>Hierarchy: Root</span>
-              {hierarchyStack.map((item, idx) => (
-                <React.Fragment key={idx}>
-                  <span style={{ color: '#64748b' }}>&gt;</span>
-                  <span style={{ fontWeight: 600, color: '#38bdf8' }}>{item.label}</span>
-                </React.Fragment>
-              ))}
-              <span
-                role="note"
-                title={CELL_READ_ONLY_MESSAGE}
-                style={{ marginLeft: 'auto', color: '#fbbf24', fontWeight: 600 }}
-              >
-                🔒 Read-only cell view · edits are not saved, simulation controls stay live
-              </span>
-            </div>
-          )}
+          <ElementPath path={path} isReadOnly={isReadOnly} onLeaveTo={leaveTo} />
           <CircuitHealthBar
             nodes={nodes}
             edges={edges}
@@ -1863,7 +1758,7 @@ function App(): React.ReactElement {
               🔍 Probe mode — tap to exit
             </button>
           )}
-          {!inCell && (
+          {!isReadOnly && (
             <SelectionToolbar
               anchorNodes={
                 selectedNodes.length > 0
@@ -1874,11 +1769,13 @@ function App(): React.ReactElement {
               onDelete={deleteSelection}
               {...(selectedNodes.length > 0 && {
                 onDuplicate: duplicateSelection,
-                onPackage: () => setPackageNodes(selectedNodes),
               })}
+              {...(selectedParts.length > 1 && { onCombine: () => combine(new Set(selectedNodes.map(({ id }) => id))) })}
+              {...(selectedParts.length === 1 &&
+                selectedParts[0].type === ELEMENT && { onOpen: () => openElement(selectedParts[0].data.subcircuitRef ?? '') })}
             />
           )}
-          {selectedNodes.length === 1 && !isJunction(selectedNodes[0]) && !inCell && (
+          {selectedNodes.length === 1 && selectedParts.length === 1 && !isReadOnly && (
             <InspectorPanel
               node={selectedNodes[0]}
               updateNodeData={updateNodeData}
@@ -1896,26 +1793,6 @@ function App(): React.ReactElement {
               <button className="detect-error-dismiss" aria-label="Dismiss" onClick={() => setNotice(null)}>
                 ✕
               </button>
-            </div>
-          )}
-
-          {hierarchyStack.length > 0 && (
-            <div className="hierarchy-breadcrumbs">
-              <span className="breadcrumb" onClick={() => {
-                exitToRoot();
-              }}>Top Level Canvas</span>
-              {hierarchyStack.map((level, i) => (
-                <React.Fragment key={level.cellName + i}>
-                  <span className="breadcrumb-separator"> {">"} </span>
-                  <span className="breadcrumb" onClick={() => {
-                    if (i === hierarchyStack.length - 1) return;
-                    const target = hierarchyStack[i + 1];
-                    setCanvasNodes(target.nodes);
-                    setCanvasEdges(target.edges);
-                    setHierarchyStack(hierarchyStack.slice(0, i + 1));
-                  }}>{level.label}</span>
-                </React.Fragment>
-              ))}
             </div>
           )}
 
@@ -1956,12 +1833,12 @@ function App(): React.ReactElement {
             selectionMode={SelectionMode.Partial}
             multiSelectionKeyCode={['Shift', 'Meta', 'Control']}
             deleteKeyCode={null} // The shortcuts delete, so that wires heal and undo works.
-            nodesDraggable={!inCell}
+            nodesDraggable={!isReadOnly}
             // Cell nodes are not draggable, so they lose ReactFlow's "nopan"
             // class and a double-click would zoom instead of reaching the
             // properties editor's read-only refusal.
-            zoomOnDoubleClick={!inCell}
-            nodesConnectable={!inCell}
+            zoomOnDoubleClick={!isReadOnly}
+            nodesConnectable={!isReadOnly}
             proOptions={{ hideAttribution: true }}
           >
             <MiniMap

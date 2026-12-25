@@ -45,6 +45,8 @@ export interface NodeData {
   detectionConfidence?: number;
   /** Logic level: 0 (LOW), 1 (HIGH), 'Z' (High-Z), or 'X' (Undefined). */
   value?: number | string | Record<string, number | string>;
+  /** Elements with latches or flip-flops inside: what these hold. */
+  memory?: ElementMemory;
   /** Hardware nodes only: pin layout copied from the library pin map. */
   pins?: LibraryPin[];
   /** Hardware nodes only: shared-library identity for this part. */
@@ -167,7 +169,10 @@ export type GlyphType =
   | 'xnor';
 
 /** Which page the toolbox sidebar is showing (menu = section picker). */
-export type SidebarView = 'menu' | 'gates' | 'analog' | 'library';
+export type SidebarView = 'menu' | 'library';
+
+/** Tabs of the parts list in the sidebar. */
+export type PartsTab = 'silicon' | 'passives' | 'logic' | 'custom';
 
 /** Drag payload carried from a sidebar chip to the canvas drop handler. */
 export type CanvasDropPayload =
@@ -258,7 +263,10 @@ export interface SelectionToolbarProps {
   onDelete: () => void;
   /** Left out when only wires are selected. */
   onDuplicate?: () => void;
-  onPackage?: () => void;
+  /** Only for two parts or more. */
+  onCombine?: () => void;
+  /** Only for one element: look inside. */
+  onOpen?: () => void;
 }
 
 /** Props for the full-screen camera capture modal. */
@@ -557,6 +565,8 @@ export interface NetlistPanelProps {
 export interface ProjectState {
   nodes: DigiNode[];
   edges: DigiEdge[];
+  /** Only in a stored circuit: the user's own elements it is built from, for another browser. */
+  elements?: CustomComponentDefinition[];
 }
 
 /** GET /projects/<id> response: folder metadata plus its saved circuit. */
@@ -835,7 +845,7 @@ export interface TransistorRegionSummary {
 /** Diagnostic issue detected by the Circuit Health monitor. */
 export interface CircuitHealthIssue {
   id: string;
-  type: 'floating_node' | 'floating_input' | 'untied_bulk' | 'overcurrent' | 'driver_conflict';
+  type: 'floating_node' | 'floating_input' | 'untied_bulk' | 'overcurrent' | 'driver_conflict' | 'missing_element';
   message: string;
   nodeId?: string;
   handleId?: string;
@@ -853,24 +863,35 @@ export interface CircuitHealthBarProps {
 
 
 
+/** State inside a placed element, by the id of the part that holds it. */
+export type ElementMemory = Record<string, Pick<NodeData, 'value' | 'memory'>>;
+
+/** A connection of a user's element. Its id is that of the symbol inside that it stands for. */
+export interface ElementPin {
+  id: string;
+  label: string;
+  type: 'INPUT' | 'OUTPUT' | 'BIDIRECTIONAL';
+  side: 'LEFT' | 'RIGHT' | 'TOP' | 'BOTTOM';
+  bitWidth?: number;
+}
+
+/** Outline of an element's symbol. */
+export type ElementShape = 'RECTANGLE' | 'DIP_CHIP' | 'TRIANGLE';
+
 /** Definition for user-created custom hierarchical components. */
 export interface CustomComponentDefinition {
   id: string;
   name: string;
   description?: string;
   category: string;
-  pins: {
-    id: string;
-    label: string;
-    type: 'INPUT' | 'OUTPUT' | 'BIDIRECTIONAL';
-    side: 'LEFT' | 'RIGHT' | 'TOP' | 'BOTTOM';
-    bitWidth?: number;
-  }[];
+  pins: ElementPin[];
   subcircuit: {
     nodes: DigiNode[];
     edges: DigiEdge[];
   };
-  symbolShape?: 'RECTANGLE' | 'DIP_CHIP' | 'QFP' | 'GATE_CUSTOM';
+  symbolShape?: ElementShape;
+  /** Taken out of My Library, but kept because circuits may still use it. */
+  deleted?: boolean;
   createdAt: string;
   updatedAt: string;
 }
