@@ -5,10 +5,11 @@
  * and 1-Click Auto-Fix for floating inputs and un-tied bulk substrate handles.
  */
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
+import { sameCircuitInputs, sameHealthNode, sameNodes, sameRegionNode } from '../../logic/circuitCompare';
 import { SHOWN_CYCLES_PER_SECOND } from '../../logic/simulation/clocks';
 import { partName, pinNode } from '../../logic/library/elements';
-import { findElement } from '../../logic/library/personalLibrary';
+import { getElementLookup, libraryVersion } from '../../logic/library/personalLibrary';
 import { electricalCircuit, findNets } from '../../logic/wiring/nets';
 import { pinRole } from '../../logic/wiring/pins';
 import type {
@@ -29,22 +30,24 @@ import './CircuitHealthBar.css';
  * @returns List of detected issues
  */
 export function detectCircuitIssues(canvasNodes: DigiNode[], canvasEdges: DigiEdge[]): CircuitHealthIssue[] {
+  const lookup = getElementLookup();
   const { nodes, edges } = electricalCircuit(canvasNodes, canvasEdges);
   const issues: CircuitHealthIssue[] = [];
 
   const targetEdges = new Map<string, Set<string>>();
-  for (const edge of edges) {
-    if (!targetEdges.has(edge.target)) {
-      targetEdges.set(edge.target, new Set());
-    }
-    const handle = edge.targetHandle || 'in';
-    targetEdges.get(edge.target)!.add(handle);
-  }
-
+  const tiedBulkNodes = new Set<string>();
   const nodeConnectedEdges = new Set<string>();
   for (const edge of edges) {
+    let handles = targetEdges.get(edge.target);
+    if (!handles) {
+      handles = new Set();
+      targetEdges.set(edge.target, handles);
+    }
+    handles.add(edge.targetHandle || 'in');
     nodeConnectedEdges.add(edge.source);
     nodeConnectedEdges.add(edge.target);
+    if (edge.targetHandle === 'b' || edge.targetHandle === 't:b') tiedBulkNodes.add(edge.target);
+    if (edge.sourceHandle === 'b' || edge.sourceHandle === 's:b') tiedBulkNodes.add(edge.source);
   }
 
   for (const node of nodes) {
@@ -52,21 +55,13 @@ export function detectCircuitIssues(canvasNodes: DigiNode[], canvasEdges: DigiEd
 
     // 1. Check for un-tied MOSFET bulks
     if (t === 'nmos' || t === 'pmos') {
-      if (node.data.autoBulk === false) {
-        // Transistor terminals are bidirectional: a bulk wire can attach as t:b, s:b or a legacy b.
-        const tied = edges.some(
-          ({ source, sourceHandle, target, targetHandle }) =>
-            (target === node.id && ['b', 't:b'].includes(targetHandle ?? '')) ||
-            (source === node.id && ['b', 's:b'].includes(sourceHandle ?? ''))
-        );
-        if (!tied) {
-          issues.push({
-            id: `untied-bulk-${node.id}`,
-            type: 'untied_bulk',
-            nodeId: node.id,
-            message: `Un-tied bulk handle on ${node.data.label || t.toUpperCase()}`,
-          });
-        }
+      if (node.data.autoBulk === false && !tiedBulkNodes.has(node.id)) {
+        issues.push({
+          id: `untied-bulk-${node.id}`,
+          type: 'untied_bulk',
+          nodeId: node.id,
+          message: `Un-tied bulk handle on ${node.data.label || t.toUpperCase()}`,
+        });
       }
     }
 
@@ -105,7 +100,7 @@ export function detectCircuitIssues(canvasNodes: DigiNode[], canvasEdges: DigiEd
 
     // An element needs every input, and its definition.
     if (t === 'customComponent') {
-      const element = findElement(node.data.subcircuitRef);
+      const element = lookup(node.data.subcircuitRef);
       if (!element) {
         issues.push({
           id: `missing-${node.id}`,
@@ -151,8 +146,8 @@ export function detectCircuitIssues(canvasNodes: DigiNode[], canvasEdges: DigiEd
 
   // 5. Outputs wired together: they agree only by luck
   const byId = new Map(canvasNodes.map((node) => [node.id, node]));
-  for (const { pins } of findNets(canvasNodes, canvasEdges)) {
-    const drivers = pins.filter((pin) => pinRole(byId.get(pin.nodeId)!, pin) === 'out').map(({ nodeId }) => byId.get(nodeId)!);
+  for (const { pins } of findNets(canvasNodes, canvasEdges, lookup)) {
+    const drivers = pins.filter((pin) => pinRole(byId.get(pin.nodeId)!, pin, lookup) === 'out').map(({ nodeId }) => byId.get(nodeId)!);
     if (drivers.length < 2) continue;
     issues.push({
       id: `conflict-${drivers.map(({ id }) => id).join('-')}`,
@@ -294,12 +289,47 @@ export function CircuitHealthBar({
   fastestClock,
 }: CircuitHealthBarProps): React.ReactElement {
   const [fixedCount, setFixedCount] = useState(0);
+  const libVer = libraryVersion();
+  const issuesCacheRef = useRef<{
+    nodes: DigiNode[];
+    edges: DigiEdge[];
+    libVer: number;
+    issues: CircuitHealthIssue[];
+  } | null>(null);
+  const regionsCacheRef = useRef<{
+    nodes: DigiNode[];
+    regions: TransistorRegionSummary;
+    notSimulated: number;
+  } | null>(null);
 
-  const issues = useMemo(() => detectCircuitIssues(nodes, edges), [nodes, edges]);
-  const regions = useMemo(() => summarizeTransistorRegions(nodes), [nodes]);
+  const issues = useMemo(() => {
+    const prev = issuesCacheRef.current;
+    if (prev && prev.libVer === libVer && sameCircuitInputs(prev.nodes, nodes, prev.edges, edges, sameHealthNode)) {
+      return prev.issues;
+    }
+    const next = detectCircuitIssues(nodes, edges);
+    issuesCacheRef.current = { nodes, edges, libVer, issues: next };
+    return next;
+  }, [nodes, edges, libVer]);
 
-  const fixable = issues.filter(({ type }) => type === 'floating_input' || type === 'untied_bulk');
-  const notSimulated = nodes.filter(({ data }) => data.notSimulated).length;
+  const { regions, notSimulated } = useMemo(() => {
+    const prev = regionsCacheRef.current;
+    if (prev && sameNodes(prev.nodes, nodes, sameRegionNode)) {
+      return prev;
+    }
+    const next = {
+      nodes,
+      regions: summarizeTransistorRegions(nodes),
+      notSimulated: nodes.filter(({ data }) => data.notSimulated).length,
+    };
+    regionsCacheRef.current = next;
+    return next;
+  }, [nodes]);
+
+  const fixable = useMemo(
+    () => issues.filter(({ type }) => type === 'floating_input' || type === 'untied_bulk'),
+    [issues]
+  );
 
   const handleAutoFixClick = (): void => {
     const result = autoFixCircuit(nodes, edges, issues);
@@ -378,4 +408,4 @@ export function CircuitHealthBar({
   );
 }
 
-export default CircuitHealthBar;
+export default React.memo(CircuitHealthBar);

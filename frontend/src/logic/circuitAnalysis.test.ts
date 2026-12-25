@@ -5,10 +5,13 @@
  */
 
 import {
+  buildAllNetlists,
   buildNetlist,
   findCircuits,
   generateTruthTable,
 } from './circuitAnalysis';
+import { saveElements } from './library/personalLibrary';
+import { flipFlopElement, part, wire } from './simulation/flipFlops.fixture';
 import { describeReading } from './simulation/readings';
 import type { DigiEdge, DigiNode } from '../types';
 
@@ -107,5 +110,24 @@ describe('buildNetlist', () => {
     expect(netlist.inputs).toEqual(['A', 'B']);
     expect(netlist.text).toContain('U1: AND_GATE  in=[A, B]  out=n1');
     expect(netlist.text).toContain('OUT1: OUTPUT  in=[n1]');
+  });
+});
+
+describe('buildAllNetlists', () => {
+  test('gives the netlist of every circuit, and reads the library only a few times', () => {
+    saveElements([flipFlopElement()]);
+    const copies = Array.from({ length: 40 }, (_, nth) => ({
+      nodes: [part(`a${nth}`, 'input'), part(`j${nth}`, 'junction'), part(`e${nth}`, 'customComponent', { subcircuitRef: 'flip-flop' }), part(`y${nth}`, 'output')],
+      edges: [wire(`a${nth}`, `j${nth}/t:dot`), wire(`j${nth}/s:dot`, `e${nth}/t:D`), wire(`j${nth}/s:dot`, `e${nth}/t:CLK`), wire(`e${nth}/s:OUT`, `y${nth}`)],
+    }));
+    const nodes = copies.flatMap((copy) => copy.nodes);
+    const edges = copies.flatMap((copy) => copy.edges);
+    const expected = findCircuits(nodes, edges).map((circuit) => buildNetlist(circuit, nodes, edges));
+    const reads = jest.spyOn(Storage.prototype, 'getItem');
+    const netlists = buildAllNetlists(nodes, edges);
+    const count = reads.mock.calls.length;
+    reads.mockRestore();
+    expect(netlists).toEqual(expected);
+    expect(count).toBeLessThanOrEqual(50);
   });
 });
