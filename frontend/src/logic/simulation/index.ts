@@ -18,6 +18,7 @@ import { electricalCircuit, findNets } from '../wiring/nets';
 import { terminalOf } from '../wiring/pins';
 import { runSimulation } from './digital';
 import { ANALOG_TYPES, partitionIslands } from './islands';
+import { READINGS } from './liveState';
 import { solveAnalogIsland } from './mna';
 
 export { evaluateGate } from './evaluateGate';
@@ -38,9 +39,6 @@ const PARTS_WITHOUT_MODEL: ReadonlyMap<string, string> = new Map([
 
 const MIXED_ISLAND_WARNING =
   'Analog parts can’t drive gates yet — connect them via board pins (coming in S3)';
-
-/** Readings that belong to one solve and are dropped before the next. */
-const READINGS = ['current', 'voltageDrop', 'voltages', 'brightness', 'region', 'vth', 'simWarning', 'notSimulated'] as const;
 
 /**
  * Whether two simulation results of the same part differ in anything on show.

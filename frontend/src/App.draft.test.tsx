@@ -4,7 +4,7 @@
  * hold another version.
  */
 
-import { act, render } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import App from './App';
 import type { DigiNode, ProjectState } from './types';
 
@@ -58,4 +58,37 @@ test('solving a circuit does not change what is kept', () => {
   passTime();
   closeTab();
   expect(localStorage.getItem(KEY)).toBe(text);
+});
+
+test('when two tabs changed it, both circuits are kept and can be compared', () => {
+  render(<App />);
+  passTime();
+  saveInOtherTab(8);
+  fireEvent.click(screen.getByRole('button', { name: /silicon primitives/i }));
+  fireEvent.click(screen.getByRole('button', { name: /add nmos transistor/i }));
+  passTime();
+  expect(partsKept()).toBe(5);
+  expect(screen.getByText(/the other version has 8 parts/i)).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: /show the other version/i }));
+  expect(screen.getByText('8 Nodes')).toBeInTheDocument();
+  expect(partsKept()).toBe(8);
+  expect(screen.getByText(/the other version has 5 parts/i)).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: /keep only this one/i }));
+  expect(screen.queryByText(/the other version has/i)).not.toBeInTheDocument();
+  passTime();
+  expect(partsKept()).toBe(8);
+});
+
+test('says so when the browser has no room', () => {
+  render(<App />);
+  passTime();
+  jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new Error('QuotaExceededError');
+  });
+  fireEvent.click(screen.getByRole('button', { name: /silicon primitives/i }));
+  fireEvent.click(screen.getByRole('button', { name: /add nmos transistor/i }));
+  passTime();
+  expect(screen.getByText(/no room to keep your circuit/i)).toBeInTheDocument();
 });
