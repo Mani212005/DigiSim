@@ -6,7 +6,8 @@
  * interactive 3D orbit rotation, zoom, and layer visibility toggles.
  */
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { electricalCircuit } from '../../logic/wiring/nets';
 import type { Pcb3DLayerVisibility, Pcb3DViewerProps } from '../../types';
 import './Pcb3DViewer.css';
 
@@ -16,12 +17,13 @@ import './Pcb3DViewer.css';
  * @param props - Schematic nodes, edges, open state, and close callback
  */
 export function Pcb3DViewer({
-  nodes,
-  edges,
+  nodes: canvasNodes,
+  edges: canvasEdges,
   open,
   onClose,
 }: Pcb3DViewerProps): React.ReactElement | null {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const { nodes, edges } = useMemo(() => electricalCircuit(canvasNodes, canvasEdges), [canvasNodes, canvasEdges]);
 
   // 3D Orbit Camera state
   const [rotX, setRotX] = useState(0.65);

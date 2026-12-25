@@ -9,7 +9,10 @@
 
 import type { DigiEdge, DigiNode } from '../../types';
 import { evaluateGate } from './evaluateGate';
-import { solveSwitchNets } from './switchLevel';
+import { electricalEdges, findNets } from '../wiring/nets';
+import { isJunction, pinRole, terminalOf } from '../wiring/pins';
+import { normalizeTerminal, solveSwitchNets } from './switchLevel';
+import type { SwitchValue } from './switchLevel';
 
 export type SimulateCircuit = (
   currentNodes: DigiNode[],
@@ -77,6 +80,23 @@ const cellUsesClock = (
 };
 
 /**
+ * Level of a wire with several drivers. Two that disagree fight, and neither wins.
+ * @param levels - Level of each driver
+ * @returns The common level, 'X' for a conflict, or 'Z' without a driver
+ */
+const joinLevels = (levels: (number | string)[]): number | string => {
+  const driven = Array.from(new Set(levels.filter((level) => level !== 'Z')));
+  return driven.length === 0 ? 'Z' : driven.length === 1 ? driven[0] : 'X';
+};
+
+/** Level a part puts on one of its outputs. */
+const levelAt = (node: DigiNode, handle: string | null | undefined): number | string => {
+  const { value } = node.data;
+  if (typeof value === 'object' && value !== null) return value[terminalOf(handle)] ?? 'Z';
+  return value ?? 'Z';
+};
+
+/**
  * Simulate circuit logic values across nodes and edges using relaxation evaluation.
  * @param currentNodes - Array of circuit nodes to evaluate
  * @param currentEdges - Array of circuit edges defining connections
@@ -110,8 +130,9 @@ const runSimulationWithCycleGuard = (
   // Index incoming edges once per run (O(E)) instead of rescanning every edge
   // for every node on every relaxation pass. Each list keeps edge order and is
   // sorted by handle name ('a', 'b', 'c', ...) or index, exactly as before.
+  const wires = electricalEdges(currentNodes, currentEdges);
   const incomingByTarget = new Map<string, DigiEdge[]>();
-  for (const edge of currentEdges) {
+  for (const edge of wires) {
     const list = incomingByTarget.get(edge.target);
     if (list) list.push(edge);
     else incomingByTarget.set(edge.target, [edge]);
@@ -140,23 +161,20 @@ const runSimulationWithCycleGuard = (
     iterations++;
 
     for (const node of newNodes) {
-      if (node.type === 'input' || node.type === 'clock' || node.type === 'clockSource' || node.type === 'vsource' || node.type === 'ground' || node.type === 'resistor' || node.type === 'potentiometer' || node.type === 'analogSwitch' || node.type === 'nmos' || node.type === 'pmos') {
+      if (node.type === 'input' || node.type === 'clock' || node.type === 'clockSource' || node.type === 'vsource' || node.type === 'ground' || node.type === 'resistor' || node.type === 'potentiometer' || node.type === 'analogSwitch' || node.type === 'nmos' || node.type === 'pmos' || isJunction(node)) {
         continue;
       }
 
       const incomingEdges = incomingByTarget.get(node.id) ?? NO_EDGES;
 
-      const inputs = incomingEdges.map((edge) => {
+      // One level per input pin. Wires without a pin name each count as their own input.
+      const levelsByPin = new Map<string | DigiEdge, (number | string)[]>();
+      for (const edge of incomingEdges) {
         const src = nodeMap.get(edge.source);
-        if (!src) return 'Z';
-
-        if (src.type === 'customComponent' && typeof src.data.value === 'object' && src.data.value !== null) {
-          const outputPinId = edge.sourceHandle?.replace('s:', '');
-          return outputPinId ? ((src.data.value as Record<string, number | string>)[outputPinId] ?? 'Z') : 'Z';
-        }
-
-        return src.data.value !== undefined ? src.data.value : 'Z';
-      });
+        const pin = node.type === 'output' ? '' : edge.targetHandle ?? edge;
+        levelsByPin.set(pin, [...(levelsByPin.get(pin) ?? []), src ? levelAt(src, edge.sourceHandle) : 'Z']);
+      }
+      const inputs = Array.from(levelsByPin.values(), joinLevels);
 
       // Update input port indicators for gate visual shell
       const edgeA = incomingEdges.find((e) => e.targetHandle === 'a') || incomingEdges[0];
@@ -300,16 +318,17 @@ const runSimulationWithCycleGuard = (
 
   // Switch-level CMOS pass: hand-wired NMOS/PMOS + supplies resolve to
   // digital levels on output probes. Pure gate circuits are untouched.
+  let solved = new Map<string, SwitchValue>();
   if (newNodes.some((n) => n.type === 'nmos' || n.type === 'pmos')) {
     try {
       const liveMap = new Map<string, DigiNode>(newNodes.map((node) => [node.id, node]));
-      const solved = solveSwitchNets(newNodes, currentEdges, liveMap);
+      solved = solveSwitchNets(newNodes, wires, liveMap);
       for (const node of newNodes) {
         if (node.type !== 'output') continue;
         const sw = solved.get(`${node.id}`);
         if (sw === 'Z') {
           // Only a probe on a transistor floats; on a gate, the gate pass has the answer.
-          const onTransistor = currentEdges.some(({ source, target }) => {
+          const onTransistor = wires.some(({ source, target }) => {
             if (source !== node.id && target !== node.id) return false;
             const other = nodeMap.get(source === node.id ? target : source)?.type;
             return other === 'nmos' || other === 'pmos';
@@ -321,6 +340,20 @@ const runSimulationWithCycleGuard = (
       }
     } catch (e) {
       console.warn('Switch-level solve failed, keeping gate results');
+    }
+  }
+
+  // A junction shows the level of its wire.
+  if (newNodes.some(isJunction)) {
+    for (const { pins, junctions } of findNets(currentNodes, currentEdges)) {
+      if (junctions.length === 0) continue;
+      const [first] = pins;
+      const drivers = pins.filter((pin) => pinRole(nodeMap.get(pin.nodeId)!, pin) === 'out');
+      const level =
+        drivers.length > 0
+          ? joinLevels(drivers.map((pin) => levelAt(nodeMap.get(pin.nodeId)!, pin.handle)))
+          : first && solved.get(`${first.nodeId}/${normalizeTerminal(first.handle)}`);
+      for (const id of junctions) nodeMap.get(id)!.data.value = level;
     }
   }
 

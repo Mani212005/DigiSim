@@ -1101,16 +1101,6 @@
 
 /* ---------- Selection toolbar (#multi-select) ---------- */
 
-.selection-toolbar__count {
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  font-weight: 700;
-  color: var(--accent);
-  background: var(--accent-dim);
-  border-radius: 999px;
-  padding: 0.2rem 0.55rem;
-}
-
 .react-flow__selection {
   background: rgba(34, 211, 238, 0.08);
   border: 1px dashed var(--border-bright);

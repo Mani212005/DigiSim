@@ -260,12 +260,13 @@ export interface SampleImagesProps {
 
 /** Props for the floating multi-selection toolbar. */
 export interface SelectionToolbarProps {
-  selectedNodes: DigiNode[];
+  /** Nodes to float above: the selected parts, or the ends of the selected wires. */
+  anchorNodes: DigiNode[];
   viewport: Viewport;
   onDelete: () => void;
-  onDuplicate: () => void;
+  /** Left out when only wires are selected. */
+  onDuplicate?: () => void;
   onPackage?: () => void;
-
 }
 
 /** Props for the full-screen camera capture modal. */
@@ -838,7 +839,7 @@ export interface TransistorRegionSummary {
 /** Diagnostic issue detected by the Circuit Health monitor. */
 export interface CircuitHealthIssue {
   id: string;
-  type: 'floating_node' | 'floating_input' | 'untied_bulk' | 'overcurrent';
+  type: 'floating_node' | 'floating_input' | 'untied_bulk' | 'overcurrent' | 'driver_conflict';
   message: string;
   nodeId?: string;
   handleId?: string;

@@ -1,0 +1,103 @@
+/* Wires, the dots that join them, and the wire being drawn. */
+
+/* ReactFlow pans by finger itself. If the browser did too, it would take over a wire being pulled. */
+.react-flow__renderer {
+  touch-action: none;
+}
+
+.react-flow__edge-interaction {
+  cursor: crosshair;
+}
+
+/* The wire that the one being drawn would join. */
+.wire--target .react-flow__edge-path {
+  stroke: #facc15 !important;
+  stroke-width: 4 !important;
+}
+
+/* ReactFlow's own line; WireGuide draws the real route instead. */
+.reactflow-wrapper .react-flow__connection {
+  display: none;
+}
+
+.wire-guide {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 6;
+}
+
+.wire-guide__path {
+  fill: none;
+  stroke: #facc15;
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+}
+
+.wire-guide__dot {
+  fill: #facc15;
+}
+
+/* ---------- Junction ---------- */
+
+.junction {
+  position: relative;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  cursor: crosshair;
+}
+
+/* Easier to hit than the dot is big. */
+.junction::before {
+  content: '';
+  position: absolute;
+  inset: -7px;
+  border-radius: 50%;
+}
+
+.junction--joined {
+  background: var(--stroke-idle);
+}
+
+.junction--joined.junction--on {
+  background: #00f0ff;
+}
+
+.react-flow__node-junction:hover .junction,
+.react-flow__node-junction.selected .junction {
+  background: #facc15;
+}
+
+/* Wires meet at the handle's right edge, which is the middle of the dot. */
+.react-flow__handle.junction__pin,
+.react-flow__handle.junction__pin:hover {
+  top: 4px;
+  left: 3px;
+  width: 2px !important;
+  height: 2px !important;
+  min-width: 0;
+  min-height: 0;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+.junction__pin::after {
+  content: '';
+  position: absolute;
+  inset: -11px;
+  border-radius: 50%;
+}
+
+/* A selected dot moves when dragged; otherwise dragging pulls out a wire. */
+.react-flow__node-junction.selected .junction {
+  cursor: move;
+}
+
+.react-flow__node-junction.selected .junction__pin {
+  pointer-events: none !important;
+}

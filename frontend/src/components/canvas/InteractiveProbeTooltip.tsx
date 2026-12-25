@@ -8,6 +8,8 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ANALOG_TYPES, terminalsOfNode } from '../../logic/simulation';
+import { findNets, pinsOf } from '../../logic/wiring/nets';
+import { isJunction } from '../../logic/wiring/pins';
 import type { DigiEdge, DigiNode, InteractiveProbeTooltipProps, ProbedElectricalState } from '../../types';
 import './InteractiveProbeTooltip.css';
 
@@ -187,20 +189,29 @@ export function InteractiveProbeTooltip({
       const edge = edges.find((e) => e.id === targetId);
       if (!edge) return null;
 
-      const srcNode = nodeMap.get(edge.source);
-      const tgtNode = nodeMap.get(edge.target);
-      const voltage =
-        (srcNode && terminalVoltage(srcNode, terminalName(srcNode, edge.sourceHandle))) ??
-        (tgtNode && terminalVoltage(tgtNode, terminalName(tgtNode, edge.targetHandle)));
+      const junction = [nodeMap.get(edge.source), nodeMap.get(edge.target)].find(isJunction);
+      const pins = junction
+        ? findNets(nodes, edges).find((net) => net.edges.includes(edge))?.pins ?? []
+        : pinsOf(edge).filter(({ nodeId }) => nodeMap.has(nodeId));
+      const [srcNode, tgtNode] = pins.map(({ nodeId }) => nodeMap.get(nodeId));
+      const voltage = pins
+        .map((pin) => {
+          const node = nodeMap.get(pin.nodeId)!;
+          return terminalVoltage(node, terminalName(node, pin.handle));
+        })
+        .find((volts) => volts !== undefined);
+      const others = pins.length > 2 ? ` + ${pins.length - 2} more` : '';
 
       return {
         targetType: 'wire',
         targetId: edge.id,
-        label: `Wire: ${srcNode?.data.label ?? edge.source} ➔ ${tgtNode?.data.label ?? edge.target}`,
-        subLabel: `Net e${edge.source}-${edge.target}${edge.targetHandle ? ` (pin ${edge.targetHandle.toUpperCase()})` : ''}`,
+        label: `Wire: ${srcNode?.data.label ?? edge.source} ➔ ${tgtNode?.data.label ?? edge.target}${others}`,
+        subLabel: junction
+          ? `Joins ${pins.length} terminals`
+          : `Net e${edge.source}-${edge.target}${edge.targetHandle ? ` (pin ${edge.targetHandle.toUpperCase()})` : ''}`,
         voltage,
         current: wireCurrent(edge, edges, nodeMap),
-        logicState: logicStateOf(srcNode, voltage),
+        logicState: logicStateOf(junction ?? srcNode, voltage),
         history: sample(`wire:${edge.id}`, voltage),
         vdd,
         simWarning: srcNode?.data.simWarning ?? tgtNode?.data.simWarning,
@@ -210,6 +221,10 @@ export function InteractiveProbeTooltip({
     if (targetType === 'terminal' || targetType === 'node') {
       const node = nodeMap.get(targetId);
       if (!node) return null;
+      if (isJunction(node)) {
+        const wire = edges.find(({ source, target }) => source === node.id || target === node.id);
+        return wire ? resolveElectricalState('wire', wire.id) : null;
+      }
 
       const handle = extraId || (targetType === 'terminal' ? 'terminal' : 'main');
       const voltage =
@@ -331,9 +346,9 @@ export function InteractiveProbeTooltip({
       if (kind === 'node') targetType = 'node';
 
       const updated = resolveElectricalState(targetType, id1, id2);
-      if (updated) {
-        setProbeState(updated);
-      }
+      if (updated) setProbeState(updated);
+      // What was under the pointer has been deleted or rewired.
+      else setIsVisible(false);
     }, 100);
 
     return () => clearInterval(interval);

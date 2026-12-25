@@ -9,23 +9,19 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ReactFlow, {
   MiniMap,
+  ControlButton,
   Controls,
   Background,
   BackgroundVariant,
-  ConnectionLineType,
   ConnectionMode,
   ReactFlowProvider,
   SelectionMode,
-  addEdge,
   useNodesState,
   useEdgesState,
 } from 'reactflow';
 import type {
-  Connection,
   EdgeChange,
   NodeChange,
-  NodeProps,
-  NodeTypes,
   ReactFlowInstance,
   Viewport,
 } from 'reactflow';
@@ -38,33 +34,15 @@ import InspectorPanel from './components/InspectorPanel';
 import { useIsTouch } from './hooks/useIsTouch';
 import { ANALOG_DEFAULT_DATA } from './logic/analogDefaults';
 
-import InputNode from './nodes/InputNode';
-import OutputNode from './nodes/OutputNode';
-import HardwareNode from './nodes/HardwareNode';
-import AndGateNode from './nodes/AndGateNode';
-import NotGateNode from './nodes/NotGateNode';
-import OrGateNode from './nodes/OrGateNode';
-import XorGateNode from './nodes/XorGateNode';
-import NandGateNode from './nodes/NandGateNode';
-import XnorGateNode from './nodes/XnorGateNode';
-import NorGateNode from './nodes/NorGateNode';
-import {
-  AnalogSwitchNode,
-  BjtNpnNode,
-  BjtPnpNode,
-  CapacitorNode,
-  ClockSourceNode,
-  GroundNode,
-  InductorNode,
-  LedNode,
-  PotentiometerNode,
-  ResistorNode,
-  VSourceNode,
-} from './nodes/AnalogNodes';
-import NmosNode from './components/nodes/NmosNode';
-import PmosNode from './components/nodes/PmosNode';
-import SubcktNode from './components/nodes/SubcktNode';
-import CustomComponentNode from './components/nodes/CustomComponentNode';
+import { useNodeTypes } from './hooks/useNodeTypes';
+import { useCircuitHistory } from './hooks/useCircuitHistory';
+import { useWiring } from './hooks/useWiring';
+import { drawnWires } from './components/canvas/drawnWires';
+import { WireEdge } from './components/canvas/WireEdge';
+import { WireGuide } from './components/canvas/WireGuide';
+import { newId, reserveIds } from './logic/circuitIds';
+import { duplicate, remove, settleJunctions } from './logic/wiring/editWires';
+import { isJunction } from './logic/wiring/pins';
 
 import { CellRegistry } from './logic/hierarchy/CellRegistry';
 
@@ -113,7 +91,6 @@ import type {
   DigiNode,
   LibraryComponent,
   NetlistImportPayload,
-  NodeData,
   PaletteEntry,
   ProjectFolder,
   ProjectState,
@@ -135,20 +112,7 @@ const initialEdges: DigiEdge[] = [];
 const screenshotCapture = process.env.NODE_ENV === 'development'
   && process.env.REACT_APP_SCREENSHOT_CAPTURE === '1';
 
-let id = 5;
-const getId = (): string => `${id++}`;
-
-/**
- * Ensure future getId() calls never collide with ids restored from a saved project.
- * @param loaded - Nodes loaded from a folder's saved circuit state
- */
-const bumpIdCounter = (loaded: DigiNode[]): void => {
-  const maxId = loaded.reduce((max, node) => {
-    const value = Number(node.id);
-    return Number.isFinite(value) ? Math.max(max, value) : max;
-  }, 0);
-  id = Math.max(id, maxId + 1);
-};
+const edgeTypes = { wire: WireEdge };
 
 /** Autosave debounce: how long the canvas must be quiet before a save fires. */
 const AUTOSAVE_MS = 1500;
@@ -214,7 +178,7 @@ const GATE_PALETTE: PaletteEntry[] = [];
 function App(): React.ReactElement {
   const [draft] = useState(() => {
     const kept = readDraft();
-    if (kept) bumpIdCounter(kept.nodes);
+    if (kept) reserveIds(kept);
     return kept;
   });
   // Raw canvas setters: only navigation (entering/leaving cells), simulation
@@ -335,7 +299,6 @@ function App(): React.ReactElement {
   const [isSimulating, setIsSimulating] = useState(true);
   const [wireMode, setWireMode] = useState(false);
   const [probeMode, setProbeMode] = useState(false);
-  const [history, setHistory] = useState<Array<{ nodes: DigiNode[]; edges: DigiEdge[] }>>([]);
   const [activeProject, setActiveProject] = useState<ActiveProject | null>(null);
 
   /**
@@ -362,20 +325,27 @@ function App(): React.ReactElement {
     [activeProject, rootNodes.length]
   );
 
-  const pushHistory = useCallback(() => {
-    // A cell view is never an undo target for the root circuit.
-    if (inCellRef.current) return;
-    setHistory((prev) => [...prev.slice(-30), { nodes, edges }]);
-  }, [nodes, edges]);
-
-  const handleUndo = useCallback(() => {
-    if (history.length === 0 || refuseCellEdit()) return;
-    const previous = history[history.length - 1];
-    setHistory((prev) => prev.slice(0, prev.length - 1));
-    bumpIdCounter(previous.nodes);
-    setNodes(previous.nodes);
-    setEdges(previous.edges);
-  }, [history, setNodes, setEdges, refuseCellEdit]);
+  /** The canvas as last rendered: the root circuit, or the inside of an open cell. */
+  const canvasCircuit = useRef<ProjectState>({ nodes, edges });
+  canvasCircuit.current = { nodes, edges };
+  const replaceCircuit = useCallback(
+    (circuit: ProjectState) => {
+      reserveIds(circuit);
+      setNodes(circuit.nodes);
+      setEdges(circuit.edges);
+    },
+    [setNodes, setEdges]
+  );
+  const { checkpoint, undo, redo, reset: resetHistory, canUndo, canRedo } = useCircuitHistory(canvasCircuit, replaceCircuit);
+  /** Change the circuit as one step that undo takes back. A cell view cannot be edited. */
+  const editCircuit = useCallback(
+    (circuit: ProjectState) => {
+      if (refuseCellEdit()) return;
+      checkpoint();
+      replaceCircuit(circuit);
+    },
+    [refuseCellEdit, checkpoint, replaceCircuit]
+  );
 
   const handleSwitchPDK = useCallback((techNode: TechNode) => {
     setActiveTechNode(techNode);
@@ -489,7 +459,7 @@ function App(): React.ReactElement {
       const newEdges = circuit.edges.map((e) => ({ ...e }));
 
       if (!confirmReplaceRoot(`Loading the "${circuit.title}" example`)) return;
-      bumpIdCounter(newNodes);
+      reserveIds({ nodes: newNodes, edges: newEdges });
       setCanvasNodes(newNodes);
       setCanvasEdges(newEdges);
       setGalleryOpen(false);
@@ -618,72 +588,7 @@ function App(): React.ReactElement {
     );
   }, [setCanvasNodes]);
 
-  // Hidden compatibility path: legacy primitive gate node types still
-  // render and simulate so saved circuits using them keep loading, even
-  // though the palette no longer offers them (transistor-first).
-  const nodeTypes = useMemo<NodeTypes>(() => ({
-    input: (props: NodeProps<NodeData>) => (
-      <InputNode {...props} updateNodeData={updateNodeData} />
-    ),
-    output: OutputNode,
-    andGate: AndGateNode,
-    customComponent: CustomComponentNode,
-    notGate: NotGateNode,
-    orGate: OrGateNode,
-    xorGate: XorGateNode,
-    nandGate: NandGateNode,
-    xnorGate: XnorGateNode,
-    norGate: NorGateNode,
-    hardware: (props: NodeProps<NodeData>) => (
-      <HardwareNode
-        id={props.id}
-        data={props.data}
-        updateNodeData={updateNodeData}
-        onPinsSaved={(componentId, pins) => {
-          // Best-effort share-back: the canvas node already has the pins.
-          libraryApi.updatePins(componentId, pins).catch(() => {});
-        }}
-      />
-    ),
-    vsource: (props: NodeProps<NodeData>) => (
-      <VSourceNode id={props.id} data={props.data} updateNodeData={updateNodeData} />
-    ),
-    ground: GroundNode,
-    clockSource: (props: NodeProps<NodeData>) => (
-      <ClockSourceNode id={props.id} data={props.data} updateNodeData={updateNodeData} />
-    ),
-    resistor: (props: NodeProps<NodeData>) => (
-      <ResistorNode id={props.id} data={props.data} updateNodeData={updateNodeData} />
-    ),
-    capacitor: (props: NodeProps<NodeData>) => (
-      <CapacitorNode id={props.id} data={props.data} updateNodeData={updateNodeData} />
-    ),
-    inductor: (props: NodeProps<NodeData>) => (
-      <InductorNode id={props.id} data={props.data} updateNodeData={updateNodeData} />
-    ),
-    led: LedNode,
-    analogSwitch: (props: NodeProps<NodeData>) => (
-      <AnalogSwitchNode id={props.id} data={props.data} updateNodeData={updateNodeData} />
-    ),
-    potentiometer: (props: NodeProps<NodeData>) => (
-      <PotentiometerNode id={props.id} data={props.data} updateNodeData={updateNodeData} />
-    ),
-    nmos: (props: NodeProps<NodeData>) => (
-      <NmosNode id={props.id} data={props.data} updateNodeData={updateNodeData} />
-    ),
-    pmos: (props: NodeProps<NodeData>) => (
-      <PmosNode id={props.id} data={props.data} updateNodeData={updateNodeData} />
-    ),
-    bjtNpn: (props: NodeProps<NodeData>) => (
-      <BjtNpnNode id={props.id} data={props.data} updateNodeData={updateNodeData} />
-    ),
-    bjtPnp: (props: NodeProps<NodeData>) => (
-      <BjtPnpNode id={props.id} data={props.data} updateNodeData={updateNodeData} />
-    ),
-    subckt: (props: NodeProps<NodeData>) => (
-      <SubcktNode id={props.id} data={props.data} updateNodeData={updateNodeData} />
-    ),
-  }), [updateNodeData, libraryApi]);
+  const nodeTypes = useNodeTypes(updateNodeData, libraryApi);
 
   // Sim clock: ticks only while some board pin blinks (time-dependent
   // behavior); static circuits re-solve on edits alone.
@@ -723,84 +628,6 @@ function App(): React.ReactElement {
     }
   }, [nodes, edges, simulateCircuit, setCanvasNodes, simTime, isSimulating]);
 
-  // Global Keyboard Shortcuts (Cmd+K, Cmd+J, Cmd+Z, Space, ?, W, P, Esc)
-
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent): void => {
-      const target = event.target as HTMLElement | null;
-      const isInput =
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.isContentEditable);
-
-      // Cmd+K / Ctrl+K: Command Palette
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault();
-        setCommandPaletteOpen((open) => !open);
-        return;
-      }
-
-      // Ctrl/Cmd+J toggles the bottom terminal (like a code editor).
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'j') {
-        event.preventDefault();
-        setTerminalOpen((open) => !open);
-        return;
-      }
-
-      // Cmd+Z / Ctrl+Z: Undo (when not typing inside an input)
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z' && !event.shiftKey) {
-        if (!isInput) {
-          event.preventDefault();
-          handleUndo();
-          return;
-        }
-      }
-
-      // Ignore single-letter shortcuts when typing in inputs
-      if (isInput) return;
-
-      if (event.key === '?' || (event.shiftKey && event.key === '/')) {
-        event.preventDefault();
-        setHotkeyCheatsheetOpen((open) => !open);
-      } else if (event.key === 'Escape') {
-        if (commandPaletteOpen) {
-          setCommandPaletteOpen(false);
-        } else if (hotkeyCheatsheetOpen) {
-          setHotkeyCheatsheetOpen(false);
-        } else if (hierarchyStack.length > 0) {
-          handlePopHierarchy();
-        }
-      } else if (event.code === 'Space') {
-        event.preventDefault();
-        setIsSimulating((sim) => !sim);
-      } else if (event.key.toLowerCase() === 'w' && !event.ctrlKey && !event.metaKey) {
-        event.preventDefault();
-        setWireMode((wm) => !wm);
-      } else if (event.key.toLowerCase() === 'p' && !event.ctrlKey && !event.metaKey) {
-        event.preventDefault();
-        setProbeMode((pm) => !pm);
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [
-    commandPaletteOpen,
-    hotkeyCheatsheetOpen,
-    hierarchyStack.length,
-    handlePopHierarchy,
-    handleUndo,
-  ]);
-
-  const onConnect = useCallback(
-    (params: Connection) => {
-      pushHistory();
-      setEdges((eds) => addEdge(params, eds));
-    },
-    [setEdges, pushHistory]
-  );
-
   const addNode = useCallback(
     (
       type: string,
@@ -808,16 +635,17 @@ function App(): React.ReactElement {
       position?: { x: number; y: number },
       extraData?: Record<string, unknown>
     ) => {
-      pushHistory();
+      if (refuseCellEdit()) return;
+      checkpoint();
       const newNode: DigiNode = {
-        id: getId(),
+        id: newId(),
         position: position || { x: 120 + Math.random() * 200, y: 80 + Math.random() * 220 },
         data: { label, value: 0, ...ANALOG_DEFAULT_DATA[type], ...extraData },
         type,
       };
       setNodes((nds) => nds.concat(newNode));
     },
-    [setNodes, pushHistory]
+    [setNodes, refuseCellEdit, checkpoint]
   );
 
   /**
@@ -827,7 +655,9 @@ function App(): React.ReactElement {
    */
   const addHardwareNode = useCallback(
     (component: LibraryComponent, position?: { x: number; y: number }) => {
-      const nodeId = getId();
+      if (refuseCellEdit()) return;
+      checkpoint();
+      const nodeId = newId();
       const newNode: DigiNode = {
         id: nodeId,
         position:
@@ -856,7 +686,7 @@ function App(): React.ReactElement {
           .catch(() => {});
       }
     },
-    [setNodes, libraryApi, updateNodeData]
+    [setNodes, libraryApi, updateNodeData, refuseCellEdit, checkpoint]
   );
 
   /**
@@ -927,13 +757,13 @@ function App(): React.ReactElement {
   const showCircuit = useCallback(
     (state: ProjectState) => {
       setHierarchyStack([]);
-      setHistory([]);
+      resetHistory();
       setCanvasNodes(state.nodes);
       setCanvasEdges(state.edges);
-      bumpIdCounter(state.nodes);
+      reserveIds(state);
       setTimeout(() => canvasRef.current?.fitView({ padding: 0.15 }), 60);
     },
-    [setCanvasNodes, setCanvasEdges]
+    [setCanvasNodes, setCanvasEdges, resetHistory]
   );
 
   /**
@@ -1194,7 +1024,7 @@ function App(): React.ReactElement {
       setNetlistImportOpen(false);
       const idByKey = new Map<string, string>();
       const newNodes: DigiNode[] = payload.nodes.map((blueprint) => {
-        const nodeId = getId();
+        const nodeId = newId();
         idByKey.set(blueprint.key, nodeId);
         return {
           id: nodeId,
@@ -1210,55 +1040,136 @@ function App(): React.ReactElement {
         sourceHandle: null,
         targetHandle: e.targetHandle,
       }));
-      setNodes((nds) => nds.concat(newNodes));
-      setEdges((eds) => eds.concat(newEdges));
+      const { nodes: oldNodes, edges: oldEdges } = canvasCircuit.current;
+      editCircuit({ nodes: oldNodes.concat(newNodes), edges: oldEdges.concat(newEdges) });
       setTimeout(() => rfInstance?.fitView({ padding: 0.15 }), 60);
     },
-    [setNodes, setEdges, rfInstance]
+    [editCircuit, rfInstance]
   );
 
   const selectedNodes = useMemo(() => nodes.filter((n) => n.selected), [nodes]);
 
-  /** Bulk-delete the selected nodes and every edge touching them. */
+  const selectedEdges = useMemo(() => edges.filter((e) => e.selected), [edges]);
+
+  /** Delete the selected parts and wires. */
   const deleteSelection = useCallback(() => {
-    const ids = new Set(selectedNodes.map((n) => n.id));
-    setNodes((nds) => nds.filter((n) => !ids.has(n.id)));
-    setEdges((eds) => eds.filter((e) => !ids.has(e.source) && !ids.has(e.target)));
-  }, [selectedNodes, setNodes, setEdges]);
+    if (selectedNodes.length + selectedEdges.length === 0) return;
+    const ids = (items: { id: string }[]): Set<string> => new Set(items.map(({ id }) => id));
+    editCircuit(remove(canvasCircuit.current, ids(selectedNodes), ids(selectedEdges)));
+  }, [selectedNodes, selectedEdges, editCircuit]);
 
-  /** Duplicate the selected nodes (and edges between them) offset down-right. */
+  /** Copy the selected parts, and the wires between them, down and to the right. */
   const duplicateSelection = useCallback(() => {
-    const idMap = new Map<string, string>();
-    const clones: DigiNode[] = selectedNodes.map((node) => {
-      const cloneId = getId();
-      idMap.set(node.id, cloneId);
-      return {
-        ...node,
-        id: cloneId,
-        selected: false,
-        position: { x: node.position.x + 48, y: node.position.y + 48 },
-        data: { ...node.data },
-      };
+    if (selectedNodes.length === 0) return;
+    const ids = new Set(selectedNodes.map(({ id }) => id));
+    editCircuit(duplicate(canvasCircuit.current, ids, { x: 48, y: 48 }, newId));
+  }, [selectedNodes, editCircuit]);
+
+  const canvasElement = useRef<HTMLDivElement | null>(null);
+  const { guide, onPointerDown, connection } = useWiring({
+    canvas: canvasElement,
+    flow: rfInstance,
+    circuit: canvasCircuit,
+    enabled: !inCell,
+    onEdit: editCircuit,
+  });
+
+  /** Moving parts is one undo step, and picking one up without moving it is none. */
+  const beforeDrag = useRef<ProjectState | null>(null);
+  const onDragStart = useCallback(() => {
+    beforeDrag.current = canvasCircuit.current;
+  }, []);
+  const onDragStop = useCallback(() => {
+    const before = beforeDrag.current;
+    beforeDrag.current = null;
+    if (!before) return;
+    const positions = new Map(before.nodes.map(({ id, position }) => [id, position]));
+    const hasMoved = canvasCircuit.current.nodes.some(({ id, position }) => {
+      const old = positions.get(id);
+      return old !== undefined && (old.x !== position.x || old.y !== position.y);
     });
-    setNodes((nds) => nds.concat(clones));
-    setEdges((eds) =>
-      eds.concat(
-        eds
-          .filter((e) => idMap.has(e.source) && idMap.has(e.target))
-          .map((e) => ({
-            ...e,
-            id: `e${idMap.get(e.source)}-${idMap.get(e.target)}-${e.targetHandle || 'in'}`,
-            source: idMap.get(e.source) as string,
-            target: idMap.get(e.target) as string,
-            selected: false,
-          }))
-      )
-    );
-  }, [selectedNodes, setNodes, setEdges]);
+    if (hasMoved) checkpoint(before);
+  }, [checkpoint]);
 
+  // Global Keyboard Shortcuts (Cmd+K, Cmd+J, Cmd+Z, Cmd+Shift+Z, Cmd+D, Delete, Space, ?, W, P, Esc)
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent): void => {
+      const target = event.target as HTMLElement | null;
+      const isInput =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
 
+      // Cmd+K / Ctrl+K: Command Palette
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setCommandPaletteOpen((open) => !open);
+        return;
+      }
 
+      // Ctrl/Cmd+J toggles the bottom terminal (like a code editor).
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'j') {
+        event.preventDefault();
+        setTerminalOpen((open) => !open);
+        return;
+      }
 
+      // Typing in a field keeps its own undo, delete and letters.
+      if (isInput) return;
+
+      if (event.ctrlKey || event.metaKey) {
+        const key = event.key.toLowerCase();
+        const action =
+          key === 'z' ? (event.shiftKey ? redo : undo) : key === 'y' ? redo : key === 'd' ? duplicateSelection : null;
+        if (action) {
+          event.preventDefault();
+          action();
+        }
+        return;
+      }
+
+      if (event.key === 'Delete' || event.key === 'Backspace') {
+        event.preventDefault();
+        deleteSelection();
+        return;
+      }
+
+      if (event.key === '?' || (event.shiftKey && event.key === '/')) {
+        event.preventDefault();
+        setHotkeyCheatsheetOpen((open) => !open);
+      } else if (event.key === 'Escape') {
+        if (commandPaletteOpen) {
+          setCommandPaletteOpen(false);
+        } else if (hotkeyCheatsheetOpen) {
+          setHotkeyCheatsheetOpen(false);
+        } else if (hierarchyStack.length > 0) {
+          handlePopHierarchy();
+        }
+      } else if (event.code === 'Space') {
+        event.preventDefault();
+        setIsSimulating((sim) => !sim);
+      } else if (event.key.toLowerCase() === 'w') {
+        event.preventDefault();
+        setWireMode((wm) => !wm);
+      } else if (event.key.toLowerCase() === 'p') {
+        event.preventDefault();
+        setProbeMode((pm) => !pm);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [
+    commandPaletteOpen,
+    hotkeyCheatsheetOpen,
+    hierarchyStack.length,
+    handlePopHierarchy,
+    undo,
+    redo,
+    duplicateSelection,
+    deleteSelection,
+  ]);
 
   /** Keep the hover-peeked toolbox open (cancel any scheduled close). */
   const holdSidebarPeek = useCallback(() => {
@@ -1325,30 +1236,12 @@ function App(): React.ReactElement {
 
   const clearCanvas = useCallback(() => {
     if (!confirmReplaceRoot('Clearing the canvas')) return;
+    checkpoint({ nodes: rootNodes, edges: rootEdges });
     setCanvasNodes([]);
     setCanvasEdges([]);
-    id = 5; // Reset ID counter
-  }, [setCanvasNodes, setCanvasEdges, confirmReplaceRoot]);
+  }, [setCanvasNodes, setCanvasEdges, confirmReplaceRoot, checkpoint, rootNodes, rootEdges]);
 
-  // Wires carry their signal: edges driven by a HIGH source animate and glow.
-  const nodeValues = useMemo(
-    () => new Map(nodes.map((n) => [n.id, n.data.value])),
-    [nodes]
-  );
-  const liveEdges = useMemo<DigiEdge[]>(
-    () =>
-      edges.map((edge) => {
-        const on = nodeValues.get(edge.source) === 1;
-        return {
-          ...edge,
-          type: 'smoothstep',
-          pathOptions: { borderRadius: 16 },
-          animated: on,
-          className: on ? 'edge-on' : 'edge-off',
-        };
-      }),
-    [edges, nodeValues]
-  );
+  const liveEdges = useMemo(() => drawnWires(nodes, edges, guide?.edgeId), [nodes, edges, guide?.edgeId]);
 
   // In the Export dropdown, and in the File menu where the header has no room for it.
   const exportItems = (
@@ -1872,7 +1765,7 @@ function App(): React.ReactElement {
         onToggleSimulation={() => setIsSimulating((sim) => !sim)}
         onToggleWireMode={() => setWireMode((wm) => !wm)}
         onToggleProbeMode={() => setProbeMode((pm) => !pm)}
-        onUndo={handleUndo}
+        onUndo={undo}
         onPopHierarchy={handlePopHierarchy}
         onToggleTerminal={() => setTerminalOpen((open) => !open)}
       />
@@ -1964,13 +1857,12 @@ function App(): React.ReactElement {
             nodes={nodes}
             edges={edges}
             paused={!isSimulating}
-            onAutoFix={(fixedNodes, fixedEdges) => {
-              setNodes(fixedNodes);
-              setEdges(fixedEdges);
-            }}
+            onAutoFix={(fixedNodes, fixedEdges) => editCircuit({ nodes: fixedNodes, edges: fixedEdges })}
           />
         <div
+          ref={canvasElement}
           className="reactflow-wrapper"
+          onPointerDown={onPointerDown}
           onDrop={onCanvasDrop}
           onDragOver={onCanvasDragOver}
           onTouchStart={isTouch ? onWrapperTouchStart : undefined}
@@ -1979,7 +1871,7 @@ function App(): React.ReactElement {
           style={{ position: 'relative' }}
         >
           <FalstadFlowOverlay nodes={nodes} edges={edges} />
-          <InteractiveProbeTooltip nodes={nodes} edges={edges} />
+          <InteractiveProbeTooltip nodes={nodes} edges={edges} visible={!guide} />
           <DigiCopilotPanel
             open={copilotOpen}
             onClose={() => setCopilotOpen(false)}
@@ -1992,7 +1884,8 @@ function App(): React.ReactElement {
             }}
             onArrangeNodes={(arrangedNodes) => {
               if (refuseCellEdit()) return false;
-              setCanvasNodes(arrangedNodes);
+              checkpoint();
+              setCanvasNodes(settleJunctions(arrangedNodes, edges));
               return true;
             }}
           />
@@ -2028,16 +1921,20 @@ function App(): React.ReactElement {
           )}
           {!inCell && (
             <SelectionToolbar
-              selectedNodes={selectedNodes}
+              anchorNodes={
+                selectedNodes.length > 0
+                  ? selectedNodes
+                  : nodes.filter(({ id }) => selectedEdges.some(({ source, target }) => source === id || target === id))
+              }
               viewport={viewport}
               onDelete={deleteSelection}
-              onDuplicate={duplicateSelection}
-              onPackage={() => {
-                if (selectedNodes.length > 0) setPackageNodes(selectedNodes);
-              }}
+              {...(selectedNodes.length > 0 && {
+                onDuplicate: duplicateSelection,
+                onPackage: () => setPackageNodes(selectedNodes),
+              })}
             />
           )}
-          {selectedNodes.length === 1 && !inCell && (
+          {selectedNodes.length === 1 && !isJunction(selectedNodes[0]) && !inCell && (
             <InspectorPanel
               node={selectedNodes[0]}
               updateNodeData={updateNodeData}
@@ -2083,11 +1980,18 @@ function App(): React.ReactElement {
             edges={liveEdges}
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
-            onConnect={onConnect}
+            {...connection}
+            onNodeDragStart={onDragStart}
+            onNodeDragStop={onDragStop}
+            onSelectionDragStart={onDragStart}
+            onSelectionDragStop={onDragStop}
+            nodeDragThreshold={3}
             onInit={setRfInstance}
             onMove={(_, vp) => setViewport(vp)}
             nodeTypes={nodeTypes}
+            edgeTypes={edgeTypes}
             onNodeDoubleClick={(_, node) => {
+              if (isJunction(node)) return;
               if (refuseCellEdit()) return;
               setSelectedPropNode(node as DigiNode);
               setPropModalOpen(true);
@@ -2107,16 +2011,14 @@ function App(): React.ReactElement {
             panOnDrag={isTouch ? !touchSelectMode : [1, 2]}
             selectionMode={SelectionMode.Partial}
             multiSelectionKeyCode={['Shift', 'Meta', 'Control']}
-            deleteKeyCode={inCell ? null : ['Backspace', 'Delete']}
+            deleteKeyCode={null} // The shortcuts delete, so that wires heal and undo works.
             nodesDraggable={!inCell}
             // Cell nodes are not draggable, so they lose ReactFlow's "nopan"
             // class and a double-click would zoom instead of reaching the
             // properties editor's read-only refusal.
             zoomOnDoubleClick={!inCell}
             nodesConnectable={!inCell}
-            edgesUpdatable={!inCell}
             proOptions={{ hideAttribution: true }}
-            connectionLineType={ConnectionLineType.SmoothStep}
           >
             <MiniMap
               pannable
@@ -2124,7 +2026,15 @@ function App(): React.ReactElement {
               nodeColor={(n) => (n.data?.value === 1 ? '#4ade80' : '#334155')}
               maskColor="rgba(8, 12, 22, 0.72)"
             />
-            <Controls />
+            <Controls>
+              <ControlButton onClick={undo} disabled={!canUndo} title="Undo" aria-label="Undo">
+                <svg viewBox="0 0 24 24"><path d="M12 5a7 7 0 1 1-6.3 10l1.8-.9A5 5 0 1 0 12 7H8v3L3 6l5-4v3z" /></svg>
+              </ControlButton>
+              <ControlButton onClick={redo} disabled={!canRedo} title="Redo" aria-label="Redo">
+                <svg viewBox="0 0 24 24"><path d="M12 5a7 7 0 1 0 6.3 10l-1.8-.9A5 5 0 1 1 12 7h4v3l5-4-5-4v3z" /></svg>
+              </ControlButton>
+            </Controls>
+            <WireGuide guide={guide} />
             <Background variant={BackgroundVariant.Dots} gap={24} size={1.5} color="rgba(255, 255, 255, 0.2)" />
           </ReactFlow>
         </div>

@@ -6,6 +6,7 @@
  */
 
 import type { DigiEdge, DigiNode } from '../types';
+import { electricalCircuit } from './wiring/nets';
 
 export interface GerberExportOptions {
   layerName?: string;
@@ -27,16 +28,17 @@ function formatGerberCoord(valMm: number): string {
 /**
  * Generate RS-274X Gerber string representation of the circuit PCB top copper layer.
  *
- * @param nodes - Canvas nodes
- * @param edges - Canvas edges (wires / traces)
+ * @param canvasNodes - Canvas nodes
+ * @param canvasEdges - Canvas edges (wires / traces)
  * @param options - Layer name and scale options
  * @returns RS-274X formatted ASCII Gerber stream
  */
 export function generateGerberRS274X(
-  nodes: DigiNode[],
-  edges: DigiEdge[],
+  canvasNodes: DigiNode[],
+  canvasEdges: DigiEdge[],
   options: GerberExportOptions = {}
 ): string {
+  const { nodes, edges } = electricalCircuit(canvasNodes, canvasEdges);
   const layerName = options.layerName ?? 'Top_Copper_GTL';
   const traceWidth = options.traceWidthMm ?? 0.35; // 0.35mm standard trace
   const padDiameter = options.padDiameterMm ?? 1.6; // 1.6mm pad

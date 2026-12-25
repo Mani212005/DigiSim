@@ -7,6 +7,8 @@
  */
 
 import type { DigiEdge, DigiNode, SolveReport } from '../../types';
+import { electricalCircuit } from '../wiring/nets';
+import { isJunction } from '../wiring/pins';
 import { runSimulation } from './digital';
 import { partitionIslands } from './islands';
 import type { SimulationIsland } from './islands';
@@ -173,15 +175,19 @@ function solveTransistorLogic({ nodes, edges }: SimulationIsland): Record<string
 
 /**
  * Solve a circuit, or say why it cannot be solved.
- * @param nodes - Canvas nodes
- * @param edges - Canvas edges
+ * @param canvasNodes - Canvas nodes
+ * @param canvasEdges - Canvas edges
  * @returns Voltages, currents and logic values, or the reason there are none
  */
-export function solveCircuit(nodes: DigiNode[], edges: DigiEdge[]): SolveReport {
+export function solveCircuit(canvasNodes: DigiNode[], canvasEdges: DigiEdge[]): SolveReport {
   try {
-    check(nodes.length > 0, 'The circuit has no parts.');
-    const byId = new Map(nodes.map((node) => [node.id, node]));
-    check(byId.size === nodes.length, 'Two parts have the same id.');
+    check(!canvasNodes.every(isJunction), 'The circuit has no parts.');
+    const byId = new Map(canvasNodes.map((node) => [node.id, node]));
+    check(byId.size === canvasNodes.length, 'Two parts have the same id.');
+    for (const { source, target } of canvasEdges) {
+      check(byId.has(source) && byId.has(target), `A wire joins "${source}" and "${target}", but one of them does not exist.`);
+    }
+    const { nodes, edges } = electricalCircuit(canvasNodes, canvasEdges);
     for (const node of nodes) {
       if (!SUPPORTED.has(node.type ?? '')) {
         throw new NotSupported(`"${node.id}" is a ${node.type ?? 'part without a type'}, which DigiSim cannot simulate`);
@@ -189,11 +195,8 @@ export function solveCircuit(nodes: DigiNode[], edges: DigiEdge[]): SolveReport 
       checkPart(node);
     }
     for (const { source, target, sourceHandle, targetHandle } of edges) {
-      const from = byId.get(source);
-      const to = byId.get(target);
-      check(from !== undefined && to !== undefined, `A wire joins "${source}" and "${target}", but one of them does not exist.`);
-      terminalOf(from, sourceHandle, true);
-      terminalOf(to, targetHandle, false);
+      terminalOf(byId.get(source)!, sourceHandle, true);
+      terminalOf(byId.get(target)!, targetHandle, false);
     }
 
     const logic: Record<string, number | string> = {};

@@ -6,6 +6,8 @@
  */
 
 import React, { useMemo, useState } from 'react';
+import { electricalCircuit, findNets } from '../../logic/wiring/nets';
+import { pinRole } from '../../logic/wiring/pins';
 import type {
   CircuitHealthBarProps,
   CircuitHealthIssue,
@@ -16,13 +18,15 @@ import type {
 import './CircuitHealthBar.css';
 
 /**
- * Detect electrical design issues (floating pins, un-tied bulks, unconnected nodes).
+ * Detect electrical design issues (floating pins, un-tied bulks, unconnected nodes, outputs that
+ * drive the same wire).
  *
- * @param nodes - Canvas nodes
- * @param edges - Canvas edges
+ * @param canvasNodes - Canvas nodes
+ * @param canvasEdges - Canvas edges
  * @returns List of detected issues
  */
-export function detectCircuitIssues(nodes: DigiNode[], edges: DigiEdge[]): CircuitHealthIssue[] {
+export function detectCircuitIssues(canvasNodes: DigiNode[], canvasEdges: DigiEdge[]): CircuitHealthIssue[] {
+  const { nodes, edges } = electricalCircuit(canvasNodes, canvasEdges);
   const issues: CircuitHealthIssue[] = [];
 
   const targetEdges = new Map<string, Set<string>>();
@@ -115,6 +119,19 @@ export function detectCircuitIssues(nodes: DigiNode[], edges: DigiEdge[]): Circu
         message: `${node.data.label}: ${node.data.simWarning}`,
       });
     }
+  }
+
+  // 5. Outputs wired together: they agree only by luck
+  const byId = new Map(canvasNodes.map((node) => [node.id, node]));
+  for (const { pins } of findNets(canvasNodes, canvasEdges)) {
+    const drivers = pins.filter((pin) => pinRole(byId.get(pin.nodeId)!, pin) === 'out').map(({ nodeId }) => byId.get(nodeId)!);
+    if (drivers.length < 2) continue;
+    issues.push({
+      id: `conflict-${drivers.map(({ id }) => id).join('-')}`,
+      type: 'driver_conflict',
+      nodeId: drivers[0].id,
+      message: `${drivers.map(({ data }) => data.label).join(' and ')} drive the same wire`,
+    });
   }
 
   return issues;
@@ -223,7 +240,7 @@ export function autoFixCircuit(
             id: edgeId,
             source: gndNode.id,
             target: issue.nodeId,
-            sourceHandle: 'gnd',
+            sourceHandle: 's:gnd',
             targetHandle: issue.handleId || null,
           });
           fixedCount++;
