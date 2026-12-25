@@ -45,7 +45,6 @@ const OLD_ICONS = [
   'components/hud/HotkeyCheatsheetModal.tsx',
   'components/nodes/SubcktNode.tsx',
   'components/showcase/CircuitGalleryModal.tsx',
-  'nodes/AnalogShell.tsx',
   'nodes/HardwareNode.tsx',
 ];
 

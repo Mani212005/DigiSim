@@ -118,6 +118,13 @@ export function HotkeyCheatsheetModal({
       },
 
       {
+        id: 'hotkey-graph',
+        category: 'Simulation',
+        keys: ['G'],
+        label: 'Graph',
+        description: 'Show or hide the signals over time',
+      },
+      {
         id: 'hotkey-wire-mode',
         category: 'Canvas & Editing',
         keys: ['W'],

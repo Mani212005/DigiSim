@@ -38,7 +38,7 @@ export interface Command {
 export const MY_CHIPS = 'My chips';
 
 /** The few commands to show under the parts before anything is typed. */
-export const USUAL_COMMANDS = ['Combine parts', 'Select all', 'Fit to screen', 'Set inputs to 0', 'Examples', 'Clear canvas'];
+export const USUAL_COMMANDS = ['Show graph', 'Hide graph', 'Combine parts', 'Select all', 'Fit to screen', 'Set inputs to 0', 'Examples', 'Clear canvas'];
 
 /** Processes a transistor can be made in, with their usual supply. */
 const PROCESSES: [TechNode, string][] = [
@@ -122,6 +122,7 @@ export function listCommands(actions: ShellActions): Command[] {
     ...command('File', 'Export Spectre', actions.exportSpectre, 'netlist scs cadence download file'),
     ...command('File', 'Export Gerber', actions.exportGerber, 'pcb gbr board manufacture download file'),
 
+    ...command('View', actions.isGraphOpen ? 'Hide graph' : 'Show graph', actions.toggleGraph, 'graph waveform signals scope oscilloscope wave plot timing voltage time', { description: 'Signals over time', shortcut: 'G' }),
     ...command('View', 'Netlist', actions.toggleNetlist, 'show hide list connections spice json'),
     ...command('View', 'Terminal and truth table', actions.toggleTerminal, 'show hide console truth table', { shortcut: `${COMMAND_KEY} J` }),
     ...command('View', 'DigiCopilot', actions.toggleAssistant, 'ai assistant copilot arrange generate', { description: 'Build or arrange a circuit from words' }),

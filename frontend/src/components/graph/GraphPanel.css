@@ -1,0 +1,309 @@
+/**
+ * @file GraphPanel.css
+ * @description The graph beside the canvas, under it on a small screen. Only a live 1 is orange.
+ */
+
+.graph {
+  --gutter: 54px;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 340px;
+  min-height: 0;
+  border-left: 1px solid var(--line-soft);
+  background: var(--surface-canvas);
+  font-size: var(--type-small);
+  animation: graph var(--motion-move) var(--ease-out);
+}
+
+@keyframes graph {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+
+.graph button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  color: var(--text-strong);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--motion-quick);
+}
+
+.graph button:hover {
+  background: var(--surface-control);
+}
+
+.graph button:disabled {
+  background: none;
+  opacity: 0.3;
+  cursor: default;
+}
+
+.graph p {
+  margin: 0;
+  color: var(--text-body);
+  line-height: 1.4;
+}
+
+.graph__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding: 8px 10px 8px 18px;
+}
+
+.graph__head h2 {
+  flex: 1;
+  margin: 0;
+  font-size: var(--type-title);
+  font-weight: 700;
+}
+
+.graph .graph__close {
+  justify-content: center;
+  width: 32px;
+  padding: 0;
+}
+
+/* ---------- Nothing yet ---------- */
+
+.graph__empty {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  padding: 8px 18px;
+}
+
+.graph .graph__all {
+  height: 38px;
+  padding: 0 16px;
+  border-radius: 19px;
+  background: var(--action);
+  color: var(--action-text);
+}
+
+/* ---------- Lines ---------- */
+
+.graph__body {
+  position: relative;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.graph__body ul {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.graph__line {
+  display: grid;
+  grid-template-columns: var(--gutter) minmax(0, 1fr) auto 26px;
+  align-items: center;
+  padding: 6px 0;
+}
+
+.graph__name {
+  grid-column: 1 / 3;
+  padding-left: 18px;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.graph__value {
+  padding-left: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.graph__value--high {
+  color: var(--signal-high-text);
+}
+
+.graph__value--none {
+  color: var(--text-body);
+  font-weight: 500;
+}
+
+.graph .graph__remove {
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  color: var(--text-quiet);
+}
+
+.graph__scale {
+  grid-row: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 40px;
+  padding-right: 6px;
+  color: var(--text-quiet);
+  font-size: 10.5px;
+  line-height: 1;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.graph__drawing {
+  grid-row: 2;
+  grid-column: 2 / 5;
+  width: calc(100% - 26px);
+  height: 40px;
+  margin-top: 4px;
+  overflow: visible;
+}
+
+.graph__trace {
+  fill: none;
+  stroke: var(--text-strong);
+  stroke-width: 1.8;
+  vector-effect: non-scaling-stroke;
+}
+
+.graph__trace--high {
+  stroke: var(--signal-high);
+  stroke-width: 2.2;
+}
+
+.graph__area {
+  fill: var(--signal-high);
+  fill-opacity: 0.14;
+}
+
+/* The line that a click on the canvas asked for. */
+.graph__line--pointed {
+  animation: pointed 900ms ease-out;
+}
+
+@keyframes pointed {
+  from {
+    background: var(--surface-hover);
+  }
+}
+
+/* ---------- Time ---------- */
+
+.graph__grid,
+.graph__axis {
+  margin: 0 26px 0 var(--gutter);
+}
+
+.graph__grid {
+  position: absolute;
+  inset: 0;
+}
+
+.graph__grid span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--line-soft);
+}
+
+.graph__grid .graph__cursor {
+  background: var(--text-strong);
+}
+
+.graph__axis {
+  position: relative;
+  flex: none;
+  height: 22px;
+  color: var(--text-quiet);
+  font-size: 10.5px;
+  line-height: 22px;
+}
+
+.graph__axis span {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.graph__foot {
+  display: grid;
+  flex: none;
+  justify-items: start;
+  gap: 4px;
+  padding: 8px 18px 14px;
+}
+
+.graph__foot button {
+  max-width: 100%;
+  background: var(--surface-control);
+}
+
+/* The canvas is narrower now, so the words about the circuit go to its top sooner. */
+@media (max-width: 1520px) {
+  .graph-open .circuit-health-bar,
+  .graph-open .health-section-center {
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 2px 14px;
+    text-align: left;
+  }
+
+  .graph-open .circuit-health-bar {
+    top: 8px;
+    right: auto;
+    bottom: auto;
+    left: 24px;
+    max-width: calc(100% - 110px);
+  }
+}
+
+@media (max-width: 760px) {
+  .graph-open .circuit-health-bar {
+    left: 14px;
+  }
+}
+
+/* The button of the netlist stays on the canvas. */
+@media (min-width: 901px) {
+  .graph-open .netlist-reveal-btn {
+    right: 356px;
+  }
+}
+
+@media (max-width: 900px) {
+  .content-wrapper.graph-open {
+    flex-direction: column;
+  }
+
+  .graph {
+    width: auto;
+    max-height: 42%;
+    border-top: 1px solid var(--line-firm);
+    border-left: 0;
+  }
+
+  .graph__foot {
+    padding-bottom: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .graph,
+  .graph__line--pointed {
+    animation: none;
+  }
+}

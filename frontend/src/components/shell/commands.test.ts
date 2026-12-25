@@ -8,6 +8,7 @@ import type { ShellActions } from './shellActions';
 
 const base = {
   isRunning: true,
+  isGraphOpen: false,
   boardParts: [],
   elements: [{ id: 'half', name: 'Half adder', pins: ['A', 'B', 'S', 'C'] }],
   placed: [{ id: '7', name: 'Input', kind: 'Input' }, { id: '8', name: 'Enable', kind: 'Input' }],
@@ -34,6 +35,10 @@ test.each([
   ['half', 'Half adder'],
   ['shortcuts', 'Keyboard shortcuts'],
   ['truth table', 'Terminal and truth table'],
+  ['graph', 'Show graph'],
+  ['waveform', 'Show graph'],
+  ['signals', 'Show graph'],
+  ['scope', 'Show graph'],
 ])('"%s" finds %s first', (typed, first) => {
   expect(titles(typed)[0]).toBe(first);
 });

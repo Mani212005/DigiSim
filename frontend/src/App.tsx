@@ -37,6 +37,8 @@ import { useCellNavigation, openElement } from './hooks/useCellNavigation';
 import { useCircuitHistory } from './hooks/useCircuitHistory';
 import { useCombine } from './hooks/useCombine';
 import { useDrafts } from './hooks/useDrafts';
+import { useExports } from './hooks/useExports';
+import { useGraph } from './hooks/useGraph';
 import { useLibraryElements } from './hooks/useLibraryElements';
 import { useCanvasView } from './hooks/useCanvasView';
 import { useWiring } from './hooks/useWiring';
@@ -63,6 +65,7 @@ import NetlistImportDialog from './components/NetlistImportDialog';
 import ProjectsModal from './components/ProjectsModal';
 import InventoryModal from './components/InventoryModal';
 import InteractiveProbeTooltip from './components/canvas/InteractiveProbeTooltip';
+import { GraphPanel } from './components/graph/GraphPanel';
 import CircuitHealthBar from './components/hud/CircuitHealthBar';
 import DigiCopilotPanel from './components/hud/DigiCopilotPanel';
 import Pcb3DViewer from './components/canvas/Pcb3DViewer';
@@ -76,9 +79,7 @@ import { ZoomControls } from './components/shell/ZoomControls';
 import type { ShellActions } from './components/shell/shellActions';
 import HotkeyCheatsheetModal from './components/hud/HotkeyCheatsheetModal';
 import ComponentPropertiesModal from './components/hud/ComponentPropertiesModal';
-import { exportNetlist, placeNetlist } from './logic/netlistIO';
-import { downloadGerberFile } from './logic/gerberExport';
-import { downloadSpiceNetlist, downloadSpectreNetlist } from './logic/simulation/netlistSpice';
+import { placeNetlist } from './logic/netlistIO';
 import { adoptElements, removeShippedCells } from './logic/library/personalLibrary';
 import { openDrafts } from './logic/drafts';
 import {
@@ -274,6 +275,8 @@ function App(): React.ReactElement {
   const [isSimulating, setIsSimulating] = useState(true);
   const [wireMode, setWireMode] = useState(false);
   const [probeMode, setProbeMode] = useState(false);
+  /** Counts the circuits that were put on the canvas, so that the graph starts again for each. */
+  const [circuitNumber, setCircuitNumber] = useState(0);
   const [activeProject, setActiveProject] = useState<ActiveProject | null>(null);
 
   /**
@@ -295,6 +298,7 @@ function App(): React.ReactElement {
         return false;
       }
       checkpoint(leaveTo(0));
+      setCircuitNumber((number) => number + 1);
       return true;
     },
     [activeProject, rootNodes.length, checkpoint, leaveTo]
@@ -328,23 +332,7 @@ function App(): React.ReactElement {
     );
   }, [setNodes]);
 
-  const handleSpiceExport = useCallback(() => {
-    const name =
-      activeProject?.name.replace(/[^\w\- ]+/g, '').trim() || 'digisim_circuit';
-    downloadSpiceNetlist(nodes, edges, name);
-  }, [nodes, edges, activeProject]);
-
-  const handleSpectreExport = useCallback(() => {
-    const name =
-      activeProject?.name.replace(/[^\w\- ]+/g, '').trim() || 'digisim_circuit';
-    downloadSpectreNetlist(nodes, edges, name);
-  }, [nodes, edges, activeProject]);
-
-  const handleGerberExport = useCallback(() => {
-    const name =
-      activeProject?.name.replace(/[^\w\- ]+/g, '').trim() || 'digisim_top_copper';
-    downloadGerberFile(nodes, edges, name);
-  }, [nodes, edges, activeProject]);
+  const download = useExports(nodes, edges, activeProject?.name);
 
   useEffect(() => {
     const handleOpenProps = (e: Event) => {
@@ -420,11 +408,14 @@ function App(): React.ReactElement {
 
   const nodeTypes = useNodeTypes(updateNodeData, libraryApi);
 
+  const isRunning = isSimulating && !screenshotCapture;
+  const graph = useGraph({ nodes, edges, isRunning, circuitKey: [circuitNumber, ...path].join('/') });
   const { fastestClock, step, restart } = useCanvasSimulation({
     nodes,
     edges,
     setNodes: setCanvasNodes,
-    isRunning: isSimulating && !screenshotCapture,
+    isRunning,
+    onSettled: graph.history.record,
   });
   /** Stop at the next moment at which a clock or a pin changes. */
   const stepSimulation = (): void => {
@@ -530,20 +521,6 @@ function App(): React.ReactElement {
     [rfInstance, addNode, addHardwareNode]
   );
 
-  /** Download the whole canvas as a canonical JSON netlist file. */
-  const handleNetlistExport = useCallback(() => {
-    const name =
-      activeProject?.name.replace(/[^\w\- ]+/g, '').trim() || 'digisim-circuit';
-    const doc = exportNetlist(nodes, edges, name);
-    const blob = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = `${name}.json`;
-    anchor.click();
-    URL.revokeObjectURL(url);
-  }, [nodes, edges, activeProject]);
-
   /** The root circuit as last rendered: the only thing ever saved. */
   const circuit = useRef<ProjectState>({ nodes: rootNodes, edges: rootEdges });
   circuit.current = { nodes: rootNodes, edges: rootEdges };
@@ -554,6 +531,7 @@ function App(): React.ReactElement {
       leaveTo(0);
       resetHistory();
       adoptElements(state.elements ?? []);
+      setCircuitNumber((number) => number + 1);
       showLevel(state);
     },
     [leaveTo, resetHistory, showLevel]
@@ -864,7 +842,8 @@ function App(): React.ReactElement {
     setCanvasNodes((nds) => nds.map((node) => ({ ...node, selected: true })));
   }, [setCanvasNodes]);
 
-  // Global Keyboard Shortcuts (Cmd+J, Z, Shift+Z, D, A and G, Delete, Space, 0, ?, W, P, Esc)
+  const { toggle: toggleGraph } = graph;
+  // Global Keyboard Shortcuts (Cmd+J, Z, Shift+Z, D, A and G, Delete, Space, 0, ?, G, W, P, Esc)
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       const target = event.target as HTMLElement | null;
@@ -921,6 +900,8 @@ function App(): React.ReactElement {
         setIsSimulating((sim) => !sim);
       } else if (event.key === '0') {
         fitNow();
+      } else if (event.key.toLowerCase() === 'g') {
+        toggleGraph();
       } else if (event.key.toLowerCase() === 'w') {
         event.preventDefault();
         setWireMode((wm) => !wm);
@@ -942,6 +923,7 @@ function App(): React.ReactElement {
     selectAll,
     combineSelection,
     fitNow,
+    toggleGraph,
   ]);
 
   // Long-press on the canvas (touch only) toggles drag-to-select mode.
@@ -987,10 +969,10 @@ function App(): React.ReactElement {
     closeProject: activeProject ? closeProject : undefined,
     openExamples: () => setGalleryOpen(true),
     importNetlist: () => setNetlistImportOpen(true),
-    exportJson: handleNetlistExport,
-    exportSpice: handleSpiceExport,
-    exportSpectre: handleSpectreExport,
-    exportGerber: handleGerberExport,
+    exportJson: download.json,
+    exportSpice: download.spice,
+    exportSpectre: download.spectre,
+    exportGerber: download.gerber,
     clearCanvas,
     addPart: (type, label, data) => addNode(type, label, undefined, data),
     boardParts: libraryComponents,
@@ -1015,6 +997,8 @@ function App(): React.ReactElement {
     toggleBoardView: () => setPcb3dOpen((open) => !open),
     toggleWireMode: () => setWireMode((on) => !on),
     toggleProbeMode: () => setProbeMode((on) => !on),
+    isGraphOpen: graph.isOpen,
+    toggleGraph: graph.toggle,
     fitView: fitNow,
     openSelected: selectedCell && (() => {
       const { cellName = 'INVERTER', params = {} } = selectedCell.data;
@@ -1085,7 +1069,7 @@ function App(): React.ReactElement {
         onPopHierarchy={actions.leaveElement}
         onToggleTerminal={actions.toggleTerminal}
       />
-      <div className="content-wrapper">
+      <div className={`content-wrapper${graph.isOpen ? ' graph-open' : ''}`}>
         <div className="canvas-column">
           {conflict && (
             <div className="conflict-bar" role="alert">
@@ -1107,6 +1091,7 @@ function App(): React.ReactElement {
           ref={canvasElement}
           className="reactflow-wrapper"
           onPointerDown={onPointerDown}
+          onClick={graph.onCanvasClick}
           onDrop={onCanvasDrop}
           onDragOver={onCanvasDragOver}
           onTouchStart={isTouch ? onWrapperTouchStart : undefined}
@@ -1220,6 +1205,8 @@ function App(): React.ReactElement {
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
             {...connection}
+            // While the graph is open, a click on a pin draws its voltage. Pulling still wires.
+            connectOnClick={!graph.isOpen}
             onNodeDragStart={onDragStart}
             onNodeDragStop={onDragStop}
             onSelectionDragStart={onDragStart}
@@ -1283,12 +1270,23 @@ function App(): React.ReactElement {
             onClose={handleCloseTerminal}
           />
         </div>
+        {graph.isOpen && (
+          <GraphPanel
+            graph={graph}
+            isRunning={isSimulating}
+            onToggleRun={actions.toggleRun}
+            fastestClock={fastestClock}
+            selected={selectedParts.length === 1 ? selectedParts[0] : undefined}
+            nodes={nodes}
+            hasWires={edges.length > 0}
+          />
+        )}
         <NetlistPanel
           nodes={nodes}
           edges={edges}
           open={netlistOpen}
           onToggle={handleToggleNetlist}
-          onExport={handleNetlistExport}
+          onExport={download.json}
           onImportOpen={handleOpenNetlistImport}
         />
       </div>

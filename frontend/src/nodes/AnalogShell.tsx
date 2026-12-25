@@ -7,6 +7,7 @@
 
 import React from 'react';
 import { Handle, Position } from 'reactflow';
+import { Icon } from '../ui/Icon';
 import type { AnalogShellProps, AnalogTerminal, TerminalSide } from '../types';
 import './AnalogShell.css';
 
@@ -68,13 +69,12 @@ function AnalogShell({
       <div className="virtuoso-annotation virtuoso-annotation--bottom-right">
         {children}
         {readout && <span className="virtuoso-live-readout">{readout}</span>}
+        {data.simWarning && (
+          <span className="virtuoso-warn-tooltip" title={data.simWarning}>
+            <Icon name="warning" size={11} /> {data.simWarning}
+          </span>
+        )}
       </div>
-
-      {data.simWarning && (
-        <div className="virtuoso-warn-tooltip" title={data.simWarning}>
-          ⚠ {data.simWarning}
-        </div>
-      )}
     </div>
   );
 }

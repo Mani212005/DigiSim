@@ -1,7 +1,7 @@
 /**
  * @file Header.tsx
  * @description The quiet line above the canvas: the file and whether it is saved, undo and redo,
- * help, light or dark, running or paused, and the account.
+ * help, light or dark, the graph, running or paused, and the account.
  */
 
 import React from 'react';
@@ -110,6 +110,10 @@ export function Header({ actions, projectName, saveStatus, account, isGuest, onS
       </Menu>
       <IconButton icon={theme === 'dark' ? 'sun' : 'moon'} label={theme === 'dark' ? 'Light colours' : 'Dark colours'} onClick={actions.toggleTheme} className="header__wide-only" />
 
+      <button type="button" className="header__graph" onClick={actions.toggleGraph} aria-pressed={actions.isGraphOpen} aria-label="Graph" title="Signals over time (G)">
+        <Icon name="graph" size={18} />
+        <span>Graph</span>
+      </button>
       {!isRunning && (
         <>
           <IconButton icon="step" label="Step" onClick={actions.step} />

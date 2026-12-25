@@ -17,7 +17,7 @@ describe('Mosfet & Subckt Nodes', () => {
     mockUpdateNodeData.mockReset();
   });
 
-  it('renders Virtuoso NMOS symbol with red square pins and CDF annotations', () => {
+  it('renders Virtuoso NMOS symbol with its name, size and region', () => {
     const dispatchSpy = jest.spyOn(window, 'dispatchEvent');
 
     render(
@@ -30,11 +30,9 @@ describe('Mosfet & Subckt Nodes', () => {
       </ReactFlowProvider>
     );
 
-    expect(screen.getByText('nmos')).toBeInTheDocument();
     expect(screen.getByText('NM0')).toBeInTheDocument();
-    expect(screen.getByText(/w:1\.2u/i)).toBeInTheDocument();
-    expect(screen.getByText(/l:180n/i)).toBeInTheDocument();
-    expect(screen.getByText(/m:1/i)).toBeInTheDocument();
+    expect(screen.getByText('1.2 / 0.18 µm')).toBeInTheDocument();
+    expect(screen.getByText('Saturation')).toBeInTheDocument();
 
     const nodeCard = screen.getByTitle(/NMOS Transistor/i);
     fireEvent.doubleClick(nodeCard);
@@ -47,7 +45,7 @@ describe('Mosfet & Subckt Nodes', () => {
     dispatchSpy.mockRestore();
   });
 
-  it('renders Virtuoso PMOS symbol with inversion bubble and CDF annotations', () => {
+  it('renders Virtuoso PMOS symbol with inversion bubble, name and size', () => {
     render(
       <ReactFlowProvider>
         <PmosNode
@@ -58,11 +56,8 @@ describe('Mosfet & Subckt Nodes', () => {
       </ReactFlowProvider>
     );
 
-    expect(screen.getByText('pmos')).toBeInTheDocument();
     expect(screen.getByText('PM0')).toBeInTheDocument();
-    expect(screen.getByText(/w:2\.4u/i)).toBeInTheDocument();
-    expect(screen.getByText(/l:90n/i)).toBeInTheDocument();
-    expect(screen.getByText(/m:1/i)).toBeInTheDocument();
+    expect(screen.getByText('2.4 / 0.09 µm')).toBeInTheDocument();
     expect(screen.getByLabelText(/PMOS Schematic Symbol/i)).toBeInTheDocument();
   });
 

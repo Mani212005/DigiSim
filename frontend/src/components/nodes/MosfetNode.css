@@ -68,34 +68,25 @@
   position: absolute;
   display: flex;
   flex-direction: column;
-  line-height: 1.15;
+  line-height: 1.25;
+  white-space: nowrap;
   pointer-events: none;
 }
 
-.virtuoso-annotation--top-left {
-  top: -14px;
-  left: -10px;
-}
-
-.virtuoso-annotation--top-right {
-  top: -8px;
-  left: 52px;
-}
-
-.virtuoso-annotation--bottom-right {
-  top: 30px;
-  left: 52px;
+/* To the right of the leads, in the middle of the transistor. */
+.virtuoso-annotation--beside {
+  top: 27px;
+  left: 54px;
+  transform: translateY(-50%);
 }
 
 /* Names, then values, in one quiet style. */
-.virtuoso-cell-type,
 .virtuoso-instance-name {
   color: var(--text-strong);
   font-size: 11px;
   font-weight: 600;
 }
 
-.virtuoso-model-name,
 .virtuoso-cdf-param,
 .virtuoso-region-tag {
   color: var(--text-body);
@@ -110,17 +101,15 @@
 
 /* On a small screen the fine values wait until the part is selected. */
 @media (max-width: 760px) {
-  .react-flow__node:not(.selected) :is(.virtuoso-cell-type, .virtuoso-model-name, .virtuoso-cdf-param, .virtuoso-region-tag) {
+  .react-flow__node:not(.selected) :is(.virtuoso-cdf-param, .virtuoso-region-tag) {
     display: none;
   }
 
-  .virtuoso-cell-type,
-  .virtuoso-instance-name {
+    .virtuoso-instance-name {
     font-size: 14px;
   }
 
-  .virtuoso-model-name,
-  .virtuoso-cdf-param,
+    .virtuoso-cdf-param,
   .virtuoso-region-tag {
     font-size: 12px;
   }
