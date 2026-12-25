@@ -5,12 +5,15 @@
  * without changing it.
  */
 
-import type { DigiNode, ProjectState, Reading } from '../../types';
-import { terminalOf } from '../wiring/pins';
+import type { DigiEdge, DigiNode, ProjectState, Reading } from '../../types';
+import { electricalEdges, findNets } from '../wiring/nets';
+import { isJunction, terminalOf } from '../wiring/pins';
+import type { Pin } from '../wiring/pins';
 import { isLogic, openElements } from '../library/elements';
 import { forgetState, levelAt } from './digital';
 import { createSimulationSession, readingsDiffer } from './index';
 import { terminalsOfNode } from './mna';
+import { normalizeTerminal, solveSwitchNets } from './switchLevel';
 
 type UnknownReason = Extract<Reading, { kind: 'unknown' }>['why'];
 
@@ -32,9 +35,55 @@ export function readPin(node: DigiNode, handle?: string | null): Reading {
   }
   // Transistors have no level of their own, only their wires do.
   if (node.type === 'nmos' || node.type === 'pmos') return unknown('notSimulated');
-  const level = levelAt(node, handle);
-  if (level === 0 || level === 1) return { kind: 'level', level };
-  return unknown(level === 'Z' ? 'floating' : 'undefined');
+  return readLevel(levelAt(node, handle));
+}
+
+const readLevel = (level: number | string): Reading =>
+  level === 0 || level === 1 ? { kind: 'level', level } : unknown(level === 'Z' ? 'floating' : 'undefined');
+
+/**
+ * Everything that is on the same wire as a pin.
+ * @param edges - Canvas wires
+ * @param nodes - Canvas parts
+ * @param pin - A pin, or a junction with handle null
+ * @returns The pins and junctions, at least the given one
+ */
+export function pinsOnWire(nodes: DigiNode[], edges: DigiEdge[], { nodeId, handle }: Omit<Pin, 'type'>): Omit<Pin, 'type'>[] {
+  const isIt = (pin: Pin): boolean => pin.nodeId === nodeId && terminalOf(pin.handle) === terminalOf(handle);
+  const net = findNets(nodes, edges).find(({ pins, junctions }) => junctions.includes(nodeId) || pins.some(isIt));
+  return net ? [...net.pins, ...net.junctions.map((id) => ({ nodeId: id, handle: null }))] : [{ nodeId, handle }];
+}
+
+/** How much a reading of an end says about its wire: a voltage most, and that nothing is known least. */
+const weightOf = (reading: Reading): number =>
+  reading.kind === 'voltage' ? 5 : reading.kind === 'level' ? 4 : { undefined: 3, floating: 2, notSimulated: 1 }[reading.why];
+
+/**
+ * Read a wire. A transistor among gates has no reading of its own, but something else on its wire may.
+ * @param nodes - Parts with their simulation results
+ * @param edges - Canvas wires
+ * @param pins - Everything on the wire, from pinsOnWire()
+ * @returns The reading that says most
+ */
+export function readWire(nodes: DigiNode[], edges: DigiEdge[], pins: Omit<Pin, 'type'>[]): Reading {
+  const wanted = new Set(pins.map(({ nodeId }) => nodeId));
+  const byId = new Map(nodes.filter(({ id }) => wanted.has(id)).map((node) => [node.id, node]));
+  const readings = pins.flatMap(({ nodeId, handle }): Reading[] => {
+    const node = byId.get(nodeId);
+    if (!node) return [];
+    return [isJunction(node) ? readLevel((node.data.value as number | string | undefined) ?? 'Z') : readPin(node, handle)];
+  });
+  const best = readings.sort((a, b) => weightOf(b) - weightOf(a))[0] ?? unknown('floating');
+  if (best.kind !== 'unknown') return best;
+
+  // Between transistors alone, only the switch-level solver knows the level of a wire.
+  const fetPin = pins.find(({ nodeId }) => {
+    const { type, data } = byId.get(nodeId) ?? {};
+    return (type === 'nmos' || type === 'pmos') && !data?.voltages && !data?.notSimulated;
+  });
+  if (!fetPin) return best;
+  const levels = solveSwitchNets(nodes, electricalEdges(nodes, edges), new Map(nodes.map((node) => [node.id, node])));
+  return readLevel(levels.get(`${fetPin.nodeId}/${normalizeTerminal(fetPin.handle)}`) ?? 'Z');
 }
 
 const REASONS: Record<UnknownReason, [string, string]> = {
