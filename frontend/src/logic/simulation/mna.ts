@@ -18,6 +18,7 @@
 import type { AnalogOutputs, DigiEdge, DigiNode, LibraryPin, MosfetOutputs, PinConfig, TechNode } from '../../types';
 import { PDKManager } from '../pdk/PDKManager';
 import { CellRegistry } from '../hierarchy/CellRegistry';
+import { isOnAt } from './clocks';
 import { isSupply, supplyConflict, supplyVolts } from '../wiring/supplies';
 
 /** LED piecewise model: off below VF, then a resistive segment. */
@@ -159,14 +160,14 @@ function isGroundPin(pin: LibraryPin): boolean {
  * @param pin - Library pin entry from the board's pin map
  * @param config - The pin's user configuration (may be undefined)
  * @param logicVoltage - Board GPIO HIGH voltage (3.3 or 5)
- * @param timeSeconds - Sim clock for blink phase
+ * @param seconds - Seconds on screen, for blinking
  * @returns Norton-source parameters or null (Hi-Z / input)
  */
 function pinDrive(
   pin: LibraryPin,
   config: PinConfig | undefined,
   logicVoltage: number,
-  timeSeconds: number
+  seconds: number
 ): PinDrive | null {
   if (pin.role === 'power') {
     const name = pin.name.toLowerCase();
@@ -181,9 +182,7 @@ function pinDrive(
     return { volts: 0, ohms: GPIO_R, pwm: false, duty: 100 };
   }
   if (config.mode === 'blink') {
-    const hz = config.hz ?? 1;
-    const on = Math.floor(timeSeconds * hz * 2) % 2 === 0;
-    return { volts: on ? logicVoltage : 0, ohms: GPIO_R, pwm: false, duty: 100 };
+    return { volts: isOnAt(seconds, config.hz ?? 1) ? logicVoltage : 0, ohms: GPIO_R, pwm: false, duty: 100 };
   }
   // PWM: alternates logicVoltage/0 — solved twice and combined by duty.
   return { volts: logicVoltage, ohms: GPIO_R, pwm: true, duty: config.duty ?? 50 };
@@ -195,13 +194,13 @@ function pinDrive(
  *
  * @param nodes - The island's nodes
  * @param edges - The island's edges (wires between terminals)
- * @param timeSeconds - Sim clock (drives blink pins); defaults to 0
+ * @param seconds - Seconds on screen, for blinking pins
  * @returns Per-node solver outputs keyed by node id
  */
 export function solveAnalogIsland(
   nodes: DigiNode[],
   edges: DigiEdge[],
-  timeSeconds = 0
+  seconds = 0
 ): Map<string, AnalogOutputs> {
   const outputs = new Map<string, AnalogOutputs>(
     nodes.map((n) => [n.id, { current: 0, voltageDrop: 0, voltages: {} }])
@@ -277,7 +276,7 @@ export function solveAnalogIsland(
     const logicVoltage = node.data.logicVoltage ?? DEFAULT_LOGIC_V;
     for (const pin of node.data.pins ?? []) {
       if (isGroundPin(pin)) continue;
-      const drive = pinDrive(pin, node.data.pinConfig?.[pin.name], logicVoltage, timeSeconds);
+      const drive = pinDrive(pin, node.data.pinConfig?.[pin.name], logicVoltage, seconds);
       if (drive) drives.push({ nodeId: node.id, terminal: pin.name, drive });
     }
   }

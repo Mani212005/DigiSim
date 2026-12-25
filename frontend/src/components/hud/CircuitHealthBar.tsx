@@ -6,6 +6,7 @@
  */
 
 import React, { useMemo, useState } from 'react';
+import { SHOWN_CYCLES_PER_SECOND } from '../../logic/simulation/clocks';
 import { partName, pinNode } from '../../logic/library/elements';
 import { findElement } from '../../logic/library/personalLibrary';
 import { electricalCircuit, findNets } from '../../logic/wiring/nets';
@@ -290,6 +291,7 @@ export function CircuitHealthBar({
   edges,
   onAutoFix,
   paused = false,
+  fastestClock,
 }: CircuitHealthBarProps): React.ReactElement {
   const [fixedCount, setFixedCount] = useState(0);
 
@@ -321,6 +323,16 @@ export function CircuitHealthBar({
               : notSimulated
                 ? `🔴 ${notSimulated} part${notSimulated === 1 ? '' : 's'} not simulated`
                 : '🟢 Simulated'}
+          </span>
+        )}
+
+        {fastestClock !== undefined && (
+          <span
+            className="convergence-badge convergence--converged"
+            data-testid="health-clock-speed"
+            title={`The ${fastestClock} MHz clock is shown at ${SHOWN_CYCLES_PER_SECOND} cycle per second. Slower clocks keep their ratio to it.`}
+          >
+            Slow motion: {fastestClock} MHz clock at {SHOWN_CYCLES_PER_SECOND} cycle per second
           </span>
         )}
 

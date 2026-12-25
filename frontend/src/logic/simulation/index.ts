@@ -16,6 +16,7 @@ import { innerId, openAll } from '../library/elements';
 import type { OpenedCircuit } from '../library/elements';
 import { electricalCircuit, findNets } from '../wiring/nets';
 import { terminalOf } from '../wiring/pins';
+import { START } from './clocks';
 import { runSimulation } from './digital';
 import { ANALOG_TYPES, partitionIslands } from './islands';
 import { READINGS } from './liveState';
@@ -74,17 +75,17 @@ const SWITCH_DIGITAL_TYPES: ReadonlySet<string> = new Set([
  *
  * @param nodes - ReactFlow node array (read-only — returns a new array)
  * @param edges - ReactFlow edge array
- * @param timeSeconds - Sim clock; drives blink pins (defaults to 0)
+ * @param time - How long the simulation has run; drives clocks and blinking pins
  * @returns New node array with updated simulation outputs in data
  */
 export function simulate(
   nodes: DigiNode[],
   edges: DigiEdge[],
-  timeSeconds = 0
+  time = START
 ): DigiNode[] {
   // Digital pass first — identical semantics to the pre-S1 engine, so pure
   // gate circuits behave exactly as before (analog types evaluate to 0 there).
-  const result = runSimulation(nodes, edges);
+  const result = runSimulation(nodes, edges, time);
 
   const opened = openAll({ nodes, edges });
   const circuit = electricalCircuit(opened.nodes, opened.edges);
@@ -123,7 +124,7 @@ export function simulate(
       for (const node of island.nodes) if (isAnalog(node) || isUnmodelled(node)) flag(node.id, reason);
       flagOutputs(island.nodes);
     } else if (island.kind === 'analog') {
-      solveAnalogIsland(island.nodes, island.edges, timeSeconds).forEach((outputs, nodeId) => {
+      solveAnalogIsland(island.nodes, island.edges, time.seconds).forEach((outputs, nodeId) => {
         if (outputs.unsolved) return flag(nodeId, `Not simulated: ${outputs.unsolved}`);
         if (outputs.voltages) voltages.set(nodeId, outputs.voltages);
         const node = byId.get(nodeId);
