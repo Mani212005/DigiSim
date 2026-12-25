@@ -71,7 +71,7 @@ describe('CommandPaletteModal and fuzzyScore', () => {
       expect(screen.getByPlaceholderText(/Type a command/i)).toBeInTheDocument();
       expect(screen.getByText('NMOS Transistor')).toBeInTheDocument();
       expect(screen.getByText('PMOS Transistor')).toBeInTheDocument();
-      expect(screen.getByText('Gates live in My Library (transistor cells)')).toBeInTheDocument();
+      expect(screen.getByText('Supply (VDD)')).toBeInTheDocument();
       expect(screen.getByText('Switch to 180nm CMOS')).toBeInTheDocument();
     });
 

@@ -69,7 +69,7 @@ export function PackageSubcircuitModal({ nodes, edges, onClose, onSave }: Packag
   return (
     <div className="modal-overlay">
       <div className="package-modal">
-        <h2>Package Subcircuit</h2>
+        <h2>Combine</h2>
         
         <div className="package-form">
           <label>

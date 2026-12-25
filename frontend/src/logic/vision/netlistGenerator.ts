@@ -4,7 +4,7 @@
  */
 
 import type { CircuitComponent, GeneratedCircuit, YoloDetection } from '../../types';
-import { ensureStandardCellsSeeded } from '../library/standardCells';
+import { STANDARD_CELL_DEFS } from '../library/standardCells';
 import { buildDetectedCircuit, IMPORT_SYMBOLS } from './circuitImport';
 
 /**
@@ -31,6 +31,6 @@ export function generateNetlistFromDetections(detections: YoloDetection[]): Gene
   return buildDetectedCircuit(
     { status: 'ok', components, connections: [], detections: [] },
     () => String(++id),
-    ensureStandardCellsSeeded(),
+    STANDARD_CELL_DEFS,
   );
 }

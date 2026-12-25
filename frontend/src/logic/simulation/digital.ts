@@ -2,12 +2,13 @@
  * @file digital.ts
  * @description Digital circuit evaluation - Relaxation algorithm propagates 0/1/Z/X
  * logic values gate-by-gate until stable, resolving feedback loops and latches.
- * Supports hierarchical subcircuit evaluation via customComponents and
+ * Supports hierarchical subcircuit evaluation through the personal library and
  * switch-level CMOS transistor networks (NMOS/PMOS + supplies) so hand-wired
  * transistor gates simulate to the correct truth table.
  */
 
 import type { DigiEdge, DigiNode } from '../../types';
+import { findElement, readLibrary } from '../library/personalLibrary';
 import { evaluateGate } from './evaluateGate';
 import { electricalEdges, findNets } from '../wiring/nets';
 import { isJunction, pinRole, terminalOf } from '../wiring/pins';
@@ -23,43 +24,27 @@ export type SimulateCircuit = (
 
 const NO_EDGES: readonly DigiEdge[] = [];
 
-type CustomComponentDefinition = import('../../types').CustomComponentDefinition;
 type SubcircuitOutputs = Record<string, number | string>;
 
-/**
- * Parsed `customComponents` library, reused while the stored JSON string is
- * unchanged. Hierarchical circuits re-enter the simulator once per cell
- * instance per relaxation pass, and every entry used to re-parse the whole
- * library. The definitions are treated as read-only.
- */
-let libraryRaw: string | null = null;
-let libraryDefs: CustomComponentDefinition[] = [];
-/** Subcircuit results for the current library string, keyed by cell + inputs. */
+/** Library that the results below belong to. */
+let library = readLibrary();
+/** Subcircuit results for the current library, keyed by cell + inputs. Hierarchical circuits
+ *  re-enter the simulator once per cell instance per relaxation pass. */
 let subcircuitMemo = new Map<string, SubcircuitOutputs>();
 /** Cells (by id) whose subcircuit contains a clock, directly or nested. */
 let clockedCells = new Map<string, boolean>();
 const MAX_MEMO_ENTRIES = 10000;
 
-const loadCustomComponents = (): CustomComponentDefinition[] => {
-  try {
-    const raw = localStorage.getItem('customComponents');
-    if (!raw) return [];
-    if (raw !== libraryRaw) {
-      libraryDefs = JSON.parse(raw);
-      libraryRaw = raw;
-      subcircuitMemo = new Map();
-      clockedCells = new Map();
-    }
-    return libraryDefs;
-  } catch (e) {
-    console.warn('Failed to load customComponents for simulation');
-    return [];
-  }
+/** Forget results of cells that may have been edited since. */
+const followLibrary = (): void => {
+  if (library === readLibrary()) return;
+  library = readLibrary();
+  subcircuitMemo = new Map();
+  clockedCells = new Map();
 };
 
 /** True when a cell's behaviour depends on the simulation clock. */
 const cellUsesClock = (
-  defs: CustomComponentDefinition[],
   ref: string,
   seen: Set<string> = new Set()
 ): boolean => {
@@ -67,12 +52,12 @@ const cellUsesClock = (
   if (known !== undefined) return known;
   if (seen.has(ref)) return false;
   seen.add(ref);
-  const def = defs.find((c) => c.id === ref);
+  const def = findElement(ref);
   const uses = !!def && def.subcircuit.nodes.some(
     (n) =>
       n.type === 'clock' ||
       n.type === 'clockSource' ||
-      (n.type === 'customComponent' && !!n.data.subcircuitRef && cellUsesClock(defs, n.data.subcircuitRef, seen))
+      (n.type === 'customComponent' && !!n.data.subcircuitRef && cellUsesClock(n.data.subcircuitRef, seen))
   );
   // A negative answer reached through a cycle guard may be incomplete, so only
   // cache positives and top-level answers.
@@ -158,7 +143,7 @@ const runSimulationWithCycleGuard = (
     }
   }
 
-  const customComponents = loadCustomComponents();
+  followLibrary();
 
   while (changed && iterations < MAX_ITERATIONS) {
     changed = false;
@@ -204,7 +189,7 @@ const runSimulationWithCycleGuard = (
           // cycle freeze guard
           newVal = node.data.value || {};
         } else {
-          const def = customComponents.find(c => c.id === node.data.subcircuitRef);
+          const def = findElement(node.data.subcircuitRef);
           if (def) {
             // Subcircuit definitions are read-only: runSimulation copies every
             // node it evaluates, so only the pin-driven input nodes get a
@@ -226,7 +211,7 @@ const runSimulationWithCycleGuard = (
             // pin values, the clock (only when the cell contains one) and the
             // cycle-guard set, so identical calls share one result.
             const ref = node.data.subcircuitRef;
-            const parts: string[] = [ref, Array.from(newVisited).join('\u0001'), cellUsesClock(customComponents, ref) ? String(timeSeconds) : ''];
+            const parts: string[] = [ref, Array.from(newVisited).join('\u0001'), cellUsesClock(ref) ? String(timeSeconds) : ''];
             pinValues.forEach((val, internalIn) => parts.push(`${internalIn.id}\u0002${typeof val}\u0002${val}`));
             const memoKey = parts.join('\u0000');
             const memoized = subcircuitMemo.get(memoKey);
