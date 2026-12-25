@@ -82,11 +82,13 @@ export function PartsTray({ shown, current, onPoint, onRun, onDrag, isSearch, on
 
   const tiles = shown.flatMap((command, index) => (command.tile ? [{ command, index, tile: command.tile }] : []));
   const others = shown.flatMap((command, index) => (command.tile ? [] : [{ command, index }]));
-  const sections = isSearch ? [''] : Array.from(new Set(tiles.map(({ tile }) => tile.section)));
+  const headings = tiles.map(({ tile }) => tile.section);
+  const hasChips = headings.includes(MY_CHIPS);
+  if (!hasChips) headings.push(MY_CHIPS);
+  const sections = isSearch ? [''] : Array.from(new Set(headings));
   // The few usual commands need no headings.
   const groups = isSearch || onShowAll ? [''] : Array.from(new Set(others.map(({ command }) => command.group)));
   const pointed = shown[current];
-  const hasChips = tiles.some(({ tile }) => tile.ownId);
 
   /** What an option needs, whatever it looks like. */
   const option = (command: Command, index: number): React.HTMLAttributes<HTMLElement> => ({
@@ -118,6 +120,7 @@ export function PartsTray({ shown, current, onPoint, onRun, onDrag, isSearch, on
                     {section === MY_CHIPS && chipFiles}
                   </h3>
                 )}
+                {section === MY_CHIPS && !hasChips && <p className="tray__hint">Select parts and combine them to make a chip of your own.</p>}
                 <div className="tray__tiles">
                   {tiles.filter(({ tile }) => !section || tile.section === section).map(({ command, index, tile }) => (
                     <div key={command.id} className={`tray__place${tile.ownId ? ' tray__place--own' : ''}`}>
@@ -159,16 +162,11 @@ export function PartsTray({ shown, current, onPoint, onRun, onDrag, isSearch, on
                   {(command.shortcut ?? command.description) && <em>{command.shortcut ?? command.description}</em>}
                 </div>
               ))}
+              {onShowAll && <button type="button" className="tray__all" onClick={onShowAll}>All commands</button>}
             </div>
           );
         })}
       </div>
-      {onShowAll && (
-        <div className="tray__foot">
-          {!hasChips && <p>Select parts and combine them to make a chip of your own. {chipFiles}</p>}
-          <button type="button" className="tray__all" onClick={onShowAll}>All commands</button>
-        </div>
-      )}
     </div>
   );
 }

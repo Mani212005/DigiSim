@@ -176,9 +176,19 @@
   background: var(--surface-hover);
 }
 
+/* The headings of all groups stay on one line. */
 .tray__files button {
+  margin: -3px 0;
   padding: 3px 7px;
   border-radius: 7px;
+}
+
+.tray__hint {
+  max-width: 260px;
+  margin: 0;
+  padding: 26px 8px 0;
+  color: var(--text-body);
+  font-size: var(--type-small);
 }
 
 /* ---------- Commands ---------- */
@@ -223,20 +233,6 @@
   font-weight: 400;
 }
 
-.tray__foot {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 6px;
-  color: var(--text-body);
-  font-size: var(--type-small);
-}
-
-.tray__foot p {
-  margin: 0;
-  padding-left: 11px;
-}
-
 .tray .tray__all {
   height: 32px;
   margin-left: auto;
@@ -252,56 +248,6 @@
 }
 
 /* ---------- Fingers and small screens ---------- */
-
-@media (max-width: 760px), (pointer: coarse) {
-  .tray {
-    padding: 14px 12px;
-  }
-
-  .tray__about {
-    display: none;
-  }
-
-  .tray__command em {
-    display: none;
-  }
-
-  .tray__command,
-  .tray .tray__all,
-  .tray__files button {
-    min-height: 44px;
-  }
-
-  /* A finger cannot hover, so the chip lies on its side with its buttons next to it. */
-  .tray__section--own,
-  .tray__place--own {
-    width: 100%;
-  }
-
-  .tray__place--own {
-    display: flex;
-    align-items: center;
-  }
-
-  .tray__place--own .tray__tile {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    height: 56px;
-    min-width: 0;
-  }
-
-  .tray__chip-actions {
-    position: static;
-    box-shadow: none;
-    opacity: 1;
-  }
-
-  .tray__chip-actions button {
-    width: 44px;
-    height: 44px;
-  }
-}
 
 @media (max-width: 760px) {
   .tray__parts {
@@ -322,6 +268,66 @@
 
   .tray__drawing {
     width: 72px;
+    height: 44px;
+  }
+}
+
+@media (max-width: 760px), (pointer: coarse) {
+  .tray {
+    padding: 14px 12px;
+  }
+
+  .tray__about {
+    display: none;
+  }
+
+  .tray__command em {
+    display: none;
+  }
+
+  .tray__command,
+  .tray .tray__all {
+    min-height: 44px;
+  }
+
+  .tray__files button {
+    margin: -12px 0;
+    padding: 12px 10px;
+  }
+
+  .tray__hint {
+    max-width: none;
+    padding-top: 8px;
+  }
+
+  /* A finger cannot hover, so the chip lies on its side with its buttons next to it. */
+  .tray__section--own,
+  .tray__place--own {
+    width: 100%;
+  }
+
+  .tray__place--own {
+    display: flex;
+    align-items: center;
+  }
+
+  .tray__place--own .tray__tile {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    height: 56px;
+    min-width: 0;
+  }
+
+  .tray__chip-actions {
+    position: static;
+    box-shadow: none;
+    opacity: 1;
+  }
+
+  .tray__chip-actions button {
+    width: 44px;
     height: 44px;
   }
 }

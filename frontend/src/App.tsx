@@ -120,6 +120,9 @@ const screenshotCapture = process.env.NODE_ENV === 'development'
 
 const edgeTypes = { wire: WireEdge };
 
+/** Half the size of most parts. */
+const HALF_PART = { x: 45, y: 32 };
+
 /** Named after what they give, and there are many of each, so nobody looks for one. */
 const SUPPLY_TYPES: ReadonlySet<string> = new Set(['vdd', 'ground']);
 
@@ -517,10 +520,9 @@ function App(): React.ReactElement {
       const raw = event.dataTransfer.getData('application/digisim');
       if (!raw || !rfInstance) return;
       const payload = JSON.parse(raw) as CanvasDropPayload;
-      const position = rfInstance.screenToFlowPosition({
-        x: event.clientX,
-        y: event.clientY,
-      });
+      const { x, y } = rfInstance.screenToFlowPosition({ x: event.clientX, y: event.clientY });
+      // A position is the corner of a part, and the pointer holds its middle.
+      const position = { x: x - HALF_PART.x, y: y - HALF_PART.y };
       if (payload.kind === 'library') {
         addHardwareNode(payload.component, position);
       } else {

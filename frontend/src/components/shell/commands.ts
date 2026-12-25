@@ -65,18 +65,6 @@ export function listCommands(actions: ShellActions): Command[] {
   ): Command[] => (run ? [{ id: `${group}-${title}`, group, title, run, keywords, ...more }] : []);
 
   return [
-    ...actions.elements.map(({ id, name, pins }): Command => {
-      const data = { subcircuitRef: id };
-      return {
-        id: `element-${id}`,
-        group: 'Parts',
-        title: name,
-        description: `Your own chip, with ${pins.length} ${pins.length === 1 ? 'pin' : 'pins'}.`,
-        keywords: 'my library element chip own',
-        tile: { section: MY_CHIPS, type: ELEMENT, name, pins, ownId: id, drop: { kind: 'palette', type: ELEMENT, label: name, data } },
-        run: () => addPart(ELEMENT, name, data),
-      };
-    }),
     ...PART_GROUPS.flatMap(({ title: section, parts }) =>
       parts.map(({ type, name, title, label = title, about, keywords }): Command => {
         const data = silicon.has(type) ? { techNode: process } : undefined;
@@ -91,6 +79,18 @@ export function listCommands(actions: ShellActions): Command[] {
         };
       })
     ),
+    ...actions.elements.map(({ id, name, pins }): Command => {
+      const data = { subcircuitRef: id };
+      return {
+        id: `element-${id}`,
+        group: 'Parts',
+        title: name,
+        description: `Your own chip, with ${pins.length} ${pins.length === 1 ? 'pin' : 'pins'}.`,
+        keywords: 'my library element chip own',
+        tile: { section: MY_CHIPS, type: ELEMENT, name, pins, ownId: id, drop: { kind: 'palette', type: ELEMENT, label: name, data } },
+        run: () => addPart(ELEMENT, name, data),
+      };
+    }),
     ...actions.boardParts.map((part): Command => ({
       id: `board-${part.id}`,
       group: 'Parts',
@@ -145,7 +145,7 @@ export function listCommands(actions: ShellActions): Command[] {
       group: 'Transistor process',
       title: `${name} process`,
       description: `${supply} supply${name === process ? ', in use now' : ''}`,
-      keywords: 'pdk cmos technology node bsim switch',
+      keywords: 'pdk cmos technology node bsim',
       run: () => setProcess(name),
     })),
 
