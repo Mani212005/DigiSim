@@ -1180,7 +1180,7 @@ function App(): React.ReactElement {
             fastestClock={fastestClock}
             selected={selectedParts.length === 1 ? selectedParts[0] : undefined}
             nodes={nodes}
-            hasWires={edges.length > 0}
+            edges={edges}
           />
         )}
         <NetlistPanel

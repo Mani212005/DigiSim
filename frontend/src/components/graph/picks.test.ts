@@ -4,7 +4,7 @@
  */
 
 import type { DigiEdge, DigiNode, NodeData } from '../../types';
-import { pickAt, pickCurrent, pickEverything } from './picks';
+import { isOnNet, pickAt, pickCurrent, pickEverything, wirePicks } from './picks';
 
 const part = (id: string, type: string, data: Partial<NodeData> = {}): DigiNode => ({ id, type, position: { x: 0, y: 0 }, data: { label: id, value: 0, ...data } });
 const wire = (id: string, source: string, from: string | null, target: string, to: string | null): DigiEdge => ({ id, source, sourceHandle: from, target, targetHandle: to });
@@ -44,4 +44,11 @@ test('a pin without a wire can be picked, and a wire that is gone cannot', () =>
 test('everything at once is every voltage and the current of the source', () => {
   expect(pickEverything(circuit).map(({ label }) => label)).toEqual(['V1 +', 'N1 gate', 'N1 source', 'V1 -', 'V1 current']);
   expect(pickCurrent(circuit.nodes[2])).toMatchObject({ nodeId: 'V1', what: 'current' });
+});
+
+test('the wires to measure leave out ground, and are named after the Output on them', () => {
+  const measured = { nodes: [...circuit.nodes, part('Y', 'output'), part('G', 'ground')], edges: [...circuit.edges, wire('out', 'N1', 's:s', 'Y', null), wire('zero', 'V1', 's:neg', 'G', 't:gnd')] };
+  const wires = wirePicks(measured);
+  expect(wires.map(({ pick }) => pick.label)).toEqual(['V1 +', 'N1 gate', 'Y']);
+  expect(wires.find(({ net }) => isOnNet(net, 'middle'))?.pick.nodeId).toBe('Y');
 });

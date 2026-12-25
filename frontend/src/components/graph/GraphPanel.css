@@ -76,6 +76,30 @@
   padding: 0;
 }
 
+/* ---------- Two views ---------- */
+
+.graph__views {
+  display: flex;
+  flex: none;
+  align-self: flex-start;
+  margin: 0 18px 10px;
+  padding: 3px;
+  border-radius: 17px;
+  background: var(--surface-control);
+}
+
+.graph .graph__views button {
+  height: 28px;
+  border-radius: 14px;
+  color: var(--text-body);
+}
+
+.graph .graph__views button[aria-pressed='true'] {
+  background: var(--surface-raised);
+  box-shadow: 0 1px 3px var(--shadow-part);
+  color: var(--text-strong);
+}
+
 /* ---------- Nothing yet ---------- */
 
 .graph__empty {
@@ -252,6 +276,189 @@
   background: var(--surface-control);
 }
 
+/* ---------- Output against input ---------- */
+
+.sweep {
+  min-height: 0;
+  padding: 0 18px 18px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.sweep__asked {
+  display: grid;
+  gap: 8px;
+}
+
+.sweep label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-body);
+}
+
+.sweep__asked > label {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+}
+
+.sweep__range,
+.sweep__asked > p {
+  padding-left: 60px;
+}
+
+.sweep__range {
+  display: flex;
+  gap: 12px;
+}
+
+.sweep select,
+.sweep input {
+  min-width: 0;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--line-firm);
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+  color: var(--text-strong);
+  font: inherit;
+  font-weight: 600;
+}
+
+.sweep select {
+  text-overflow: ellipsis;
+}
+
+.sweep input {
+  width: 62px;
+  font-variant-numeric: tabular-nums;
+  appearance: textfield;
+}
+
+.sweep input::-webkit-inner-spin-button {
+  display: none;
+}
+
+.sweep input[aria-invalid='true'] {
+  border-color: var(--problem);
+}
+
+.curve {
+  display: grid;
+  grid-template-columns: minmax(0, auto) 1fr;
+  gap: 0 10px;
+  margin-top: 18px;
+}
+
+.graph .curve__name {
+  overflow: hidden;
+  color: var(--text-strong);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.curve__reading {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.curve__plot {
+  position: relative;
+  grid-column: 1 / 3;
+  height: 230px;
+  margin: 14px 8px 20px 44px;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+
+.curve__plot svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.curve__plot .graph__trace {
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.curve__row,
+.curve__column {
+  position: absolute;
+  background: var(--line-soft);
+}
+
+.curve__row {
+  right: 0;
+  left: 0;
+  height: 1px;
+}
+
+.curve__column {
+  top: 0;
+  bottom: 0;
+  width: 1px;
+}
+
+.curve__plot i {
+  position: absolute;
+  color: var(--text-quiet);
+  font-size: 10.5px;
+  font-style: normal;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.curve__row i {
+  right: calc(100% + 6px);
+  transform: translateY(-50%);
+}
+
+.curve__column i {
+  top: calc(100% + 7px);
+  transform: translateX(-50%);
+}
+
+.curve__gap {
+  fill: var(--surface-control);
+}
+
+.curve__cursor {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--text-strong);
+}
+
+.curve__dot {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  margin: -4.5px;
+  border-radius: 50%;
+  background: var(--text-strong);
+  box-shadow: 0 0 0 2px var(--surface-canvas);
+}
+
+.graph .curve__axis {
+  grid-column: 1 / 3;
+  margin-right: 8px;
+  color: var(--text-strong);
+  font-weight: 700;
+  text-align: right;
+}
+
+.graph .curve__note {
+  grid-column: 1 / 3;
+  margin-top: 12px;
+}
+
 /* The canvas is narrower now, so the words about the circuit go to its top sooner. */
 @media (max-width: 1520px) {
   .graph-open .circuit-health-bar,
@@ -298,6 +505,28 @@
 
   .graph__foot {
     padding-bottom: 8px;
+  }
+
+  /* The questions and the whole curve fit without scrolling. */
+  .graph--sweep {
+    max-height: 53%;
+  }
+
+  .sweep__asked > p {
+    display: none;
+  }
+
+  .sweep__asked {
+    gap: 5px;
+  }
+
+  .curve {
+    margin-top: 8px;
+  }
+
+  .curve__plot {
+    height: 118px;
+    margin-top: 10px;
   }
 }
 

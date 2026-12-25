@@ -8,6 +8,7 @@ import type { DigiEdge, DigiNode } from '../../types';
 import { MAX_WATCHED } from '../../logic/simulation/signalHistory';
 import type { Watched } from '../../logic/simulation/signalHistory';
 import { findNets } from '../../logic/wiring/nets';
+import type { Net } from '../../logic/wiring/nets';
 import { terminalOf } from '../../logic/wiring/pins';
 import type { Pin } from '../../logic/wiring/pins';
 
@@ -37,6 +38,12 @@ const WORDS_BY_TYPE: Record<string, Record<string, string>> = {
 
 const isSamePin = (a: Pin, nodeId: string, handle: string | null): boolean => a.nodeId === nodeId && terminalOf(a.handle) === terminalOf(handle);
 
+/** Whether a wire, a dot or a pin is on this net. */
+export const isOnNet = (net: Net, target: string | Pick<Pin, 'nodeId' | 'handle'>): boolean =>
+  typeof target === 'string'
+    ? net.edges.some(({ id }) => id === target)
+    : net.junctions.includes(target.nodeId) || net.pins.some((pin) => isSamePin(pin, target.nodeId, target.handle));
+
 /** The name of a pick, such as "M1 drain". */
 export function pickName({ what }: Pick<Watched, 'what'>, { type = '', data }: DigiNode): string {
   if (what === 'current') return `${data.label} current`;
@@ -55,6 +62,12 @@ const pick = (node: DigiNode, what: Watched['what']): Watched => ({
 /** The current through a part. */
 export const pickCurrent = (node: DigiNode): Watched => pick(node, 'current');
 
+/** The pin that says best where a wire is: the first one of the types in `order`, or else just the first. */
+function namingPin<P extends Pick<Pin, 'nodeId'>>(pins: readonly P[], typeOf: (pin: P) => string, order: readonly string[]): P | undefined {
+  const rank = (pin: P): number => (order.includes(typeOf(pin)) ? order.indexOf(typeOf(pin)) : order.length);
+  return [...pins].sort((a, b) => rank(a) - rank(b))[0];
+}
+
 /**
  * What a click on a wire, a dot or a pin asks for.
  * @param target - Id of the wire, or the pin
@@ -65,11 +78,7 @@ export const pickCurrent = (node: DigiNode): Watched => pick(node, 'current');
 export function pickAt(target: string | Pick<Pin, 'nodeId' | 'handle'>, { nodes, edges }: Circuit, picks: readonly Watched[]): { shownBy?: string; add?: Watched } {
   const byId = new Map(nodes.map((node) => [node.id, node]));
   const typeOf = ({ nodeId }: { nodeId: string }): string => byId.get(nodeId)?.type ?? '';
-  const net = findNets(nodes, edges).find((one) =>
-    typeof target === 'string'
-      ? one.edges.some(({ id }) => id === target)
-      : one.junctions.includes(target.nodeId) || one.pins.some((pin) => isSamePin(pin, target.nodeId, target.handle))
-  );
+  const net = findNets(nodes, edges).find((one) => isOnNet(one, target));
   const loose = typeof target === 'string' || typeOf(target) === 'junction' ? [] : [target];
   const pins: Pick<Pin, 'nodeId' | 'handle'>[] = net?.pins ?? loose;
 
@@ -79,10 +88,8 @@ export function pickAt(target: string | Pick<Pin, 'nodeId' | 'handle'>, { nodes,
   const known = picks.find(({ nodeId, what }) => what !== 'current' && pins.some((pin) => isSamePin(pin as Pin, nodeId, what.handle)));
   if (known) return { shownBy: known.id };
 
-  const rank = (pin: { nodeId: string }): number => (NAMED_FIRST.includes(typeOf(pin)) ? NAMED_FIRST.indexOf(typeOf(pin)) : NAMED_FIRST.length);
-  const [naming] = [...pins].sort((a, b) => rank(a) - rank(b));
-  const node = naming && byId.get(naming.nodeId);
-  return node ? { add: pick(node, { handle: naming.handle }) } : {};
+  const naming = namingPin(pins, typeOf, NAMED_FIRST);
+  return naming ? { add: pick(byId.get(naming.nodeId)!, { handle: naming.handle }) } : {};
 }
 
 /**
@@ -100,4 +107,21 @@ export function pickEverything(circuit: Circuit): Watched[] {
   }
   const lines = Math.min(START_LINES, MAX_WATCHED);
   return [...voltages.slice(0, Math.max(1, lines - currents.length)), ...currents].slice(0, lines);
+}
+
+/** A wire, and the pick that measures it. */
+export interface WirePick {
+  net: Net;
+  pick: Watched;
+}
+
+/** Every wire that is not ground, named after the Output or Input on it when there is one. */
+export function wirePicks({ nodes, edges }: Circuit): WirePick[] {
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  const typeOf = ({ nodeId }: { nodeId: string }): string => byId.get(nodeId)?.type ?? '';
+  return findNets(nodes, edges).flatMap((net) => {
+    const naming = namingPin(net.pins, typeOf, ['output', ...Array.from(HAS_LINE), ...NAMED_FIRST]);
+    if (!naming || net.pins.some((pin) => typeOf(pin) === 'ground')) return [];
+    return [{ net, pick: pick(byId.get(naming.nodeId)!, { handle: naming.handle }) }];
+  });
 }
