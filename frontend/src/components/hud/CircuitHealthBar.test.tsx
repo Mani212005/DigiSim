@@ -63,6 +63,19 @@ describe('Circuit Health Diagnostic Logic', () => {
     expect(summary.summaryText).toContain('NMOS: 1 Sat, 1 Lin | PMOS: 2 Sat');
   });
 
+  it('does not guess a region for a transistor the solver has not worked out', () => {
+    const summary = summarizeTransistorRegions([
+      { id: 'n1', position: { x: 0, y: 0 }, type: 'nmos', data: { label: 'N1', value: 0 } },
+    ]);
+    expect(summary.nmos).toEqual({ saturation: 0, triode: 0, cutoff: 0, total: 1 });
+    expect(summary.summaryText).not.toMatch(/sat/i);
+  });
+
+  it('counts only the fixes it made', () => {
+    const nodes: DigiNode[] = [{ id: 'r1', position: { x: 0, y: 0 }, type: 'resistor', data: { label: 'R1' } }];
+    expect(autoFixCircuit(nodes, [], detectCircuitIssues(nodes, [])).fixedCount).toBe(0);
+  });
+
   it('auto-fixes un-tied bulks and ties floating inputs to GND', () => {
     const nodes: DigiNode[] = [
       { id: 'm1', position: { x: 0, y: 0 }, type: 'nmos', data: { label: 'NMOS1', value: 0, autoBulk: false } },
@@ -80,7 +93,7 @@ describe('Circuit Health Diagnostic Logic', () => {
 });
 
 describe('CircuitHealthBar Component Rendering', () => {
-  it('renders FPS, solver status, convergence state, and clean health badge', () => {
+  it('claims no frame rate or convergence it did not measure', () => {
     const cleanNodes: DigiNode[] = [
       { id: 'in1', position: { x: 0, y: 0 }, type: 'input', data: { label: 'A', value: 1 } },
       { id: 'in2', position: { x: 0, y: 100 }, type: 'input', data: { label: 'B', value: 0 } },
@@ -95,16 +108,22 @@ describe('CircuitHealthBar Component Rendering', () => {
       <CircuitHealthBar
         nodes={cleanNodes}
         edges={cleanEdges}
-        fps={60}
-        solverMode="MNA Newton-Raphson"
-        convergenceState="converged"
       />
     );
 
-    expect(screen.getByTestId('health-fps')).toHaveTextContent(/60 FPS/i);
-    expect(screen.getByTestId('health-solver')).toHaveTextContent(/MNA Newton-Raphson/i);
-    expect(screen.getByTestId('health-convergence')).toHaveTextContent(/Converged/i);
+    expect(screen.getByTestId('circuit-health-bar')).not.toHaveTextContent(/FPS|Converged|iters/i);
+    expect(screen.getByTestId('health-simulation')).toHaveTextContent(/^\W*Simulated$/);
     expect(screen.getByTestId('health-clean-badge')).toHaveTextContent(/0 Floating Nodes/i);
+  });
+
+  it('counts parts that were not simulated and offers no fix for them', () => {
+    const nodes: DigiNode[] = [
+      { id: 'v1', position: { x: 0, y: 0 }, type: 'vsource', data: { label: 'V1', simWarning: 'Not simulated: short', notSimulated: true } },
+    ];
+    render(<CircuitHealthBar nodes={nodes} edges={[]} />);
+    expect(screen.getByTestId('health-simulation')).toHaveTextContent('1 part not simulated');
+    expect(screen.queryByTestId('health-autofix-btn')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('health-clean-badge')).not.toBeInTheDocument();
   });
 
   it('renders Auto-Fix button when issues are detected and triggers onAutoFix callback on click', () => {

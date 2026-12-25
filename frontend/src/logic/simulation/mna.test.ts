@@ -9,6 +9,7 @@
 import type { DigiEdge, DigiNode, NodeData } from '../../types';
 import { simulate } from './index';
 import { solveAnalogIsland } from './mna';
+import { PDKManager } from '../pdk/PDKManager';
 
 /**
  * Build a test node.
@@ -202,6 +203,91 @@ describe('solveAnalogIsland', () => {
   });
 });
 
+describe('honest answers', () => {
+  const divider = (nodes: DigiNode[]): DigiEdge[] => [
+    wire('V1', 'pos', nodes[1].id, 'a'),
+    wire('R1', 'b', 'R2', 'a'),
+    wire('R2', 'b', 'V1', 'neg'),
+    wire('G1', 'gnd', 'V1', 'neg'),
+  ];
+
+  test('reports the voltage of every terminal', () => {
+    const nodes = [node('V1', 'vsource', { param: 9 }), node('R1', 'resistor', { param: 6000 }), node('R2', 'resistor', { param: 3000 }), node('G1', 'ground')];
+    const out = solveAnalogIsland(nodes, divider(nodes));
+    expect(out.get('R1')!.voltages!.a).toBeCloseTo(9, 4);
+    expect(out.get('R1')!.voltages!.b).toBeCloseTo(3, 4);
+    expect(out.get('R2')!.voltages!.b).toBeCloseTo(0, 9);
+  });
+
+  test('stays accurate with 10 MΩ parts', () => {
+    const nodes = [node('V1', 'vsource', { param: 5 }), node('R1', 'resistor', { param: 1e7 }), node('R2', 'resistor', { param: 1e7 }), node('G1', 'ground')];
+    expect(solveAnalogIsland(nodes, divider(nodes)).get('R2')!.voltages!.a).toBeCloseTo(2.5, 3);
+  });
+
+  test('gives no voltage for a terminal behind an open switch', () => {
+    const nodes = [node('V1', 'vsource', { param: 5 }), node('S1', 'analogSwitch', { closed: false }), node('R1', 'resistor', { param: 500 }), node('G1', 'ground')];
+    const out = solveAnalogIsland(nodes, [wire('V1', 'pos', 'S1', 'a'), wire('S1', 'b', 'R1', 'a'), wire('G1', 'gnd', 'V1', 'neg')]);
+    expect(out.get('S1')!.voltages!.a).toBeCloseTo(5, 4);
+    expect(out.get('S1')!.voltages).not.toHaveProperty('b');
+    expect(out.get('R1')!.voltages).toEqual({});
+  });
+
+  test('refuses a shorted supply and two supplies that disagree', () => {
+    const short = solveAnalogIsland([node('V1', 'vsource', { param: 5 }), node('G1', 'ground')], [wire('V1', 'pos', 'G1', 'gnd'), wire('V1', 'neg', 'G1', 'gnd')]);
+    expect(short.get('V1')!.unsolved).toMatch(/short/i);
+    const clash = solveAnalogIsland(
+      [node('V1', 'vsource', { param: 5 }), node('V2', 'vsource', { param: 9 }), node('G1', 'ground')],
+      [wire('V1', 'pos', 'V2', 'pos'), wire('V1', 'neg', 'G1', 'gnd'), wire('V2', 'neg', 'G1', 'gnd')],
+    );
+    expect(clash.get('V1')!.unsolved).toMatch(/supplies/i);
+  });
+
+  test('an NMOS pulling a resistor down carries the same current as the resistor', () => {
+    const nodes = [
+      node('VDD', 'vsource', { param: 1.8 }), node('VG', 'vsource', { param: 0.9 }), node('RD', 'resistor', { param: 1000 }),
+      node('M1', 'nmos', { techNode: '180nm', width: 1.2, length: 0.18, nf: 1, autoBulk: true }), node('G1', 'ground'),
+    ];
+    const edges = [
+      wire('VDD', 'pos', 'RD', 'a'), wire('RD', 'b', 'M1', 'd'), wire('VG', 'pos', 'M1', 'g'),
+      wire('M1', 's', 'G1', 'gnd'), wire('VDD', 'neg', 'G1', 'gnd'), wire('VG', 'neg', 'G1', 'gnd'),
+    ];
+    const out = solveAnalogIsland(nodes, edges);
+    const fet = out.get('M1')!;
+    expect(fet.unsolved).toBeUndefined();
+    expect(fet.region).toBe('Saturation');
+    expect(fet.current).toBeGreaterThan(1e-5);
+    expect(fet.current / out.get('RD')!.current).toBeCloseTo(1, 5);
+
+    // Square law by hand: Id = ½·K'·(W/L)·(Vgs − Vth)²·(1 + λ·Vds).
+    const card = PDKManager.getModelCard('180nm', 'nmos');
+    const vds = fet.voltages!.d;
+    const byHand = 0.5 * card.mu0 * 1e-4 * card.Cox * (1.2 / 0.18) * (0.9 - card.Vth0) ** 2 * (1 + card.lambda * vds);
+    expect(fet.current / byHand).toBeCloseTo(1, 5);
+  });
+
+  test('refuses an island with a cell it cannot model', () => {
+    const nodes = [node('V1', 'vsource', { param: 5 }), node('X1', 'subckt', { cellName: 'INVERTER' }), node('G1', 'ground')];
+    const out = solveAnalogIsland(nodes, [wire('V1', 'pos', 'X1', 'vdd'), wire('X1', 'vss', 'G1', 'gnd'), wire('V1', 'neg', 'G1', 'gnd')]);
+    expect(out.get('V1')!.unsolved).toMatch(/X1/);
+  });
+
+  test('simulate() shows the reason and no reading for a circuit it could not solve', () => {
+    const nodes = [node('V1', 'vsource', { param: 5, current: 0.2 }), node('G1', 'ground')];
+    const [source] = simulate(nodes, [wire('V1', 'pos', 'G1', 'gnd'), wire('V1', 'neg', 'G1', 'gnd')]);
+    expect(source.data.current).toBeUndefined();
+    expect(source.data.simWarning).toMatch(/not simulated/i);
+  });
+
+  test('an output on a transistor that is switched off floats instead of reading 0', () => {
+    const nodes = [node('I', 'input', { value: 0 }), node('M1', 'nmos'), node('G1', 'ground'), node('Y', 'output')];
+    const edges: DigiEdge[] = [
+      { id: 'e1', source: 'I', target: 'M1', targetHandle: 't:g' }, wire('M1', 's', 'G1', 'gnd'),
+      { id: 'e2', source: 'M1', sourceHandle: 's:d', target: 'Y' },
+    ];
+    expect(simulate(nodes, edges).find(({ id }) => id === 'Y')!.data.value).toBe('Z');
+  });
+});
+
 describe('board pin stubs (S3)', () => {
   /** Minimal dev board: 3V3 rail, one GPIO, one GND pin. */
   const board = (pinConfig: NodeData['pinConfig'], logicVoltage?: number): DigiNode =>
@@ -343,6 +429,6 @@ describe('simulate() island routing', () => {
     const result = simulate(nodes, edges);
     const resistor = result.find((n) => n.id === 'R1')!;
     expect(resistor.data.simWarning).toMatch(/S3/);
-    expect(resistor.data.current).toBe(0);
+    expect(resistor.data.current).toBeUndefined();
   });
 });
