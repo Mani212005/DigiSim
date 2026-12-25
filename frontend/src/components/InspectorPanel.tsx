@@ -52,8 +52,10 @@ const LOGIC_LEVELS: ReadonlyMap<unknown, string> = new Map<unknown, string>([
 function readingOf(node: DigiNode): string {
   const { type, data } = node;
   const isLogic = !ALL_ANALOG_TYPES.has(type ?? '') || type === 'clockSource' || type === 'clock';
-  if (isLogic) return LOGIC_LEVELS.get(data.value) ?? 'Not simulated';
   if (data.notSimulated) return 'Not simulated';
+  // An Output among analog parts measures a voltage.
+  if (type === 'output' && data.voltages) return data.voltages.a === undefined ? 'Floating (Z)' : `${data.voltages.a.toFixed(2)} V`;
+  if (isLogic) return LOGIC_LEVELS.get(data.value) ?? 'Not simulated';
   if (data.voltageDrop !== undefined) return `${data.voltageDrop.toFixed(2)} V`;
   if ((type === 'vsource' || type === 'vdd') && data.param !== undefined) return `${data.param.toFixed(2)} V`;
   if (type === 'ground') return '0.00 V';
@@ -127,7 +129,7 @@ const InspectorPanel: React.FC<InspectorPanelProps> = ({
         <div className="inspector-section telemetry-section">
           <div className="info-row">
             <span className="info-label">Signal Type</span>
-            <span className="info-value signal-type-badge">{isAnalog ? 'Analog' : 'Digital CMOS'}</span>
+            <span className="info-value signal-type-badge">{isAnalog || node.data.voltages ? 'Analog' : 'Digital CMOS'}</span>
           </div>
           {element ? (
             element.pins.map((pin) => (
@@ -138,7 +140,7 @@ const InspectorPanel: React.FC<InspectorPanelProps> = ({
             ))
           ) : (
             <div className="info-row">
-              <span className="info-label">{isAnalog ? 'Voltage Across' : 'Logic Level'}</span>
+              <span className="info-label">{isAnalog ? 'Voltage Across' : node.data.voltages ? 'Voltage' : 'Logic Level'}</span>
               <span className="info-value highlight">{readingOf(node)}</span>
             </div>
           )}

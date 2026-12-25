@@ -93,7 +93,7 @@ export function simulate(
 
   // Drop the last solve's readings: only a part solved below gets new ones.
   for (const node of result) {
-    if (ANALOG_TYPES.has(node.type ?? '') || node.type === 'hardware' || node.type === 'customComponent') {
+    if (ANALOG_TYPES.has(node.type ?? '') || ['hardware', 'customComponent', 'output'].includes(node.type ?? '')) {
       for (const key of READINGS) delete node.data[key];
     }
   }
@@ -103,11 +103,19 @@ export function simulate(
     const node = byId.get(opened.ownerOf.get(id) ?? id);
     if (node) Object.assign(node.data, { simWarning: warning, notSimulated: true });
   };
+  /** Outputs behind such a part have no answer either. The warning on the part says why. */
+  const flagOutputs = (parts: DigiNode[]): void => {
+    for (const { id, type } of parts) {
+      const output = type === 'output' ? byId.get(id) : undefined;
+      if (output?.data.value === 'X') output.data.notSimulated = true;
+    }
+  };
 
   // An island needs an analog part to be solved or receive a mixed warning.
   const isAnalog = ({ type }: DigiNode): boolean => ANALOG_TYPES.has(type ?? '');
   const isUnmodelled = ({ type }: DigiNode): boolean => PARTS_WITHOUT_MODEL.has(type ?? '');
-  if (!circuit.nodes.some((node) => isAnalog(node) || isUnmodelled(node))) return result;
+  const isBoard = ({ type }: DigiNode): boolean => type === 'hardware';
+  if (!circuit.nodes.some((node) => isAnalog(node) || isUnmodelled(node) || isBoard(node))) return result;
 
   const voltages = new Map<string, Record<string, number>>();
   for (const island of partitionIslands(circuit.nodes, circuit.edges)) {
@@ -115,6 +123,7 @@ export function simulate(
     if (unmodelled) {
       const reason = `Not simulated: this circuit has ${PARTS_WITHOUT_MODEL.get(unmodelled.type ?? '')}, which DigiSim cannot simulate yet`;
       for (const node of island.nodes) if (isAnalog(node) || isUnmodelled(node)) flag(node.id, reason);
+      flagOutputs(island.nodes);
     } else if (island.kind === 'analog') {
       solveAnalogIsland(island.nodes, island.edges, timeSeconds).forEach((outputs, nodeId) => {
         if (outputs.unsolved) return flag(nodeId, `Not simulated: ${outputs.unsolved}`);
@@ -125,9 +134,10 @@ export function simulate(
           if (owner && outputs.simWarning) owner.data.simWarning = outputs.simWarning;
           return;
         }
+        node.data.voltages = outputs.voltages;
+        if (node.type === 'output') return;
         node.data.current = outputs.current;
         node.data.voltageDrop = outputs.voltageDrop;
-        node.data.voltages = outputs.voltages;
         if (outputs.brightness !== undefined) node.data.brightness = outputs.brightness;
         if (outputs.simWarning) node.data.simWarning = outputs.simWarning;
         if (outputs.region) node.data.region = outputs.region;
@@ -138,6 +148,7 @@ export function simulate(
       for (const node of island.nodes) {
         if (isAnalog(node) && !SWITCH_DIGITAL_TYPES.has(node.type ?? '')) flag(node.id, MIXED_ISLAND_WARNING);
       }
+      flagOutputs(island.nodes);
     }
   }
   setPinVoltages(opened, voltages, byId);

@@ -13,6 +13,7 @@ import {
   generateTruthTable,
   MAX_TRUTH_TABLE_INPUTS,
 } from '../logic/circuitAnalysis';
+import { describeReading } from '../logic/simulation/readings';
 import type {
   Circuit,
   JsonViewMode,
@@ -53,9 +54,13 @@ function TruthTableView({ table }: { table: TruthTable }): React.ReactElement {
             {row.inputs.map((v, j) => (
               <td key={j} className={v ? 'v1' : 'v0'}>{v}</td>
             ))}
-            {row.outputs.map((v, j) => (
-              <td key={j} className={`tt-out ${v ? 'v1' : 'v0'}`}>{v}</td>
-            ))}
+            {row.outputs.map((reading, j) => {
+              const { text, explanation } = describeReading(reading);
+              const level = reading.kind === 'level' ? ` v${reading.level}` : '';
+              return (
+                <td key={j} className={`tt-out${level}`} title={explanation}>{text}</td>
+              );
+            })}
           </tr>
         ))}
       </tbody>

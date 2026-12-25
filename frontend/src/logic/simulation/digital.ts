@@ -40,6 +40,8 @@ const NOT_COMPUTED: ReadonlySet<string> = new Set([
   ...['input', 'clock', 'clockSource', 'vsource', 'vdd', 'ground', 'nmos', 'pmos', 'port', 'junction'],
   ...['resistor', 'potentiometer', 'analogSwitch'],
 ]);
+/** Parts whose terminals are at a voltage that no logic solver knows. */
+const NO_LEVEL: ReadonlySet<string> = new Set(['resistor', 'potentiometer', 'analogSwitch', 'led', 'hardware']);
 /** Parts whose terminals take the level of their net from the transistor solver. */
 const ON_NETS: ReadonlySet<string> = new Set(['nmos', 'pmos', 'port']);
 
@@ -104,6 +106,7 @@ export const levelAt = (node: DigiNode, handle: string | null | undefined): Leve
   if (node.type === 'vdd') return supplyVolts(node) > 0 ? 1 : 0;
   if (node.type === 'vsource') return terminalOf(handle) === 'neg' ? 0 : 1;
   if (node.type === 'ground') return 0;
+  if (NO_LEVEL.has(node.type ?? '')) return 'X';
   const { value } = node.data;
   if (typeof value === 'object' && value !== null) return value[terminalOf(handle)] ?? 'Z';
   return value ?? 'Z';
@@ -184,17 +187,36 @@ function runElement(node: DigiNode, levels: Map<string, Level>, timeSeconds: num
     if (type === 'OUTPUT') outputs[id] = (symbol && (after.get(symbol.id)?.data.value as Level)) ?? 'Z';
   }
   const result: ElementResult = { outputs };
-  if (memory) {
-    result.memory = {};
-    after.forEach((part, id) => {
-      if (!isGate(part) && part.type !== ELEMENT) return;
-      result.memory![id] = { value: part.data.value, ...(part.data.memory && { memory: part.data.memory }) };
-    });
-  }
+  if (memory) result.memory = memoryOf(Array.from(after.values()));
   if (results.size >= MAX_RESULTS) results.clear();
   results.set(key, result);
   return result;
 }
+
+/**
+ * Make every gate and latch start from an unknown level, so that a result cannot depend on what was
+ * there before.
+ * @param nodes - Parts
+ * @param inside - Ids of the elements around them, against one that contains itself
+ * @returns The parts without their state
+ */
+export function forgetState(nodes: DigiNode[], inside: string[] = []): DigiNode[] {
+  return nodes.map((node) => {
+    if (isGate(node)) return { ...node, data: { ...node.data, value: 'X' } };
+    const element = node.type === ELEMENT ? findElement(node.data.subcircuitRef) : undefined;
+    if (!element || inside.includes(element.id)) return node;
+    const contents = forgetState(element.subcircuit.nodes, [...inside, element.id]);
+    return { ...node, data: { ...node.data, value: {}, memory: memoryOf(contents) } };
+  });
+}
+
+/** The state of an element: what its gates and inner elements hold. */
+const memoryOf = (contents: DigiNode[]): ElementMemory =>
+  Object.fromEntries(
+    contents
+      .filter((part) => isGate(part) || part.type === ELEMENT)
+      .map(({ id, data }) => [id, { value: data.value, ...(data.memory && { memory: data.memory }) }])
+  );
 
 /** Whether two sets of outputs, or two states, are the same. */
 const isSame = (a: unknown, b: unknown): boolean => a === b || JSON.stringify(a) === JSON.stringify(b);

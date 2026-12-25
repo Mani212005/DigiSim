@@ -369,6 +369,16 @@ export interface Circuit {
   outputIds: string[];
 }
 
+/** What the simulation says about one pin. A voltage is never turned into a 0 or 1. */
+export type Reading =
+  | { kind: 'level'; level: 0 | 1 }
+  | { kind: 'voltage'; volts: number }
+  /**
+   * 'floating': nothing drives it. 'undefined': it has no single answer, as when two outputs fight
+   * or a latch was never set. 'notSimulated': no solver can handle this part of the circuit.
+   */
+  | { kind: 'unknown'; why: 'floating' | 'undefined' | 'notSimulated' };
+
 /** A single column (input or output) in a truth table. */
 export interface TruthTableColumn {
   /** Source/output node id. */
@@ -378,8 +388,8 @@ export interface TruthTableColumn {
 
 /** One row: input value assignment → resulting output values. */
 export interface TruthTableRow {
-  inputs: number[];
-  outputs: number[];
+  inputs: (0 | 1)[];
+  outputs: Reading[];
 }
 
 /** A fully enumerated truth table for one circuit. */

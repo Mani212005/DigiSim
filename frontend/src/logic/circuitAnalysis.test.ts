@@ -9,6 +9,7 @@ import {
   findCircuits,
   generateTruthTable,
 } from './circuitAnalysis';
+import { describeReading } from './simulation/readings';
 import type { DigiEdge, DigiNode } from '../types';
 
 /** Build a node with sensible defaults for tests. */
@@ -43,23 +44,23 @@ const twoInputCircuit = (gateType: string): { nodes: DigiNode[]; edges: DigiEdge
 });
 
 /** Extract the single-output column values across all rows. */
-const outputColumn = (gateType: string): number[] => {
+const outputColumn = (gateType: string): string[] => {
   const { nodes, edges } = twoInputCircuit(gateType);
   const [circuit] = findCircuits(nodes, edges);
-  return generateTruthTable(circuit, nodes, edges).rows.map((r) => r.outputs[0]);
+  return generateTruthTable(circuit, nodes, edges).rows.map(({ outputs: [reading] }) => describeReading(reading).text);
 };
 
 describe('truth-table enumeration', () => {
   test('AND yields 0,0,0,1 over 00,01,10,11', () => {
-    expect(outputColumn('andGate')).toEqual([0, 0, 0, 1]);
+    expect(outputColumn('andGate')).toEqual(['0', '0', '0', '1']);
   });
 
   test('OR yields 0,1,1,1', () => {
-    expect(outputColumn('orGate')).toEqual([0, 1, 1, 1]);
+    expect(outputColumn('orGate')).toEqual(['0', '1', '1', '1']);
   });
 
   test('XOR yields 0,1,1,0', () => {
-    expect(outputColumn('xorGate')).toEqual([0, 1, 1, 0]);
+    expect(outputColumn('xorGate')).toEqual(['0', '1', '1', '0']);
   });
 
   test('columns are labelled and ordered A,B → Y', () => {
