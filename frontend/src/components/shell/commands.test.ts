@@ -34,6 +34,10 @@ test.each([
   ['half', 'Half adder'],
   ['shortcuts', 'Keyboard shortcuts'],
   ['truth table', 'Terminal and truth table'],
+  ['graph', 'Show graph'],
+  ['waveform', 'Show graph'],
+  ['signals', 'Show graph'],
+  ['scope', 'Show graph'],
 ])('"%s" finds %s first', (typed, first) => {
   expect(titles(typed)[0]).toBe(first);
 });

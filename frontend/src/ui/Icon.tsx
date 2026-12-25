@@ -17,6 +17,7 @@ const GLYPHS = {
   plus: <path d="M8 3.25V12.75M3.25 8H12.75" />,
   minus: <path d="M3.25 8H12.75" />,
   fit: <path d="M2.75 6V2.75H6M10 2.75H13.25V6M13.25 10V13.25H10M6 13.25H2.75V10" />,
+  graph: <path d="M1.75 11.75H4.5V4.25H8V11.75H11.5V4.25H14.25" />,
   pause: <path d="M5.75 3.75V12.25M10.25 3.75V12.25" strokeWidth={2} />,
   play: <path fill="currentColor" stroke="none" d="M5 3.25L12.5 8L5 12.75Z" />,
   step: (

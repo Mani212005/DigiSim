@@ -47,6 +47,8 @@ export interface ShellActions {
   process: TechNode;
   setProcess: (process: TechNode) => void;
 
+  isGraphOpen: boolean;
+  toggleGraph: () => void;
   toggleNetlist: () => void;
   toggleTerminal: () => void;
   toggleAssistant: () => void;

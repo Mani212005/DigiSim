@@ -7,7 +7,7 @@
 
 import React from 'react';
 import { Handle, Position } from 'reactflow';
-import type { AnalogNodeProps, TechNode } from '../../types';
+import type { AnalogNodeProps } from '../../types';
 import './MosfetNode.css';
 
 /**
@@ -23,7 +23,6 @@ function VirtuosoPinHandle({ terminal, position, style }: { terminal: string; po
 }
 
 export function PmosNode({ id, data }: AnalogNodeProps): React.ReactElement {
-  const techNode: TechNode = data.techNode ?? '180nm';
   const width = data.width ?? 2.4; // um
   const length = data.length ?? 0.18; // um
   const label = data.label || 'PM0';
@@ -51,19 +50,11 @@ export function PmosNode({ id, data }: AnalogNodeProps): React.ReactElement {
       {/* Bulk: Body terminal */}
       <VirtuosoPinHandle terminal="b" position={Position.Right} style={{ top: 27, left: 34 }} />
 
-      {/* Cadence Virtuoso Floating CDF Annotations matching reference image */}
-      <div className="virtuoso-annotation virtuoso-annotation--top-left">
-        <span className="virtuoso-cell-type">pmos</span>
-      </div>
-      <div className="virtuoso-annotation virtuoso-annotation--top-right">
+      {/* One block, so that no line can land on another. */}
+      <div className="virtuoso-annotation virtuoso-annotation--beside">
         <span className="virtuoso-instance-name">{label}</span>
-        <span className="virtuoso-model-name">"pmos_{techNode}"</span>
-        <span className="virtuoso-cdf-param">w:{width}u</span>
-      </div>
-      <div className="virtuoso-annotation virtuoso-annotation--bottom-right">
-        <span className="virtuoso-cdf-param">l:{Math.round(length * 1000)}n</span>
-        <span className="virtuoso-cdf-param">m:1</span>
-        {region && <span className={`virtuoso-region-tag virtuoso-region--${region.toLowerCase()}`}>{region}</span>}
+        <span className="virtuoso-cdf-param">{width} / {length} µm</span>
+        {region && <span className="virtuoso-region-tag">{region}</span>}
       </div>
 
       {/* Pure Vector Schematic Geometry */}

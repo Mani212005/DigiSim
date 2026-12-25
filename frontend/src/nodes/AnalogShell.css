@@ -102,11 +102,13 @@
 }
 
 .react-flow__node-vdd .virtuoso-annotation--top-right {
-  top: -8px;
+  top: auto;
+  bottom: calc(100% - 7px);
 }
 
 .react-flow__node-vdd .virtuoso-annotation--bottom-right {
-  top: 6px;
+  top: 8px;
+  align-items: flex-start;
 }
 
 .react-flow__node-vdd .analog-node__param input[type='number'] {
@@ -173,8 +175,9 @@
 }
 
 .virtuoso-warn-tooltip {
-  max-width: 150px;
+  width: 150px;
   margin-top: 2px;
+  white-space: normal;
   font-size: 10.5px;
   line-height: 1.25;
   color: var(--problem-text);
