@@ -10,8 +10,6 @@ import type { OutputNodeProps } from '../types';
 
 /**
  * Output node rendering an LED that reflects the simulated value.
- * @param props - Node data from ReactFlow
- * @returns Rendered output node
  */
 function OutputNode({ data }: OutputNodeProps): React.ReactElement {
   const active = data.value === 1;

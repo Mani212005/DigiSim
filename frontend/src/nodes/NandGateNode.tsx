@@ -10,8 +10,6 @@ import type { GateNodeProps } from '../types';
 
 /**
  * NAND gate node component for the DigiSim canvas.
- * @param props - Node data from ReactFlow
- * @returns Rendered NAND gate node
  */
 function NandGateNode({ data }: GateNodeProps): React.ReactElement {
   return <GateShell type="nand" data={data} inputs={2} />;

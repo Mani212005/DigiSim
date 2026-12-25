@@ -14,7 +14,6 @@ import './Pcb3DViewer.css';
  * 3D PCB multi-layer viewer component.
  *
  * @param props - Schematic nodes, edges, open state, and close callback
- * @returns Rendered 3D PCB Modal/Overlay
  */
 export function Pcb3DViewer({
   nodes,
@@ -31,7 +30,6 @@ export function Pcb3DViewer({
   const isDragging = useRef(false);
   const lastMouse = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
 
-  // Layer visibility toggles
   const [layers, setLayers] = useState<Pcb3DLayerVisibility>({
     topCopper: true,
     bottomCopper: true,

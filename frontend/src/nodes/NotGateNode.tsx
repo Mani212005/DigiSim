@@ -10,8 +10,6 @@ import type { GateNodeProps } from '../types';
 
 /**
  * NOT gate node component for the DigiSim canvas.
- * @param props - Node data from ReactFlow
- * @returns Rendered NOT gate node
  */
 function NotGateNode({ data }: GateNodeProps): React.ReactElement {
   return <GateShell type="not" data={data} inputs={1} />;

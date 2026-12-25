@@ -46,49 +46,6 @@
   color: var(--text-primary, #e2e8f0);
 }
 
-/* 2. Search Bar */
-.search-container {
-  position: relative;
-}
-
-.search-input {
-  width: 100%;
-  background: var(--bg-canvas, #070B12);
-  border: 1px solid var(--border-color, rgba(255, 255, 255, 0.1));
-  color: var(--text-primary, #e2e8f0);
-  border-radius: 6px;
-  padding: 8px 10px 8px 32px;
-  font-size: 13px;
-  outline: none;
-  box-sizing: border-box;
-  transition: border-color 0.2s;
-}
-
-.search-input:focus {
-  border-color: var(--accent, #5e6ad2);
-}
-
-.search-icon {
-  position: absolute;
-  left: 10px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--text-muted, #64748b);
-}
-
-.search-shortcut {
-  position: absolute;
-  right: 8px;
-  top: 50%;
-  transform: translateY(-50%);
-  background: var(--border-color, rgba(255, 255, 255, 0.1));
-  color: var(--text-secondary, #94a3b8);
-  font-size: 10px;
-  padding: 2px 6px;
-  border-radius: 4px;
-  font-family: var(--font-mono);
-}
-
 /* 3. Scrollable Content Area */
 .sidebar-content {
   flex: 1;
@@ -136,12 +93,6 @@
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
   margin-top: 8px;
-}
-
-.accordion-body .list-view {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
 }
 
 /* 5. Component Chips */
@@ -203,8 +154,7 @@
   text-align: left;
 }
 
-.component-chip:hover .component-rich-tooltip,
-.list-chip:hover .component-rich-tooltip {
+.component-chip:hover .component-rich-tooltip {
   opacity: 1;
   transform: translateX(-50%) translateY(0);
 }
@@ -290,64 +240,6 @@
   font-size: 9.5px;
   color: #fbbf24;
   font-style: italic;
-}
-
-
-/* 7. Pin Indicator */
-.pin-icon {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 10px;
-  height: 10px;
-  color: var(--text-muted, #64748b);
-  opacity: 0;
-  transition: opacity 0.2s;
-}
-
-.component-chip:hover .pin-icon {
-  opacity: 1;
-}
-
-.component-chip.pinned .pin-icon {
-  opacity: 1;
-  color: #fbbf24;
-}
-
-/* List Item Style */
-.list-chip {
-  display: flex;
-  align-items: center;
-  padding: 8px 12px;
-  background: var(--bg-canvas, #070B12);
-  border: 1px solid var(--border-color, rgba(255, 255, 255, 0.1));
-  border-radius: 6px;
-  cursor: grab;
-  transition: all 0.2s;
-  position: relative;
-}
-
-.list-chip:hover {
-  border-color: var(--accent, #5e6ad2);
-  background: rgba(255, 255, 255, 0.08);
-}
-
-.list-chip .chip-icon {
-  margin-bottom: 0;
-  margin-right: 12px;
-  width: 16px;
-  height: 16px;
-}
-
-.list-chip .chip-label {
-  flex: 1;
-  font-size: 12px;
-  text-align: left;
-}
-
-.list-chip .chip-meta {
-  font-size: 10px;
-  color: var(--text-muted, #64748b);
 }
 
 /* Custom Scrollbar */
