@@ -104,7 +104,8 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   pointer-events: none;
-  transform: translate(14px, calc(-100% - 10px));
+  /* Right above the pointer and over its own wire: beside it, it would touch the next one. */
+  transform: translate(-50%, calc(-100% - 12px));
 }
 
 .hover-reading:empty {

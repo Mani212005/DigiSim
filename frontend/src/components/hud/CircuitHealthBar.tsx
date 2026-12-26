@@ -289,6 +289,8 @@ export function CircuitHealthBar({
   onAutoFix,
   paused = false,
   fastestClock,
+  isTableOpen = false,
+  onToggleTable,
 }: CircuitHealthBarProps): React.ReactElement {
   const [fixedCount, setFixedCount] = useState(0);
   const libVer = libraryVersion();
@@ -332,6 +334,7 @@ export function CircuitHealthBar({
     () => issues.filter(({ type }) => type === 'floating_input' || type === 'untied_bulk'),
     [issues]
   );
+  const hasTable = ['input', 'output'].every((kind) => nodes.some(({ type }) => type === kind));
   // A canvas without any wire is a start, not a mistake.
   const isUnwired = edges.length === 0 && issues.length > 0 && issues.every(({ type }) => type.startsWith('floating_'));
 
@@ -417,6 +420,12 @@ export function CircuitHealthBar({
           </span>
         )}
       </div>
+
+      {onToggleTable && hasTable && (
+        <button type="button" className="show-sheet" aria-pressed={isTableOpen} onClick={onToggleTable}>
+          Table <kbd>T</kbd>
+        </button>
+      )}
     </div>
   );
 }

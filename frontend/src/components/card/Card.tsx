@@ -34,6 +34,8 @@ const CLEAR = { top: 48, side: 14, card: 16 };
 /** From the foot of the canvas to the card on a small screen, as in card.css. */
 const CARD_FOOT = 92;
 const MOVE_MS = 200;
+/** What a sheet takes from the right of the canvas, with a gap. */
+const SHEET = 286;
 /** Hiding one of these is worth this much. */
 const WEIGHT = { part: 240, words: 100, wire: 30 };
 /** In a circuit with more wires than this, wires are always hidden by something. */
@@ -162,6 +164,8 @@ export interface CardProps {
   isReadOnly: boolean;
   /** A click on a wire is for the graph then. */
   isGraphOpen: boolean;
+  /** Something lies on the right of the canvas. */
+  isSheetOpen: boolean;
   onDuplicate: () => void;
   onDelete: () => void;
   onAlign: (how: Alignment) => void;
@@ -176,18 +180,19 @@ export interface CardProps {
  * @returns The card, or nothing without a selection and while something is dragged
  */
 export function Card(props: CardProps): React.ReactElement | null {
-  const { edges, selectedNodes, isGraphOpen } = props;
+  const { edges, selectedNodes, isGraphOpen, isSheetOpen } = props;
   const isSelecting = useStore(({ userSelectionActive }) => userSelectionActive);
   const canvasWidth = useStore(({ width }) => width);
   const wires = edges.filter(({ selected }) => selected);
   if (selectedNodes.length + wires.length === 0) return null;
   if (isSelecting || selectedNodes.some(({ dragging }) => dragging)) return null;
   if (isGraphOpen && (selectedNodes.length === 0 || canvasWidth <= NARROW)) return null;
+  if (isSheetOpen && canvasWidth <= NARROW) return null;
   // Another selection is another card: it appears in its place and does not slide there over the parts.
   return <OpenCard key={[...selectedNodes, ...wires].map(({ id }) => id).join()} {...props} wires={wires} />;
 }
 
-function OpenCard({ nodes, edges, wires, selectedNodes, updateNodeData, isReadOnly, onDuplicate, onDelete, onAlign, onCombine, onOpen }: CardProps & { wires: DigiEdge[] }): React.ReactElement {
+function OpenCard({ nodes, edges, wires, selectedNodes, updateNodeData, isReadOnly, isSheetOpen, onDuplicate, onDelete, onAlign, onCombine, onOpen }: CardProps & { wires: DigiEdge[] }): React.ReactElement {
   const [panX, panY, zoom] = useStore(({ transform }) => transform);
   const width = useStore((state) => state.width);
   const height = useStore((state) => state.height);
@@ -217,7 +222,7 @@ function OpenCard({ nodes, edges, wires, selectedNodes, updateNodeData, isReadOn
   useLayoutEffect(() => {
     if (drawn.current.places !== places) drawn.current = { places, ...lookAt(nodes, card.current?.parentElement ?? null) };
     if (isNarrow || !cardHeight || ends.length === 0) return;
-    const room = { x: EDGE.side, y: EDGE.top, width: width - 2 * EDGE.side, height: height - EDGE.top - EDGE.bottom };
+    const room = { x: EDGE.side, y: EDGE.top, width: width - 2 * EDGE.side - (isSheetOpen ? SHEET : 0), height: height - EDGE.top - EDGE.bottom };
     const shown = drawn.current.obstacles.map(onScreen).filter((box) => box.x < width && box.y < height && box.x + box.width > 0 && box.y + box.height > 0);
     const around = onScreen(boxOfAll(ends.map(wholeOf)));
     setPlace((last) => {
@@ -226,7 +231,7 @@ function OpenCard({ nodes, edges, wires, selectedNodes, updateNodeData, isReadOn
     });
     // The places of the parts are in `places`; the rest of `nodes` does not matter here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [places, panX, panY, zoom, width, height, cardHeight, isNarrow]);
+  }, [places, panX, panY, zoom, width, height, cardHeight, isNarrow, isSheetOpen]);
 
   // On a small screen the circuit makes room, once for each card: after that the view is the user's.
   useLayoutEffect(() => {

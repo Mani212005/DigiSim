@@ -9,6 +9,7 @@ import type { ShellActions } from './shellActions';
 const base = {
   isRunning: true,
   isGraphOpen: false,
+  isTableOpen: false,
   isReal: false,
   boardParts: [],
   elements: [{ id: 'half', name: 'Half adder', pins: ['A', 'B', 'S', 'C'] }],
@@ -35,7 +36,8 @@ test.each([
   ['28nm', '28nm process'],
   ['half', 'Half adder'],
   ['shortcuts', 'Keyboard shortcuts'],
-  ['truth table', 'Terminal and truth table'],
+  ['truth table', 'Show truth table'],
+  ['terminal', 'Terminal'],
   ['graph', 'Show graph'],
   ['waveform', 'Show graph'],
   ['signals', 'Show graph'],

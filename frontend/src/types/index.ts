@@ -749,6 +749,9 @@ export interface CircuitHealthBarProps {
   paused?: boolean;
   /** Megahertz of the fastest clock in the circuit, which is shown in slow motion. */
   fastestClock?: number;
+  isTableOpen?: boolean;
+  /** Show or hide the truth table. */
+  onToggleTable?: () => void;
 }
 
 /** State inside a placed element, by the id of the part that holds it. */
