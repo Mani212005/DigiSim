@@ -12,6 +12,19 @@ import { isSupply, supplyVolts } from './supplies';
 
 const DEFAULT_VOLTS = 5;
 
+/** Parts of the high voltage from which a voltage is a clear 1, and up to which it is a clear 0. */
+const CLEAR_1 = 0.7;
+const CLEAR_0 = 0.3;
+
+/**
+ * Take a voltage for a level.
+ * @param volts - Volts on a wire
+ * @param high - Volts of a logic 1
+ * @returns The level, or 'X' in between
+ */
+export const levelOfVolts = (volts: number, high: number): 0 | 1 | 'X' =>
+  volts <= CLEAR_0 * high ? 0 : volts >= CLEAR_1 * high ? 1 : 'X';
+
 const isDriver = (node: DigiNode): boolean =>
   node.type === 'input' || node.type === ELEMENT || isClock(node) || (node.type?.endsWith('Gate') ?? false);
 

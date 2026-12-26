@@ -11,7 +11,7 @@
 
 import type { DigiEdge, DigiNode } from '../../types';
 import { terminalOf } from '../wiring/pins';
-import { supplyVolts } from '../wiring/supplies';
+import { sourceLevels } from './islands';
 
 /** Digital net value used by the switch solver. */
 export type SwitchValue = 0 | 1 | 'X' | 'Z';
@@ -206,15 +206,16 @@ export function solveSwitchNets(
     }
   };
 
+  const sources = sourceLevels(nodes, edges);
   // Strong drivers: supplies, grounds, inputs, clocks, custom outputs.
   for (const node of nodes) {
     const type = node.type ?? '';
     const live = nodeById.get(node.id) ?? node;
     if (type === 'vsource') {
-      setDriver(`${node.id}/pos`, 1);
+      setDriver(`${node.id}/pos`, sources.get(node.id)!);
       setDriver(`${node.id}/neg`, 0);
     } else if (type === 'vdd') {
-      setDriver(`${node.id}/pos`, supplyVolts(node) > 0 ? 1 : 0);
+      setDriver(`${node.id}/pos`, sources.get(node.id)!);
     } else if (type === 'ground') {
       setDriver(`${node.id}/gnd`, 0);
     } else if (type === 'clockSource') {
