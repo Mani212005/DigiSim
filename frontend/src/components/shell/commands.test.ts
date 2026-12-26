@@ -9,7 +9,7 @@ import type { ShellActions } from './shellActions';
 const base = {
   isRunning: true,
   isGraphOpen: false,
-  isTableOpen: false,
+  openSheet: undefined,
   isReal: false,
   boardParts: [],
   elements: [{ id: 'half', name: 'Half adder', pins: ['A', 'B', 'S', 'C'] }],
@@ -38,6 +38,7 @@ test.each([
   ['shortcuts', 'Keyboard shortcuts'],
   ['truth table', 'Show truth table'],
   ['terminal', 'Terminal'],
+  ['issues', 'Show problems'],
   ['graph', 'Show graph'],
   ['waveform', 'Show graph'],
   ['signals', 'Show graph'],

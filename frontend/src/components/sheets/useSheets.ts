@@ -1,29 +1,30 @@
 /**
  * @file useSheets.ts
- * @description Which sheets lie on the canvas. A key or a click opens one, and the same key, Esc or a
+ * @description Which sheet lies on the canvas. A key or a click opens it, and the same key, Esc or a
  * click on the empty canvas puts it away.
  */
 
 import { useCallback, useMemo, useState } from 'react';
+import type { SheetName } from '../../types';
 
 export interface Sheets {
-  isTableOpen: boolean;
-  toggleTable: () => void;
+  open?: SheetName;
+  toggle: (name: SheetName) => void;
   close: () => void;
   /** For clicks anywhere on the canvas. */
   onCanvasClick: (event: React.MouseEvent) => void;
 }
 
-/** The sheets of the canvas, all put away at the start. */
+/** The sheets of the canvas, put away at the start. One at a time, so that the circuit stays in sight. */
 export function useSheets(): Sheets {
-  const [isTableOpen, setIsTableOpen] = useState(false);
-  const toggleTable = useCallback(() => setIsTableOpen((open) => !open), []);
-  const close = useCallback(() => setIsTableOpen(false), []);
+  const [open, setOpen] = useState<SheetName>();
+  const toggle = useCallback((name: SheetName) => setOpen((now) => (now === name ? undefined : name)), []);
+  const close = useCallback(() => setOpen(undefined), []);
   const onCanvasClick = useCallback(
     ({ target }: React.MouseEvent) => {
       if ((target as Element).classList.contains('react-flow__pane')) close();
     },
     [close]
   );
-  return useMemo(() => ({ isTableOpen, toggleTable, close, onCanvasClick }), [isTableOpen, toggleTable, close, onCanvasClick]);
+  return useMemo(() => ({ open, toggle, close, onCanvasClick }), [open, toggle, close, onCanvasClick]);
 }

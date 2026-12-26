@@ -740,6 +740,9 @@ export interface CircuitHealthIssue {
   edgeId?: string;
 }
 
+/** What can lie on the right of the canvas, one at a time. */
+export type SheetName = 'table' | 'problems';
+
 /** Props for the Circuit Health & Convergence Diagnostic Ribbon. */
 export interface CircuitHealthBarProps {
   nodes: DigiNode[];
@@ -749,9 +752,9 @@ export interface CircuitHealthBarProps {
   paused?: boolean;
   /** Megahertz of the fastest clock in the circuit, which is shown in slow motion. */
   fastestClock?: number;
-  isTableOpen?: boolean;
-  /** Show or hide the truth table. */
-  onToggleTable?: () => void;
+  /** What lies on the right of the canvas. */
+  openSheet?: SheetName;
+  onToggleSheet?: (name: SheetName) => void;
 }
 
 /** State inside a placed element, by the id of the part that holds it. */

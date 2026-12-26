@@ -43,6 +43,7 @@ import { changePart, unifySupplies } from './logic/wiring/supplies';
 import { useCanvasSimulation } from './hooks/useCanvasSimulation';
 import { useAuth } from './hooks/useAuth';
 import { useShortcuts } from './hooks/useShortcuts';
+import { ProblemsSheet } from './components/sheets/ProblemsSheet';
 import { TableSheet } from './components/sheets/TableSheet';
 import { useSheets } from './components/sheets/useSheets';
 import './components/sheets/sheets.css';
@@ -817,7 +818,7 @@ function App(): React.ReactElement {
   const sheets = useSheets();
   const leaveTop = (): void => {
     if (hotkeyCheatsheetOpen) setHotkeyCheatsheetOpen(false);
-    else if (sheets.isTableOpen) sheets.close();
+    else if (sheets.open) sheets.close();
     else if (path.length > 0) leaveTo(path.length - 1);
   };
   useShortcuts({
@@ -831,7 +832,7 @@ function App(): React.ReactElement {
     toggleTerminal: () => setTerminalOpen((open) => !open),
     toggleShortcuts: () => setHotkeyCheatsheetOpen((open) => !open),
     toggleGraph: graph.toggle,
-    toggleTable: sheets.toggleTable,
+    toggleSheet: sheets.toggle,
     fitView: fitNow,
     setTool,
     leave: leaveTop,
@@ -893,8 +894,8 @@ function App(): React.ReactElement {
     toggleLook,
     isGraphOpen: graph.isOpen,
     toggleGraph: graph.toggle,
-    isTableOpen: sheets.isTableOpen,
-    toggleTable: sheets.toggleTable,
+    openSheet: sheets.open,
+    toggleSheet: sheets.toggle,
     fitView: fitNow,
     openSelected,
     leaveElement: path.length > 0 ? () => leaveTo(path.length - 1) : undefined,
@@ -997,10 +998,24 @@ function App(): React.ReactElement {
             paused={!isSimulating}
             fastestClock={fastestClock}
             onAutoFix={handleAutoFix}
-            isTableOpen={sheets.isTableOpen}
-            onToggleTable={sheets.toggleTable}
+            openSheet={sheets.open}
+            onToggleSheet={sheets.toggle}
           />
-          {sheets.isTableOpen && (
+          {sheets.open === 'problems' && (
+            <section className="sheet" aria-label="Problems">
+              <ProblemsSheet
+                nodes={nodes}
+                edges={edges}
+                goTo={(id) => {
+                  actions.goTo(id);
+                  // On a phone the card of the part needs the room.
+                  if (isTouch) sheets.close();
+                }}
+                onFix={isReadOnly ? undefined : handleAutoFix}
+              />
+            </section>
+          )}
+          {sheets.open === 'table' && (
             <section className="sheet" aria-label="Truth table">
               <TableSheet nodes={nodes} edges={edges} onSetInput={(id, value) => updateNodeData(id, { value })} />
             </section>
@@ -1052,7 +1067,7 @@ function App(): React.ReactElement {
             updateNodeData={updateNodeData}
             isReadOnly={isReadOnly}
             isGraphOpen={graph.isOpen}
-            isSheetOpen={sheets.isTableOpen}
+            isSheetOpen={sheets.open !== undefined}
             onDuplicate={duplicateSelection}
             onDelete={deleteSelection}
             onAlign={(how) => editCircuit(align(canvasCircuit.current, new Set(selectedParts.map(({ id }) => id)), how))}

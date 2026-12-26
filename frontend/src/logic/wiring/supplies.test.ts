@@ -4,7 +4,7 @@
  */
 
 import type { DigiEdge, DigiNode, NodeData } from '../../types';
-import { detectCircuitIssues } from '../../components/hud/CircuitHealthBar';
+import { detectCircuitIssues } from '../../components/hud/problems';
 import { exportNetlist, parseNetlist, placeNetlist } from '../netlistIO';
 import { runSimulation, simulate, solveAnalogIsland } from '../simulation';
 import { generateSpectreNetlist, generateSpiceNetlist } from '../simulation/netlistSpice';
