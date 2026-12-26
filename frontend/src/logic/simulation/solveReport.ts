@@ -7,13 +7,15 @@
  */
 
 import type { DigiEdge, DigiNode, SolveReport } from '../../types';
+import { highVolts } from '../wiring/highVolts';
 import { electricalCircuit } from '../wiring/nets';
 import { isJunction } from '../wiring/pins';
 import { supplyConflict } from '../wiring/supplies';
+import { solveAnalogIsland } from './analogSolve';
 import { runSimulation } from './digital';
-import { partitionIslands } from './islands';
+import { needsVoltages, partitionIslands, supplyOf } from './islands';
 import type { SimulationIsland } from './islands';
-import { solveAnalogIsland, terminalsOfNode } from './mna';
+import { terminalsOfNode } from './mna';
 import { solveSwitchNets } from './switchLevel';
 
 const TWO_INPUT_GATES = ['andGate', 'orGate', 'nandGate', 'norGate', 'xorGate', 'xnorGate'];
@@ -216,12 +218,13 @@ export function solveCircuit(canvasNodes: DigiNode[], canvasEdges: DigiEdge[]): 
         solveAnalogIsland(island.nodes, island.edges).forEach((out, id) => {
           if (out.unsolved) throw new NotSupported(out.unsolved);
           voltages[id] = out.voltages ?? {};
-          if (!['ground', 'output'].includes(byId.get(id)!.type!)) currents[id] = out.current;
+          if (out.current !== undefined && !['ground', 'output'].includes(byId.get(id)!.type!)) currents[id] = out.current;
+          if (out.undecided) warnings.push(`${id}: ${out.undecided}`);
           if (out.simWarning) warnings.push(`${id}: ${out.simWarning}`);
         });
       } else if (island.nodes.every((node) => isGate(node) || node.type === 'input' || node.type === 'output')) {
         Object.assign(logic, solveGates(island));
-      } else if (island.nodes.every(({ type }) => SWITCH_PARTS.has(type ?? ''))) {
+      } else if (island.nodes.every(({ type }) => SWITCH_PARTS.has(type ?? '')) && !needsVoltages(island.nodes, supplyOf(island.nodes, highVolts(nodes)))) {
         Object.assign(logic, solveTransistorLogic(island));
       } else {
         throw new NotSupported('gates, transistors and analog parts are wired together, and DigiSim solves logic and analog circuits separately');

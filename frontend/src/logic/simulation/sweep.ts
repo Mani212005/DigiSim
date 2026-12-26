@@ -12,9 +12,9 @@ import { highVolts } from '../wiring/highVolts';
 import { electricalCircuit } from '../wiring/nets';
 import { terminalOf } from '../wiring/pins';
 import { isSupply } from '../wiring/supplies';
+import { solveAnalogIsland } from './analogSolve';
 import { isClock } from './clocks';
 import { ANALOG_TYPES, partitionIslands } from './islands';
-import { solveAnalogIsland } from './mna';
 import { pinsOnWire } from './readings';
 import type { Watched } from './signalHistory';
 
@@ -174,7 +174,8 @@ export function sweep(circuit: ProjectState, { sourceId, measure, ...range }: Sw
     const unsolved = outputs.get(sourceId)?.unsolved;
     const value = unsolved ? undefined : take(outputs);
     points.push({ volts: at, value: value ?? null });
-    reasons.push(unsolved ?? (value === undefined ? 'nothing holds the wire there, because every transistor or switch on it is off' : undefined));
+    const undecided = Array.from(outputs.values()).find((output) => output.undecided)?.undecided;
+    reasons.push(unsolved ?? (value === undefined ? undecided ?? 'nothing holds the wire there, because every transistor or switch on it is off' : undefined));
   }
   return { kind: 'curve', unit: what === 'current' ? 'A' : 'V', points, gaps: gapsIn(points, reasons) };
 }

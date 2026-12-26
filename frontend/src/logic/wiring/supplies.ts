@@ -12,7 +12,7 @@ export const SUPPLY = 'vdd';
 
 export const isSupply = (node: Pick<DigiNode, 'type'>): boolean => node.type === SUPPLY;
 
-/** Volts to ground of a supply symbol. */
+/** Volts of a supply symbol to ground, or of a voltage source from its minus to its plus side. */
 export const supplyVolts = (node: DigiNode): number => node.data.param ?? ANALOG_DEFAULT_DATA.vdd.param!;
 
 /** Name that makes two symbols one net. Case does not matter, as in SPICE. */
