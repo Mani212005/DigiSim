@@ -1,0 +1,100 @@
+/**
+ * @file sidePanel.css
+ * @description A panel beside the canvas: its head, its buttons, and the switch between its views.
+ */
+
+.side-panel {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 340px;
+  min-height: 0;
+  border-left: 1px solid var(--line-soft);
+  background: var(--surface-canvas);
+  font-size: var(--type-small);
+  animation: side-panel var(--motion-move) var(--ease-out);
+}
+
+@keyframes side-panel {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+
+.side-panel button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  color: var(--text-strong);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--motion-quick);
+}
+
+.side-panel button:hover {
+  background: var(--surface-control);
+}
+
+.side-panel button:disabled {
+  background: none;
+  opacity: 0.3;
+  cursor: default;
+}
+
+.side-panel p {
+  margin: 0;
+  color: var(--text-body);
+  line-height: 1.4;
+}
+
+.side-panel__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding: 8px 10px 8px 18px;
+}
+
+.side-panel__head h2 {
+  flex: 1;
+  margin: 0;
+  font-size: var(--type-title);
+  font-weight: 700;
+}
+
+.side-panel .side-panel__close {
+  justify-content: center;
+  width: 32px;
+  padding: 0;
+}
+
+/* ---------- Two views ---------- */
+
+.side-panel__views {
+  display: flex;
+  flex: none;
+  align-self: flex-start;
+  margin: 0 18px 10px;
+  padding: 3px;
+  border-radius: 17px;
+  background: var(--surface-control);
+}
+
+.side-panel .side-panel__views button {
+  height: 28px;
+  border-radius: 14px;
+  color: var(--text-body);
+}
+
+.side-panel .side-panel__views button[aria-pressed='true'] {
+  background: var(--surface-raised);
+  box-shadow: 0 1px 3px var(--shadow-part);
+  color: var(--text-strong);
+}

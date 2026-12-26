@@ -33,7 +33,7 @@ import { useCanvasTools } from './hooks/useCanvasTools';
 import { useCanvasView } from './hooks/useCanvasView';
 import { useWiring } from './hooks/useWiring';
 import { Canvas } from './components/canvas/Canvas';
-import { useFitCircuit } from './components/canvas/fitCircuit';
+import { isInView, useFitCircuit } from './components/canvas/fitCircuit';
 import { newId, reserveIds } from './logic/circuitIds';
 import { settleJunctions } from './logic/wiring/editWires';
 import { dropLostWires } from './logic/library/elements';
@@ -69,6 +69,7 @@ import { SAMPLE_CIRCUITS } from './components/showcase/sampleCircuitsData';
 import { CommandBar } from './components/shell/CommandBar';
 import { Header } from './components/shell/Header';
 import { titleOf } from './components/shell/parts';
+import { SwitchHint } from './components/shell/SwitchHint';
 import { useWelcome, Welcome } from './components/shell/Welcome';
 import { ZoomControls } from './components/shell/ZoomControls';
 import type { ShellActions } from './components/shell/shellActions';
@@ -877,7 +878,7 @@ function App(): React.ReactElement {
       .map(({ id, type, data }) => ({ id, name: data.label, kind: titleOf(type) ?? 'Part' })),
     goTo: (id) => {
       setCanvasNodes((nds) => nds.map((node) => ({ ...node, selected: node.id === id })));
-      rfInstance?.fitView({ nodes: [{ id }], maxZoom: rfInstance.getZoom(), duration: 200 });
+      if (!isInView(canvasElement.current, id)) rfInstance?.fitView({ nodes: [{ id }], maxZoom: rfInstance.getZoom(), duration: 200 });
     },
     selectAll,
     combine: combineSelection,
@@ -1024,12 +1025,13 @@ function App(): React.ReactElement {
           {welcome.isOpen && (
             <Welcome
               onExample={() => {
-                welcome.close();
+                welcome.startExample();
                 handleLoadSampleCircuit(SAMPLE_CIRCUITS[0]);
               }}
               onClose={welcome.close}
             />
           )}
+          {welcome.isHinting && <SwitchHint key={circuitNumber} nodes={nodes} onDone={welcome.endHint} />}
           <CommandBar actions={actions} field={commandField} />
           <HoverReading nodes={nodes} edges={edges} canvas={canvasElement} isOff={Boolean(guide)} />
           <DigiCopilotPanel

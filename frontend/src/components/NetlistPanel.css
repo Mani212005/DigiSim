@@ -1,96 +1,57 @@
 /**
  * @file NetlistPanel.css
- * @description Styling for the right-hand netlist sidebar — collapsible glass panel
- * with per-circuit monospace sections.
+ * @description The netlist beside the canvas, and the button that opens it.
  */
 
-.netlist-panel {
-  width: var(--netlist-w);
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  background: var(--surface-raised);
-  border-left: 1px solid var(--line-soft);
-  z-index: 18;
+.side-panel.netlist {
+  position: relative;
+  width: var(--netlist-width);
 }
 
-/* Hover peek: the panel floats over the canvas instead of reflowing it */
-@media (min-width: 769px) {
-  .netlist-panel--peek {
-    position: absolute;
-    right: 0;
-    top: 0;
-    bottom: 0;
-    z-index: 21;
-    border-left: 1px solid var(--line-firm);
-    box-shadow: var(--shadow-panel);
-  }
+.netlist__edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -4px;
+  z-index: 1;
+  width: 7px;
+  cursor: ew-resize;
+  touch-action: none;
 }
 
-.netlist-head {
+.netlist__edge:hover {
+  background: var(--line-soft);
+}
+
+.netlist__body {
+  min-height: 0;
+  padding: 0 18px 18px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.netlist__body header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0.8rem 0.9rem;
-  border-bottom: 1px solid var(--line-soft);
+  margin-right: -12px;
 }
 
-.netlist-head__title {
-  font-size: 0.68rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.18em;
-  color: var(--text-body);
+.netlist__body h3 {
+  margin: 0;
+  font-size: var(--type-body);
+  font-weight: 650;
 }
 
-.netlist-head__actions {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-}
-
-.netlist-io-btn {
-  min-height: 26px;
-  padding: 0.15rem 0.5rem;
-  border-radius: 8px;
-  border: 1px solid var(--line-soft);
-  background: var(--surface-control);
-  color: var(--text-body);
+.netlist__body pre {
+  margin: 0 0 18px;
   font-family: var(--font-code);
-  font-size: 0.64rem;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
-.netlist-io-btn:hover {
-  color: var(--text-strong);
-  border-color: var(--line-firm);
-  background: var(--surface-hover);
-}
-
-.netlist-collapse-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 8px;
-  border: 1px solid var(--line-soft);
-  background: var(--surface-control);
-  color: var(--text-body);
-  font-size: 0.9rem;
-  cursor: pointer;
-  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
-}
-
-.netlist-collapse-btn:hover {
-  color: var(--text-strong);
-  border-color: var(--line-firm);
-  background: var(--surface-hover);
-}
-
-/* Floating button to reopen the collapsed panel */
 .netlist-reveal-btn {
   position: absolute;
   top: 8px;
@@ -113,109 +74,21 @@
   background: var(--surface-control);
 }
 
-.netlist-body {
-  flex: 1;
-  overflow-y: auto;
-  padding: 0.75rem;
-}
+/* No room beside the canvas: over its lower half. */
+@media (max-width: 900px) {
+  .side-panel.netlist {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 36;
+    width: auto;
+    height: 55%;
+    border-top: 1px solid var(--line-firm);
+    border-left: 0;
+  }
 
-.netlist-empty {
-  font-size: 0.76rem;
-  color: var(--text-body);
-  line-height: 1.5;
-}
-
-.netlist-section {
-  margin-bottom: 1rem;
-  border: 1px solid var(--line-soft);
-  border-radius: 10px;
-  overflow: hidden;
-  background: var(--surface-raised);
-}
-
-.netlist-section__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0.4rem 0.6rem;
-  background: var(--surface-control);
-  border-bottom: 1px solid var(--line-soft);
-}
-
-.netlist-section__name {
-  font-family: var(--font-code);
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: var(--text-strong);
-}
-
-.netlist-copy {
-  background: transparent;
-  border: 1px solid var(--line-soft);
-  border-radius: 6px;
-  color: var(--text-body);
-  font-family: var(--font-code);
-  font-size: 0.66rem;
-  padding: 0.15rem 0.5rem;
-  cursor: pointer;
-}
-
-.netlist-copy:hover {
-  color: var(--text-strong);
-  border-color: var(--line-firm);
-}
-
-.netlist-pre {
-  margin: 0;
-  padding: 0.6rem;
-  font-family: var(--font-code);
-  font-size: 0.72rem;
-  line-height: 1.5;
-  color: var(--text-strong);
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
-.netlist-tabs {
-  display: flex;
-  gap: 4px;
-  padding: 6px 12px;
-  border-bottom: 1px solid var(--line-soft);
-}
-
-.netlist-tab-btn {
-  flex: 1;
-  padding: 5px 6px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--text-body);
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.netlist-tab-btn:hover,
-.netlist-tab-btn.active {
-  background: var(--surface-control);
-  color: var(--text-strong);
-}
-
-/* Drag strip between the panel and the canvas. */
-.panel-resizer {
-  flex-shrink: 0;
-  width: 5px;
-  background: transparent;
-  cursor: ew-resize;
-  transition: background var(--motion-quick);
-}
-
-.panel-resizer:hover {
-  background: var(--surface-control);
-}
-
-@media (max-width: 768px) {
-  .panel-resizer {
+  .netlist__edge {
     display: none;
   }
 }

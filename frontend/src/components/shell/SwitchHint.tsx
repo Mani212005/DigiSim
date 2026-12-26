@@ -1,0 +1,32 @@
+/**
+ * @file SwitchHint.tsx
+ * @description Tells someone who opened the first example what to press. It leaves as soon as a switch
+ * was pressed.
+ */
+
+import React, { useEffect, useRef } from 'react';
+import { useStore } from 'reactflow';
+import type { DigiNode } from '../../types';
+
+/** From the top of the switch to the hint, over the name. */
+const OVER_NAME = 24;
+
+const levels = (nodes: DigiNode[]): string => nodes.filter(({ type }) => type === 'input').map(({ id, data }) => `${id}${data.value}`).join();
+
+/** The hint over the first switch of the circuit. */
+export function SwitchHint({ nodes, onDone }: { nodes: DigiNode[]; onDone: () => void }): React.ReactElement | null {
+  const [x, y, zoom] = useStore(({ transform }) => transform);
+  const now = levels(nodes);
+  const first = useRef(now);
+  useEffect(() => {
+    if (now !== first.current) onDone();
+  }, [now, onDone]);
+
+  const input = nodes.find(({ type }) => type === 'input');
+  if (!input?.width) return null;
+  return (
+    <p className="switch-hint" role="status" style={{ left: x + (input.position.x + input.width / 2) * zoom, top: y + (input.position.y - OVER_NAME) * zoom }}>
+      Click the switch
+    </p>
+  );
+}

@@ -10,6 +10,8 @@ import type { ReactFlowInstance, Rect, Viewport } from 'reactflow';
 
 /** Room for the command bar, the zoom buttons and the status words. */
 const BELOW = 150;
+/** The command bar alone. */
+const BAR = 96;
 /** Room for the status words where there is no space beside the bar. */
 const ABOVE_NARROW = 90;
 const NARROW = 1180;
@@ -48,6 +50,16 @@ export function viewOf(box: Rect, { width, height, below = BELOW }: { width: num
   if (width <= 0 || free <= 0) return undefined;
   const { x, y, zoom } = getViewportForBounds(box, width, free, MIN_ZOOM, MAX_ZOOM, MARGIN);
   return { x, y: y + above, zoom };
+}
+
+/** Whether a part stands in the open: inside the canvas, above the command bar and not under a sheet. */
+export function isInView(canvas: HTMLElement | null, id: string): boolean {
+  const part = canvas?.querySelector(`.react-flow__node[data-id="${CSS.escape(id)}"]`)?.getBoundingClientRect();
+  if (!canvas || !part) return false;
+  const screen = canvas.getBoundingClientRect();
+  if (part.left < screen.left || part.top < screen.top || part.right > screen.right || part.bottom > screen.bottom - BAR) return false;
+  const sheet = canvas.querySelector('.sheet')?.getBoundingClientRect();
+  return !sheet || part.right < sheet.left || part.left > sheet.right || part.bottom < sheet.top || part.top > sheet.bottom;
 }
 
 /** Measure what is drawn now and find the view that shows all of it. */

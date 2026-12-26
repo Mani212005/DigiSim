@@ -10,19 +10,36 @@ import './Welcome.css';
 
 const SEEN_KEY = 'digisim_tour_completed';
 
+interface Welcoming {
+  isOpen: boolean;
+  open: () => void;
+  close: () => void;
+  /** The example was just opened and no switch pressed yet. */
+  isHinting: boolean;
+  /** Close the card for the example. */
+  startExample: () => void;
+  endHint: () => void;
+}
+
 /**
  * Whether the card shows.
  * @param isNew - False for someone who already has a circuit in this browser
  * @returns If it shows, and ways to open and close it. Closed once, it stays closed
  */
-export function useWelcome(isNew: boolean): { isOpen: boolean; open: () => void; close: () => void } {
+export function useWelcome(isNew: boolean): Welcoming {
   const [isOpen, setIsOpen] = useState(() => isNew && readStored(SEEN_KEY) === null);
   const open = useCallback(() => setIsOpen(true), []);
   const close = useCallback(() => {
     writeStored(SEEN_KEY, true);
     setIsOpen(false);
   }, []);
-  return { isOpen, open, close };
+  const [isHinting, setIsHinting] = useState(false);
+  const startExample = useCallback(() => {
+    close();
+    setIsHinting(true);
+  }, [close]);
+  const endHint = useCallback(() => setIsHinting(false), []);
+  return { isOpen, open, close, isHinting, startExample, endHint };
 }
 
 /**
