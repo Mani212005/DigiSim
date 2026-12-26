@@ -8,6 +8,7 @@ import type { NodeData } from '../types';
 /** Initial data.param/percent/closed/device values per analog node type. */
 export const ANALOG_DEFAULT_DATA: Record<string, Partial<NodeData>> = {
   vsource: { param: 5 },
+  vdd: { param: 5 },
   clockSource: { param: 10 },
   resistor: { param: 220 },
   capacitor: { param: 10 },

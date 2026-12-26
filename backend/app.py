@@ -10,7 +10,6 @@ from pathlib import Path
 from pickle import UnpicklingError
 from threading import Lock
 
-import cv2
 from dotenv import load_dotenv
 from flask import Flask, Response, jsonify, request
 from flask_cors import CORS
@@ -19,11 +18,8 @@ from inference_sdk import InferenceHTTPClient
 from auth import auth_bp, require_auth
 from circuit_ai import circuit_ai_bp
 from library import library_bp
-from pipeline.circuit_exporter import CircuitExporter
 from pipeline.detector import GateDetector
-from pipeline.graph_builder import GraphBuilder
-from pipeline.label_attach import rapidocr_recognizer
-from pipeline.net_tracer import NetTracer
+from pipeline.read_circuit import UnreadableImageError, read_circuit
 from projects import projects_bp
 from recognition import recognition_bp
 
@@ -211,25 +207,10 @@ def detect_circuit() -> tuple[Response, int]:
             image_file.save(tmp.name)
             temp_path = Path(tmp.name)
 
-        detections = detector.detect(temp_path)
-        image = cv2.imread(str(temp_path))
-        if image is None:
-            return jsonify({"error": "Could not decode the uploaded image"}), 400
-        trace = NetTracer(ocr=rapidocr_recognizer).trace(image, detections)
-        payload = CircuitExporter().export(GraphBuilder().build(trace))
-        payload["status"] = "ok"
-        payload["detections"] = [
-            {
-                "class": d.class_name,
-                "confidence": round(d.confidence, 3),
-                "x": round(d.x, 1),
-                "y": round(d.y, 1),
-                "width": round(d.width, 1),
-                "height": round(d.height, 1),
-            }
-            for d in detections
-        ]
-        return jsonify(payload), 200
+        return jsonify(read_circuit(detector, temp_path)), 200
+
+    except UnreadableImageError as exc:
+        return jsonify({"error": str(exc)}), 400
 
     except (OSError, ValueError, RuntimeError) as exc:
         return jsonify({"error": str(exc)}), 500

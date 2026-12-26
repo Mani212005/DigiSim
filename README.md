@@ -10,6 +10,8 @@
 
 Build and simulate logic circuits manually on a dark glassmorphic canvas, or upload a picture/schematic of a circuit to let DigiSim automatically detect the gates, trace the wires, and construct the interactive circuit for you.
 
+Photo detection currently runs only from the Python pipeline in this repository. In the app it is marked "Not ready yet" ([plan](docs/photo-recognition-plan.md)).
+
 ## 🔬 Transistor-first workflow (Cadence-style)
 
 DigiSim no longer ships ready-made NOT/AND/OR/NAND/NOR/XOR primitives in the
@@ -20,7 +22,7 @@ palette. The base building blocks are **NMOS/PMOS transistors, supplies
    two Inputs and one Output.
 2. Wire a CMOS gate (e.g. NAND: 2× PMOS in parallel to VDD, 2× NMOS in series
    to GND, gates to A/B, drains to Y). The switch-level solver shows the
-   correct truth table live in the terminal panel.
+   correct truth table live on the canvas (press **T**).
 3. Drag-select the gate, click **Package** in the selection toolbar, name it
    (e.g. `NAND`), and save it to **My Library → Standard Cells**.
 4. Reuse the cell anywhere — including inside another cell (e.g. an AND built
@@ -70,15 +72,19 @@ git clone https://github.com/Mani212005/DigiSim.git
 cd DigiSim
 ```
 
-### 2. Run the Frontend (Port 3000)
+### 2. Run the Site (Port 8787)
+Needs Node 22.12 or later. This runs the app, accounts and saved projects.
 ```bash
-cd frontend
-npm install --legacy-peer-deps
-npm start
+(cd frontend && npm ci --legacy-peer-deps && npm run build)
+cd worker && npm ci
+sed "s/^SESSION_SECRET=.*/SESSION_SECRET=$(openssl rand -hex 32)/" .dev.vars.example > .dev.vars
+npm run dev
 ```
-Open [http://localhost:3000](http://localhost:3000) in your browser.
+Open [http://localhost:8787](http://localhost:8787) in your browser. More in
+[`docs/hosting-cloudflare.md`](docs/hosting-cloudflare.md).
 
-### 3. Run the Backend (Port 5001)
+### 3. Run the Python Backend (Port 5001, optional)
+Only for working on the detection pipeline. The site does not use it.
 ```bash
 cd backend
 uv sync
@@ -96,9 +102,11 @@ DigiSim includes a stdio Model Context Protocol (MCP) server allowing AI agents 
 
 ### Available MCP Tools
 - `digisim_create_circuit`: JSON netlist to schematic generator.
-- `digisim_simulate_mna`: Execute MNA / SPICE simulation and return node voltages & waveforms.
-- `digisim_detect_circuit_photo`: Run YOLO detection on base64 image input.
+- `digisim_simulate_mna`: Solve a circuit with the same solvers as the canvas: DC voltages and currents for analog circuits, logic values for gates and CMOS. Needs Node.js and the installed frontend packages.
+- `digisim_detect_circuit_photo`: Read the parts and wires in a base64 picture. Needs a detector checkpoint (`MODEL_WEIGHTS_PATH`).
 - `digisim_export_spice`: Generate SPICE netlist text from canvas JSON.
+
+A tool that cannot answer says so: the `status` is `not_supported`, `not_available`, `no_parts_found` or `error`, with the reason and without any values or parts.
 
 ### Registration Instructions
 To register DigiSim's MCP server with Claude Desktop or Antigravity, add the following to your `claude_desktop_config.json` or MCP settings:
@@ -124,9 +132,13 @@ To register DigiSim's MCP server with Claude Desktop or Antigravity, add the fol
 
 ## 🌐 Hosting
 
-Live topology: static frontend on Vercel, Flask backend as a Docker container
-on Render (API calls proxy through `vercel.json` rewrites). Click-through
-deploy steps and required secrets: [`docs/deploy-vercel-render.md`](docs/deploy-vercel-render.md).
+The new site runs on Cloudflare: one Worker for the app and its API, and a D1
+database. Setup, deploys, limits and rollback:
+[`docs/hosting-cloudflare.md`](docs/hosting-cloudflare.md). Turning a photo into
+a circuit comes in step 2: [`docs/photo-recognition-plan.md`](docs/photo-recognition-plan.md).
+
+Until the switch is confirmed, the old site stays on Vercel and Render:
+[`docs/deploy-vercel-render.md`](docs/deploy-vercel-render.md).
 
 ---
 

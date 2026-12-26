@@ -1,14 +1,14 @@
 /**
  * @file NetlistImportDialog.tsx
- * @description Modal for importing a canonical JSON netlist onto the canvas —
- * accepts a .json file or a pasted JSON blob (handy for LLM output), validates it
- * live via parseNetlist, lists every specific validation error, and only enables
- * Import once the document parses cleanly.
+ * @description The window that adds a circuit from a JSON netlist, from a file or pasted. It says at once
+ * what is wrong with it, and imports only what can be read.
  */
 
 import React, { useMemo, useRef, useState } from 'react';
 import { parseNetlist } from '../logic/netlistIO';
-import type { NetlistImportDialogProps, NetlistParseResult } from '../types';
+import type { NetlistImportDialogProps, NetlistImportPayload, NetlistParseResult } from '../types';
+import { Dialog } from '../ui/Dialog';
+import { Icon } from '../ui/Icon';
 import './NetlistImportDialog.css';
 
 /**
@@ -29,7 +29,7 @@ function NetlistImportDialog({
       return parseNetlist(JSON.parse(text));
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      return { ok: false, errors: [`invalid JSON: ${message}`] };
+      return { ok: false, errors: [`This is not JSON. ${message}`] };
     }
   }, [text]);
 
@@ -45,39 +45,33 @@ function NetlistImportDialog({
     file
       .text()
       .then(setText)
-      .catch(() => setText('') /* unreadable file → empty state */);
+      .catch(() => setText('') /* A file that cannot be read leaves the field empty. */);
   };
 
+  /** How many parts will come, in words. */
+  const contents = (nodes: NetlistImportPayload['nodes']): string =>
+    ([['input', 'inputs'], ['part', 'parts'], ['output', 'outputs']] as const)
+      .map(([one, many]) => {
+        const count = nodes.filter(({ type }) => (type === 'input' || type === 'output' ? type : 'part') === one).length;
+        return `${count} ${count === 1 ? one : many}`;
+      })
+      .join(', ');
+
   return (
-    <div className="review-backdrop" role="dialog" aria-label="Import netlist">
-      <div className="review-card netlist-import-card">
-        <h2>Import netlist</h2>
-        <p className="review-sub">
-          Pick a <code>.json</code> netlist file or paste one below — the circuit is
-          added next to what&apos;s already on the canvas.
-        </p>
-
-        <div className="netlist-import-filebar">
-          <button
-            className="netlist-import-filebtn"
-            onClick={() => fileInputRef.current?.click()}
-          >
-            Choose .json file
+    <Dialog title="Import netlist" isForm onClose={onCancel}>
+      <div className="dialog__body import">
+        <p>Choose a JSON file or paste it here. The circuit is added next to what is on the canvas.</p>
+        <div className="import__file">
+          <button type="button" className="dialog__button" onClick={() => fileInputRef.current?.click()}>
+            <Icon name="upload" />
+            Choose a file
           </button>
-          <span className="netlist-import-filename">{fileName ?? 'no file selected'}</span>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".json,application/json"
-            className="hidden-file-input"
-            aria-label="Netlist JSON file"
-            onChange={onFilePicked}
-          />
+          {fileName && <span>{fileName}</span>}
+          <input ref={fileInputRef} type="file" accept=".json,application/json" className="hidden-file-input" aria-label="Netlist JSON file" tabIndex={-1} onChange={onFilePicked} />
         </div>
-
         <textarea
-          className="netlist-import-text"
-          placeholder='{"circuit_name": "…", "components": […], "nets": […], "io": {…}}'
+          className="dialog__input"
+          placeholder={'{ "components": [], "nets": [] }'}
           value={text}
           spellCheck={false}
           aria-label="Netlist JSON"
@@ -86,44 +80,27 @@ function NetlistImportDialog({
             setFileName(null);
           }}
         />
-
         {result && !result.ok && (
-          <ul className="netlist-import-errors" role="alert">
-            {result.errors.map((error) => (
-              <li key={error}>{error}</li>
-            ))}
+          <ul className="import__problems" role="alert">
+            {result.errors.map((error) => <li key={error}>{error}</li>)}
           </ul>
         )}
-        {result?.ok && (
-          <p className="netlist-import-summary">
-            ✓ {result.circuitName} —{' '}
-            {(['input', 'gate', 'output'] as const)
-              .map((kind) => {
-                const count = result.nodes.filter((n) =>
-                  kind === 'gate' ? n.type !== 'input' && n.type !== 'output' : n.type === kind
-                ).length;
-                return `${count} ${kind}${count === 1 ? '' : 's'}`;
-              })
-              .join(', ')}
-          </p>
-        )}
-
-        <div className="review-actions">
-          <button className="review-cancel" onClick={onCancel}>
-            Cancel
-          </button>
-          <button
-            className="review-confirm"
-            disabled={!result?.ok}
-            onClick={() => {
-              if (result?.ok) onImport(result);
-            }}
-          >
-            Import
-          </button>
-        </div>
+        {result?.ok && <p className="import__found"><strong>{result.circuitName}</strong> {contents(result.nodes)}</p>}
       </div>
-    </div>
+      <footer className="dialog__foot">
+        <button type="button" className="dialog__button" onClick={onCancel}>Cancel</button>
+        <button
+          type="button"
+          className="dialog__button dialog__button--main"
+          disabled={!result?.ok}
+          onClick={() => {
+            if (result?.ok) onImport(result);
+          }}
+        >
+          Import
+        </button>
+      </footer>
+    </Dialog>
   );
 }
 

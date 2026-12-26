@@ -1,17 +1,16 @@
 /**
  * @file CircuitHealthBar.test.tsx
  * @description Unit & integration tests for CircuitHealthBar: convergence status,
- * transistor operating region tallying, issue detection, and 1-click auto-repair.
+ * transistor operating region tallying, finding problems and repairing them.
  */
 
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import {
   CircuitHealthBar,
-  autoFixCircuit,
-  detectCircuitIssues,
   summarizeTransistorRegions,
 } from './CircuitHealthBar';
+import { autoFixCircuit, detectCircuitIssues } from './problems';
 import type { DigiEdge, DigiNode } from '../../types';
 
 describe('Circuit Health Diagnostic Logic', () => {
@@ -48,6 +47,19 @@ describe('Circuit Health Diagnostic Logic', () => {
     expect(issues.some((i) => i.type === 'floating_input' && i.handleId === 'b')).toBe(true);
   });
 
+  it('reports outputs that drive the same wire', () => {
+    const nodes = ['a', 'b'].map((id) => ({ id, type: 'input', position: { x: 0, y: 0 }, data: { label: `Input ${id}` } }));
+    const output = { id: 'o', type: 'output', position: { x: 0, y: 0 }, data: { label: 'Out' } };
+    const edges = [
+      { id: '1', source: 'a', target: 'o' },
+      { id: '2', source: 'b', target: 'o' },
+    ];
+    expect(detectCircuitIssues([...nodes, output], edges)).toEqual([
+      expect.objectContaining({ type: 'driver_conflict', message: 'Input a and Input b drive the same wire' }),
+    ]);
+    expect(detectCircuitIssues([nodes[0], output], edges.slice(0, 1))).toEqual([]);
+  });
+
   it('summarizes transistor operating regions accurately', () => {
     const nodes: DigiNode[] = [
       { id: 'n1', position: { x: 0, y: 0 }, type: 'nmos', data: { label: 'N1', value: 0, region: 'Saturation' } },
@@ -61,6 +73,33 @@ describe('Circuit Health Diagnostic Logic', () => {
     expect(summary.nmos.triode).toBe(1);
     expect(summary.pmos.saturation).toBe(2);
     expect(summary.summaryText).toContain('NMOS: 1 Sat, 1 Lin | PMOS: 2 Sat');
+  });
+
+  it('does not guess a region for a transistor the solver has not worked out', () => {
+    const summary = summarizeTransistorRegions([
+      { id: 'n1', position: { x: 0, y: 0 }, type: 'nmos', data: { label: 'N1', value: 0 } },
+    ]);
+    expect(summary.nmos).toEqual({ saturation: 0, triode: 0, cutoff: 0, total: 1 });
+    expect(summary.summaryText).toBe('');
+  });
+
+  it('omits incomplete regions when only one transistor has a DC reading', () => {
+    const summary = summarizeTransistorRegions([
+      { id: 'n1', position: { x: 0, y: 0 }, type: 'nmos', data: { label: 'N1', region: 'Cutoff' } },
+      { id: 'p1', position: { x: 0, y: 0 }, type: 'pmos', data: { label: 'P1' } },
+    ]);
+    expect(summary.summaryText).toBe('');
+  });
+
+  it('counts the gates in plain words', () => {
+    const gate = (id: string): DigiNode => ({ id, position: { x: 0, y: 0 }, type: 'andGate', data: { label: id } });
+    expect(summarizeTransistorRegions([gate('a')]).summaryText).toBe('1 gate');
+    expect(summarizeTransistorRegions([gate('a'), gate('b')]).summaryText).toBe('2 gates');
+  });
+
+  it('counts only the fixes it made', () => {
+    const nodes: DigiNode[] = [{ id: 'r1', position: { x: 0, y: 0 }, type: 'resistor', data: { label: 'R1' } }];
+    expect(autoFixCircuit(nodes, [], detectCircuitIssues(nodes, [])).fixedCount).toBe(0);
   });
 
   it('auto-fixes un-tied bulks and ties floating inputs to GND', () => {
@@ -80,7 +119,7 @@ describe('Circuit Health Diagnostic Logic', () => {
 });
 
 describe('CircuitHealthBar Component Rendering', () => {
-  it('renders FPS, solver status, convergence state, and clean health badge', () => {
+  it('claims no frame rate or convergence it did not measure', () => {
     const cleanNodes: DigiNode[] = [
       { id: 'in1', position: { x: 0, y: 0 }, type: 'input', data: { label: 'A', value: 1 } },
       { id: 'in2', position: { x: 0, y: 100 }, type: 'input', data: { label: 'B', value: 0 } },
@@ -95,39 +134,43 @@ describe('CircuitHealthBar Component Rendering', () => {
       <CircuitHealthBar
         nodes={cleanNodes}
         edges={cleanEdges}
-        fps={60}
-        solverMode="MNA Newton-Raphson"
-        convergenceState="converged"
       />
     );
 
-    expect(screen.getByTestId('health-fps')).toHaveTextContent(/60 FPS/i);
-    expect(screen.getByTestId('health-solver')).toHaveTextContent(/MNA Newton-Raphson/i);
-    expect(screen.getByTestId('health-convergence')).toHaveTextContent(/Converged/i);
-    expect(screen.getByTestId('health-clean-badge')).toHaveTextContent(/0 Floating Nodes/i);
+    expect(screen.getByTestId('circuit-health-bar')).not.toHaveTextContent(/FPS|Converged|iters/i);
+    expect(screen.getByTestId('health-simulation')).toHaveTextContent(/^\W*Simulated$/);
+    expect(screen.getByTestId('health-clean-badge')).toHaveTextContent(/no problems/i);
   });
 
-  it('renders Auto-Fix button when issues are detected and triggers onAutoFix callback on click', () => {
-    const mockOnAutoFix = jest.fn();
-    const issueNodes: DigiNode[] = [
-      { id: 'm1', position: { x: 0, y: 0 }, type: 'nmos', data: { label: 'NMOS1', value: 0, autoBulk: false } },
+  it('counts parts that were not simulated', () => {
+    const nodes: DigiNode[] = [
+      { id: 'v1', position: { x: 0, y: 0 }, type: 'vsource', data: { label: 'V1', simWarning: 'Not simulated: short', notSimulated: true } },
     ];
-    const issueEdges: DigiEdge[] = [];
+    render(<CircuitHealthBar nodes={nodes} edges={[]} />);
+    expect(screen.getByTestId('health-simulation')).toHaveTextContent('1 part not simulated');
+    expect(screen.queryByTestId('health-clean-badge')).not.toBeInTheDocument();
+  });
 
-    render(
-      <CircuitHealthBar
-        nodes={issueNodes}
-        edges={issueEdges}
-        onAutoFix={mockOnAutoFix}
-      />
-    );
+  it('says calmly that nothing is wired yet, and asks for a fix once there is a wire', () => {
+    const part = (id: string, type: string): DigiNode => ({ id, type, position: { x: 0, y: 0 }, data: { label: id, value: 0 } });
+    const nodes = [part('A', 'input'), part('B', 'input'), part('Y', 'output'), part('G', 'andGate')];
+    const { rerender } = render(<CircuitHealthBar nodes={nodes} edges={[]} />);
+    expect(screen.getByText('Not wired yet')).toBeInTheDocument();
+    expect(screen.queryByTestId('health-problems')).not.toBeInTheDocument();
+    rerender(<CircuitHealthBar nodes={nodes} edges={[{ id: 'e', source: 'A', target: 'G', targetHandle: 'a' }]} />);
+    expect(screen.queryByText('Not wired yet')).not.toBeInTheDocument();
+    expect(screen.getByTestId('health-problems')).toHaveTextContent('3 problems');
+    expect(screen.queryByTestId('health-simulation')).not.toBeInTheDocument();
+  });
 
-    const autoFixBtn = screen.getByTestId('health-autofix-btn');
-    expect(autoFixBtn).toBeInTheDocument();
-    expect(autoFixBtn).toHaveTextContent(/Auto-Fix Issues/i);
-
-    fireEvent.click(autoFixBtn);
-    expect(mockOnAutoFix).toHaveBeenCalled();
-    expect(screen.getByTestId('health-fixed-badge')).toHaveTextContent(/Auto-Fixed/i);
+  it('opens the list of problems', () => {
+    const onToggleSheet = jest.fn();
+    const nodes: DigiNode[] = [{ id: 'm1', position: { x: 0, y: 0 }, type: 'nmos', data: { label: 'NMOS1', autoBulk: false } }];
+    const edges: DigiEdge[] = [{ id: 'e', source: 'm1', target: 'm1' }];
+    render(<CircuitHealthBar nodes={nodes} edges={edges} openSheet="problems" onToggleSheet={onToggleSheet} />);
+    const button = screen.getByRole('button', { name: '1 problem' });
+    expect(button).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(button);
+    expect(onToggleSheet).toHaveBeenCalledWith('problems');
   });
 });

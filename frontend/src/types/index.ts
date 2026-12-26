@@ -5,15 +5,11 @@
  * backend API contracts are re-exported from ./api so callers have one import site.
  */
 
-import type { ChangeEvent, ReactNode } from 'react';
-import type { Edge, Node, NodeProps, Viewport } from 'reactflow';
+import type { Edge, Node } from 'reactflow';
 import type {
   AuthUser,
   CircuitExportJSON,
   CircuitNodeType,
-  DetectBox,
-  DetectProposal,
-  DetectV2PhotoResponse,
   EnrollResponse,
   InventoryItem,
   LibraryComponent,
@@ -48,6 +44,8 @@ export interface NodeData {
   detectionConfidence?: number;
   /** Logic level: 0 (LOW), 1 (HIGH), 'Z' (High-Z), or 'X' (Undefined). */
   value?: number | string | Record<string, number | string>;
+  /** Elements with latches or flip-flops inside: what these hold. */
+  memory?: ElementMemory;
   /** Hardware nodes only: pin layout copied from the library pin map. */
   pins?: LibraryPin[];
   /** Hardware nodes only: shared-library identity for this part. */
@@ -58,6 +56,8 @@ export interface NodeData {
   imageId?: number | null;
   /** Analog parts: primary parameter — volts (vsource) or ohms (resistor/pot max). */
   param?: number;
+  /** Parts that drive a logic level: volts of a 1, when the user chose them. */
+  highVolts?: number;
   /** Potentiometer wiper position, 0–100 (% of max ohms). */
   percent?: number;
   /** Switch state: true = conducting. */
@@ -66,6 +66,10 @@ export interface NodeData {
   current?: number;
   /** Analog solver output: voltage across the part (volts). */
   voltageDrop?: number;
+  /** Analog solver output: volts to ground per terminal; a floating terminal is left out. */
+  voltages?: Record<string, number>;
+  /** True when no solver could answer for this part; simWarning says why. */
+  notSimulated?: boolean;
   /** Analog solver output: LED brightness, 0–1 (full at nominal current). */
   brightness?: number;
   /** Analog solver output: human-readable problem, e.g. LED overcurrent. */
@@ -100,8 +104,6 @@ export interface NodeData {
   params?: Record<string, number | string>;
   /** Pin binding string (e.g. GPIO 4). */
   pin?: string;
-  /** ADC buffer inserted flag for analog hardware constraints. */
-  hasAdcBuffer?: boolean;
   /** Input pin states for gate status indicators. */
   inputA?: number | string;
   inputB?: number | string;
@@ -111,14 +113,38 @@ export interface NodeData {
 
 /** Analog solver outputs for one component (subset of NodeData fields). */
 export interface AnalogOutputs {
-  current: number;
-  voltageDrop: number;
+  /** Amps. Left out, like the voltages, when it depends on a gate that nothing drives. */
+  current?: number;
+  voltageDrop?: number;
+  /** Volts to ground per terminal; a floating terminal is left out. */
+  voltages?: Record<string, number>;
+  /** Why the solver has no answer. The other fields then mean nothing. */
+  unsolved?: string;
+  /** On a transistor: why it is not known whether it conducts. */
+  undecided?: string;
+  /** Terminals, and 'current', that were left out because they depend on such a transistor. */
+  unsure?: string[];
   brightness?: number;
   simWarning?: string;
   region?: import('./pdk').OperatingRegion;
   vth?: number;
   cdf?: import('./pdk').CDFParameters;
 }
+
+/** Plain-data answer for one circuit: readings, or the reason there are none. */
+export type SolveReport =
+  | {
+      status: 'ok';
+      /** 0, 1, 'X' (conflict or unknown) or 'Z' (floating) per logic part. */
+      logic_values?: Record<string, number | string>;
+      /** Volts to ground per part and terminal; a floating terminal is left out. */
+      terminal_voltages?: Record<string, Record<string, number>>;
+      /** Amps through each analog part. */
+      currents?: Record<string, number>;
+      warnings?: string[];
+    }
+  | { status: 'not_supported'; reason: string }
+  | { status: 'error'; error: string };
 
 /** Electrical behavior of one configurable board pin (S3 pin stubs). */
 export type PinMode = 'hiz' | 'high' | 'low' | 'blink' | 'pwm';
@@ -138,30 +164,9 @@ export type DigiNode = Node<NodeData>;
 /** A ReactFlow edge (wire) in a DigiSim circuit. */
 export type DigiEdge = Edge;
 
-/** Schematic glyph keys understood by GateShell's SYMBOLS map. */
-export type GlyphType =
-  | 'and'
-  | 'or'
-  | 'not'
-  | 'nand'
-  | 'nor'
-  | 'xor'
-  | 'xnor';
-
-/** Which page the toolbox sidebar is showing (menu = section picker). */
-export type SidebarView = 'menu' | 'gates' | 'analog' | 'library' | 'vision';
-
-/** One entry in the sidebar gate palette. */
-export interface PaletteEntry {
-  type: string;
-  label: string;
-  glyph: GlyphType;
-  name: string;
-}
-
-/** Drag payload carried from a sidebar chip to the canvas drop handler. */
+/** Drag payload carried from the parts tray to the canvas drop handler. */
 export type CanvasDropPayload =
-  | { kind: 'palette'; type: string; label: string; subcircuitRef?: string }
+  | { kind: 'palette'; type: string; label: string; data?: Record<string, unknown> }
   | { kind: 'library'; component: LibraryComponent };
 
 /** Merge new fields into a node's data, keyed by node id. */
@@ -171,35 +176,6 @@ export type UpdateNodeData = (id: string, data: Partial<NodeData>) => void;
 // Component props (keep component prop interfaces here, not inline)
 // ---------------------------------------------------------------------------
 
-/** Props for the shared gate visual shell. */
-export interface GateShellProps {
-  type: GlyphType;
-  data: NodeData;
-  /** Number of input handles to render (1 for NOT, 2 for the rest). */
-  inputs?: number;
-}
-
-/** Props for the standalone palette glyph. */
-export interface GateGlyphProps {
-  type: GlyphType;
-  className?: string;
-}
-
-/** Props every gate node component receives from ReactFlow (only `data` is used). */
-export interface GateNodeProps {
-  data: NodeData;
-}
-
-/** Props for the clickable input (toggle-switch) node. */
-export interface InputNodeProps {
-  id: string;
-  data: NodeData;
-  updateNodeData: UpdateNodeData;
-}
-
-/** Props for the output (LED) node. */
-export type OutputNodeProps = Pick<NodeProps<NodeData>, 'data'>;
-
 /** Props for the hardware (library component) node. */
 export interface HardwareNodeProps {
   data: NodeData;
@@ -208,29 +184,6 @@ export interface HardwareNodeProps {
   updateNodeData?: UpdateNodeData;
   /** Persist an edited pin map to the shared library (community parts). */
   onPinsSaved?: (componentId: number, pins: LibraryPin[]) => void;
-}
-
-/** Where an analog terminal's handle sits on the node. */
-export type TerminalSide = 'left' | 'right' | 'top';
-
-/** One electrical terminal of an analog part. */
-export interface AnalogTerminal {
-  /** Electrical terminal name matched by the MNA solver ('anode', 'pos', …). */
-  terminal: string;
-  side: TerminalSide;
-}
-
-/** Props for the shared analog part shell (glyph + terminals + readout). */
-export interface AnalogShellProps {
-  data: NodeData;
-  glyph: ReactNode;
-  terminals: AnalogTerminal[];
-  /** Live measurement line under the label, e.g. '13.6 mA'. */
-  readout?: string;
-  /** Fires on glyph click (switch toggle). */
-  onGlyphClick?: () => void;
-  /** Parameter editor row (value inputs / sliders). */
-  children?: ReactNode;
 }
 
 /** Props for interactive analog part nodes (can edit their own params). */
@@ -244,16 +197,6 @@ export interface AnalogNodeProps {
 export interface SampleImagesProps {
   images: string[];
   onImageSelect: (url: string) => void;
-}
-
-/** Props for the floating multi-selection toolbar. */
-export interface SelectionToolbarProps {
-  selectedNodes: DigiNode[];
-  viewport: Viewport;
-  onDelete: () => void;
-  onDuplicate: () => void;
-  onPackage?: () => void;
-
 }
 
 /** Props for the full-screen camera capture modal. */
@@ -331,12 +274,15 @@ export interface YoloImageTransform {
 export interface AuthContextValue {
   user: AuthUser | null;
   loading: boolean;
-  /** True when browsing as an anonymous guest (cookie-backed guest session). */
+  /** True once it is known that nobody is signed in. */
   isGuest: boolean;
+  /** Whether the sign-in card is showing over the canvas. */
+  signInOpen: boolean;
+  openSignIn: () => void;
+  closeSignIn: () => void;
   login: (email: string, password: string) => Promise<void>;
   signup: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
-  continueAsGuest: () => Promise<void>;
 }
 
 // ---------------------------------------------------------------------------
@@ -353,6 +299,16 @@ export interface Circuit {
   outputIds: string[];
 }
 
+/** What the simulation says about one pin. A voltage is never turned into a 0 or 1. */
+export type Reading =
+  | { kind: 'level'; level: 0 | 1 }
+  | { kind: 'voltage'; volts: number }
+  /**
+   * 'floating': nothing drives it. 'undefined': it has no single answer, as when two outputs fight
+   * or a latch was never set. 'notSimulated': no solver can handle this part of the circuit.
+   */
+  | { kind: 'unknown'; why: 'floating' | 'undefined' | 'notSimulated' };
+
 /** A single column (input or output) in a truth table. */
 export interface TruthTableColumn {
   /** Source/output node id. */
@@ -362,8 +318,8 @@ export interface TruthTableColumn {
 
 /** One row: input value assignment → resulting output values. */
 export interface TruthTableRow {
-  inputs: number[];
-  outputs: number[];
+  inputs: (0 | 1)[];
+  outputs: Reading[];
 }
 
 /** A fully enumerated truth table for one circuit. */
@@ -398,35 +354,6 @@ export interface NetlistCircuit {
   text: string;
 }
 
-/** Clean, portable component entry for the JSON view. */
-export interface CircuitGraphComponent {
-  id: string;
-  type: string;
-  label: string;
-  x: number;
-  y: number;
-}
-
-/** Clean, portable connection entry for the JSON view. */
-export interface CircuitGraphConnection {
-  from: string;
-  to: string;
-  fromPort: string | null;
-  toPort: string | null;
-}
-
-/** Clean circuit graph (mirrors the backend components/connections shape). */
-export interface CircuitGraphJSON {
-  components: CircuitGraphComponent[];
-  connections: CircuitGraphConnection[];
-}
-
-/** Both JSON renderings of one circuit for the terminal's Clean/Raw toggle. */
-export interface CircuitGraphExport {
-  clean: CircuitGraphJSON;
-  raw: { nodes: DigiNode[]; edges: DigiEdge[] };
-}
-
 // ---------------------------------------------------------------------------
 // Netlist export / import (canonical JSON netlist format)
 // ---------------------------------------------------------------------------
@@ -439,6 +366,8 @@ export interface NetlistExportComponent {
   type: string;
   /** Human-readable label from the canvas. */
   label: string;
+  /** The part's value: volts, ohms and so on. Left out for parts without one. */
+  value?: number;
   /** Optional canvas position — honored on import, omitted on export. */
   x?: number;
   y?: number;
@@ -465,8 +394,9 @@ export interface NetlistExportJSON {
 export interface NetlistImportNode {
   /** Local key unique within the parse result, referenced by import edges. */
   key: string;
-  type: CircuitNodeType;
+  type: string;
   label: string;
+  value?: number;
   x: number;
   y: number;
 }
@@ -475,7 +405,8 @@ export interface NetlistImportNode {
 export interface NetlistImportEdge {
   sourceKey: string;
   targetKey: string;
-  targetHandle: 'a' | 'b' | null;
+  sourceHandle: string | null;
+  targetHandle: string | null;
 }
 
 /** Successfully parsed netlist ready to be placed on the canvas. */
@@ -497,40 +428,14 @@ export interface NetlistImportDialogProps {
 }
 
 // ---------------------------------------------------------------------------
-// Terminal + netlist panels
+// Netlist panel
 // ---------------------------------------------------------------------------
-
-/** What a terminal tab renders. */
-export type TerminalTabKind = 'truthTable' | 'json' | 'config';
-
-/** Clean vs raw JSON rendering in a JSON tab. */
-export type JsonViewMode = 'clean' | 'raw';
-
-/** One tab in the bottom terminal panel. */
-export interface TerminalTab {
-  id: string;
-  title: string;
-  kind: TerminalTabKind;
-  /** Circuit this tab targets; null for an unconfigured config tab. */
-  circuitId: string | null;
-  /** Auto tabs (2 per circuit) are not closable; user tabs are. */
-  closable: boolean;
-}
-
-/** Props for the bottom terminal panel. */
-export interface TerminalPanelProps {
-  nodes: DigiNode[];
-  edges: DigiEdge[];
-  open: boolean;
-  onClose: () => void;
-}
 
 /** Props for the right-hand netlist sidebar. */
 export interface NetlistPanelProps {
   nodes: DigiNode[];
   edges: DigiEdge[];
-  open: boolean;
-  onToggle: () => void;
+  onClose: () => void;
   /** Download the whole canvas as a canonical JSON netlist file. */
   onExport: () => void;
   /** Open the netlist import dialog. */
@@ -545,6 +450,8 @@ export interface NetlistPanelProps {
 export interface ProjectState {
   nodes: DigiNode[];
   edges: DigiEdge[];
+  /** Only in a stored circuit: the user's own elements it is built from, for another browser. */
+  elements?: CustomComponentDefinition[];
 }
 
 /** GET /projects/<id> response: folder metadata plus its saved circuit. */
@@ -556,7 +463,9 @@ export interface ProjectWithState extends ProjectFolder {
 export interface ProjectPatch {
   name?: string;
   description?: string;
+  /** A circuit save must name the revision it was based on. */
   state?: ProjectState;
+  revision?: number;
 }
 
 /** The folder currently open in the editor. */
@@ -566,12 +475,12 @@ export interface ActiveProject {
 }
 
 /** Autosave lifecycle shown in the navbar project chip. */
-export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
+export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error' | 'conflict';
 
 /** Typed client for the /projects endpoints (returned by useProjects). */
 export interface ProjectsApi {
   list: () => Promise<ProjectFolder[]>;
-  create: (name: string, description: string) => Promise<ProjectFolder>;
+  create: (name: string, description: string, state?: ProjectState) => Promise<ProjectFolder>;
   get: (id: number) => Promise<ProjectWithState>;
   /** keepalive lets the final flush survive page unload. */
   update: (id: number, patch: ProjectPatch, keepalive?: boolean) => Promise<ProjectFolder>;
@@ -583,6 +492,10 @@ export interface ProjectsModalProps {
   /** Folder currently open in the editor, to highlight its card. */
   activeProjectId: number | null;
   onOpenProject: (folder: ProjectFolder) => void;
+  /** Create a project and open it, starting empty or with what is on the canvas. */
+  onCreateProject: (name: string, description: string, keepCanvas: boolean) => Promise<void>;
+  onProjectRenamed: (folder: ProjectFolder) => void;
+  onProjectDeleted: (id: number) => void;
   onClose: () => void;
 }
 
@@ -606,13 +519,10 @@ export interface LibraryApi {
   search: (query: string) => Promise<LibrarySearchResult[]>;
   getComponent: (id: number) => Promise<LibraryComponentDetail>;
   createComponent: (canonicalName: string) => Promise<LibraryComponent>;
-  /** Replace a community component's pin map (canvas pin editor). */
+  /** Replace the pins of a component you created (canvas pin editor). */
   updatePins: (componentId: number, pins: LibraryPin[]) => Promise<LibraryComponent>;
-  enrollImage: (
-    componentId: number,
-    file: File,
-    consentShared: boolean
-  ) => Promise<EnrollResponse>;
+  enrollImage: (componentId: number, file: File) => Promise<EnrollResponse>;
+  removeImage: (imageId: number) => Promise<void>;
   /** URL for an enrolled image (cookie-authenticated <img> source). */
   imageUrl: (imageId: number) => string;
   listInventory: (folderId: number) => Promise<InventoryItem[]>;
@@ -633,46 +543,11 @@ export interface InventoryModalProps {
 }
 
 // ---------------------------------------------------------------------------
-// Photo recognition review (open-set recognition, R2)
+// Sign-in card
 // ---------------------------------------------------------------------------
-
-/** One confirmed photo detection ready to be placed as a hardware node. */
-export interface PhotoPlacement {
-  componentId: number;
-  /** Photo-pixel box, used to lay nodes out in the photo's arrangement. */
-  box: DetectBox;
-}
-
-/** Editable review state for one photo proposal. */
-export interface PhotoReviewRow {
-  proposal: DetectProposal;
-  keep: boolean;
-  /** Library component chosen in the dropdown (null = unidentified). */
-  componentId: number | null;
-  /** Enroll the crop as a reference image for the chosen component. */
-  teach: boolean;
-}
-
-/** Props for the photo-detection review dialog. */
-export interface PhotoReviewProps {
-  result: DetectV2PhotoResponse;
-  libraryApi: LibraryApi;
-  onConfirm: (placements: PhotoPlacement[]) => void;
-  onCancel: () => void;
-}
 
 /** Login form mode. */
 export type LoginMode = 'login' | 'signup';
-
-/** Props for the login page's floating-label input field. */
-export interface GlassFieldProps {
-  id: string;
-  type: string;
-  label: string;
-  value: string;
-  onChange: (event: ChangeEvent<HTMLInputElement>) => void;
-  autoComplete: string;
-}
 
 // ---------------------------------------------------------------------------
 // SPICE Netlister & Non-Linear Solver (Checkpoint 3)
@@ -695,174 +570,23 @@ export interface SpiceOutputs extends AnalogOutputs {
   powerMw?: number;
 }
 
-/** Props for the Falstad green-dot current flow canvas overlay. */
-export interface FalstadFlowOverlayProps {
-  nodes: DigiNode[];
-  edges: DigiEdge[];
-  simOutputs?: Map<string, AnalogOutputs | SpiceOutputs>;
-}
-
 // ---------------------------------------------------------------------------
-// DigiCopilot AI HUD & 3D PCB View (Checkpoint 4)
+// Examples
 // ---------------------------------------------------------------------------
 
-/** DigiCopilot active HUD tab. */
-export type DigiCopilotTab = 'synthesis' | 'routing' | 'optimizer' | 'pvt';
-
-/** Process, Voltage, Temperature corner parameter set. */
-export interface PvtCorner {
-  corner: 'TT' | 'SS' | 'FF';
-  voltageFactor: number;
-  tempCelsius: number;
-}
-
-/** Single PVT check evaluation result. */
-export interface PvtCheckResult {
-  cornerName: string;
-  vthN: number;
-  vthP: number;
-  delayPs: number;
-  powerMw: number;
-  passed: boolean;
-  details: string;
-}
-
-/** W/L Ratio optimization input targets. */
-export interface WlOptimizationTarget {
-  vdd: number;
-  targetVout: number;
-  targetGain: number;
-  channelLengthNm: number;
-}
-
-/** W/L Ratio optimization computed results. */
-export interface WlOptimizationResult {
-  wpNm: number;
-  wnNm: number;
-  ratio: number;
-  predictedGain: number;
-  predictedVthSymmetry: number;
-  predictedDelayPs: number;
-}
-
-/** Props for the DigiCopilot HUD panel. */
-export interface DigiCopilotPanelProps {
-  nodes: DigiNode[];
-  open: boolean;
-  onClose: () => void;
-  /** Replace the canvas with a synthesized schematic; returns false when the replace was declined. */
-  onApplySchematic?: (nodes: DigiNode[], edges: DigiEdge[]) => boolean;
-  /** Move the current nodes into a new layout; returns false when the move was refused. */
-  onArrangeNodes?: (nodes: DigiNode[]) => boolean;
-}
-
-/** 3D PCB layer visibility options. */
-export interface Pcb3DLayerVisibility {
-  topCopper: boolean;
-  bottomCopper: boolean;
-  silkscreen: boolean;
-  substrate: boolean;
-  components3D: boolean;
-}
-
-/** Props for the WebGL 3D PCB Viewer component. */
-export interface Pcb3DViewerProps {
-  nodes: DigiNode[];
-  edges: DigiEdge[];
-  open: boolean;
-  onClose: () => void;
-}
-
-// ---------------------------------------------------------------------------
-// Circuit Gallery Showcase & Interactive Onboarding Tour (UX)
-// ---------------------------------------------------------------------------
-
-/** Sample circuit categories in the Showcase gallery. */
-export type SampleCircuitCategory = 'all' | 'cmos' | 'analog' | 'digital' | 'rf';
-
-/** Difficulty level badge for sample circuits. */
-export type SampleCircuitDifficulty = 'Beginner' | 'Intermediate' | 'Advanced';
-
-/** Specification stats for a sample circuit card. */
-export interface SampleCircuitStats {
-  nodes: number;
-  edges: number;
-  speed?: string;
-  power?: string;
-  gain?: string;
-  bandwidth?: string;
-}
-
-/** Pre-configured, 1-click playable sample circuit definition. */
+/** A ready circuit to start from. */
 export interface SampleCircuit {
   id: string;
   title: string;
-  subtitle: string;
+  /** One sentence on what it does. */
   description: string;
-  techNode: import('./pdk').TechNode | string;
-  category: SampleCircuitCategory;
-  difficulty: SampleCircuitDifficulty;
-  badgeColor: string;
-  icon: string;
-  stats: SampleCircuitStats;
-  features: string[];
   nodes: DigiNode[];
   edges: DigiEdge[];
-}
-
-/** Props for the Circuit Gallery Showcase modal dialog. */
-export interface CircuitGalleryModalProps {
-  open: boolean;
-  onClose: () => void;
-  onLoadCircuit: (circuit: SampleCircuit) => void;
-}
-
-/** Definition for one onboarding spotlight tour step. */
-export interface TourStep {
-  step: number;
-  title: string;
-  tag: string;
-  description: string;
-  highlights: string[];
-  icon: string;
-  previewType: 'palette' | 'mosfet' | 'falstad' | 'copilot' | 'pcb3d';
-}
-
-/** Props for the 60-second interactive guided onboarding tour modal. */
-export interface InteractiveTourModalProps {
-  open: boolean;
-  onClose: () => void;
-  onOpenGallery?: () => void;
 }
 
 // ---------------------------------------------------------------------------
 // Live Probing & Interactive Diagnostics
 // ---------------------------------------------------------------------------
-
-/** Probed electrical readings extracted from a wire or node terminal. */
-export interface ProbedElectricalState {
-  targetType: 'wire' | 'terminal' | 'node';
-  targetId: string;
-  label: string;
-  subLabel?: string;
-  voltage: number;
-  current: number;
-  logicState: '0' | '1' | 'X' | 'Z';
-  operatingRegion?: import('./pdk').OperatingRegion;
-  history: number[];
-  vdd?: number;
-  resistance?: number;
-  simWarning?: string;
-}
-
-/** Props for the Interactive Probe Tooltip component. */
-export interface InteractiveProbeTooltipProps {
-  nodes: DigiNode[];
-  edges: DigiEdge[];
-  simOutputs?: Map<string, AnalogOutputs | SpiceOutputs>;
-  vdd?: number;
-  visible?: boolean;
-}
 
 /** Transistor operating region counts summary. */
 export interface TransistorRegionSummary {
@@ -874,25 +598,44 @@ export interface TransistorRegionSummary {
 /** Diagnostic issue detected by the Circuit Health monitor. */
 export interface CircuitHealthIssue {
   id: string;
-  type: 'floating_node' | 'floating_input' | 'untied_bulk' | 'overcurrent';
+  type: 'floating_node' | 'floating_input' | 'untied_bulk' | 'overcurrent' | 'driver_conflict' | 'missing_element';
   message: string;
   nodeId?: string;
   handleId?: string;
   edgeId?: string;
 }
 
+/** What can lie on the right of the canvas, one at a time. */
+export type SheetName = 'table' | 'problems';
+
 /** Props for the Circuit Health & Convergence Diagnostic Ribbon. */
 export interface CircuitHealthBarProps {
   nodes: DigiNode[];
   edges: DigiEdge[];
   onAutoFix?: (fixedNodes: DigiNode[], fixedEdges: DigiEdge[]) => void;
-  fps?: number;
-  solverMode?: string;
-  convergenceState?: 'converged' | 'stepping' | 'unconverged';
-  iterationCount?: number;
+  /** True while the simulation is stopped. */
+  paused?: boolean;
+  /** Megahertz of the fastest clock in the circuit, which is shown in slow motion. */
+  fastestClock?: number;
+  /** What lies on the right of the canvas. */
+  openSheet?: SheetName;
+  onToggleSheet?: (name: SheetName) => void;
 }
 
+/** State inside a placed element, by the id of the part that holds it. */
+export type ElementMemory = Record<string, Pick<NodeData, 'value' | 'memory'>>;
 
+/** A connection of a user's element. Its id is that of the symbol inside that it stands for. */
+export interface ElementPin {
+  id: string;
+  label: string;
+  type: 'INPUT' | 'OUTPUT' | 'BIDIRECTIONAL';
+  side: 'LEFT' | 'RIGHT' | 'TOP' | 'BOTTOM';
+  bitWidth?: number;
+}
+
+/** Outline of an element's symbol. */
+export type ElementShape = 'RECTANGLE' | 'DIP_CHIP' | 'TRIANGLE';
 
 /** Definition for user-created custom hierarchical components. */
 export interface CustomComponentDefinition {
@@ -900,18 +643,14 @@ export interface CustomComponentDefinition {
   name: string;
   description?: string;
   category: string;
-  pins: {
-    id: string;
-    label: string;
-    type: 'INPUT' | 'OUTPUT' | 'BIDIRECTIONAL';
-    side: 'LEFT' | 'RIGHT' | 'TOP' | 'BOTTOM';
-    bitWidth?: number;
-  }[];
+  pins: ElementPin[];
   subcircuit: {
     nodes: DigiNode[];
     edges: DigiEdge[];
   };
-  symbolShape?: 'RECTANGLE' | 'DIP_CHIP' | 'QFP' | 'GATE_CUSTOM';
+  symbolShape?: ElementShape;
+  /** Taken out of My Library, but kept because circuits may still use it. */
+  deleted?: boolean;
   createdAt: string;
   updatedAt: string;
 }

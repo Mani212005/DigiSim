@@ -7,7 +7,7 @@ import { generateNetlistFromDetections } from './netlistGenerator';
 import type { YoloDetection, YoloNodeType } from '../../types';
 
 describe('netlistGenerator', () => {
-  it('converts YOLO detections into ReactFlow nodes and connecting edges', () => {
+  it('places detected gates without inventing the wires between them', () => {
     const mockDetections: YoloDetection[] = [
       {
         className: 'SWITCH',
@@ -58,10 +58,7 @@ describe('netlistGenerator', () => {
     expect(nodes[1].data.subcircuitRef).toBe('std-and');
     expect(nodes[2].type).toBe('output');
 
-    expect(edges.length).toBeGreaterThan(0);
-    expect(edges[0].source).toBe(nodes[0].id);
-    expect(edges[0].target).toBe(nodes[1].id);
-    expect(edges[0].targetHandle).toBe('t:a');
+    expect(edges).toEqual([]);
   });
 
   it('places transistor and supply symbols and skips junctions and guessed wires', () => {

@@ -1,9 +1,8 @@
 /**
  * @file InventoryModal.tsx
- * @description Project inventory (parts list) modal — the enrollment surface of
- * open-set recognition. Rows bind to shared-library components via fuzzy search;
- * each bound row can enroll reference images (quality feedback + community-share
- * consent). Unbound rows can create a community library entry in one click.
+ * @description Project inventory (parts list) modal. Rows bind to library
+ * components via fuzzy search; each bound row can hold private reference photos,
+ * with quality feedback. Unbound rows can become your own library entry in one click.
  * Circuit state stays in App; this modal only manages inventory + library data.
  */
 
@@ -16,26 +15,24 @@ import type {
   LibraryComponentDetail,
   LibrarySearchResult,
 } from '../types';
+import { Dialog } from '../ui/Dialog';
+import { Icon } from '../ui/Icon';
 import './InventoryModal.css';
 
 /** Human-readable chip text for an enrollment warning token. */
 const WARNING_TEXT: Record<string, string> = {
-  blurry: '⚠ blurry — retake if possible',
-  too_dark: '⚠ too dark',
-  too_bright: '⚠ overexposed',
-  embedding_unavailable: '⚠ stored without embedding (model offline)',
+  blurry: 'It is blurred. Take it again if you can.',
+  too_dark: 'It is too dark.',
+  too_bright: 'It is too bright.',
 };
 
 /**
  * Render one enrollment warning as user-facing text.
  * @param warning - Warning token from the backend
- * @returns Chip label
+ * @returns Words for the note
  */
 function warningLabel(warning: string): string {
-  if (warning.startsWith('near_duplicate_of_')) {
-    return '⚠ near-duplicate of an existing reference';
-  }
-  return WARNING_TEXT[warning] ?? `⚠ ${warning}`;
+  return WARNING_TEXT[warning] ?? warning;
 }
 
 /**
@@ -66,7 +63,6 @@ function InventoryModal({
   // Enrollment strip.
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [detail, setDetail] = useState<LibraryComponentDetail | null>(null);
-  const [consent, setConsent] = useState(true);
   const [enrollBusy, setEnrollBusy] = useState(false);
   const [lastEnroll, setLastEnroll] = useState<EnrollResponse | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -164,7 +160,7 @@ function InventoryModal({
   };
 
   /**
-   * Create a community library entry for an unbound row and bind it.
+   * Create the user's own library entry for an unbound row and bind it.
    * @param item - Unbound inventory row
    */
   const createAndBind = async (item: InventoryItem): Promise<void> => {
@@ -194,7 +190,7 @@ function InventoryModal({
     setEnrollBusy(true);
     setLastEnroll(null);
     try {
-      const result = await api.enrollImage(detail.id, file, consent);
+      const result = await api.enrollImage(detail.id, file);
       setLastEnroll(result);
       setDetail(await api.getComponent(detail.id));
       setError(null);
@@ -205,224 +201,140 @@ function InventoryModal({
     }
   };
 
-  const expandedItem = items.find((i) => i.id === expandedId) ?? null;
+  /**
+   * Delete one reference photo.
+   * @param imageId - Photo to delete
+   */
+  const removePhoto = async (imageId: number): Promise<void> => {
+    if (!detail) return;
+    try {
+      await api.removeImage(imageId);
+      setLastEnroll(null);
+      setDetail(await api.getComponent(detail.id));
+      setError(null);
+    } catch (err) {
+      fail(err);
+    }
+  };
+
+  /** The photos of a part, below its row. */
+  const photos = (item: InventoryItem): React.ReactElement => {
+    if (item.library_component_id === null) {
+      return (
+        <div className="stock__photos">
+          <p>“{item.name_raw}” is not in the library yet. Make your own entry to keep photos of it.</p>
+          <button type="button" className="dialog__button" onClick={() => createAndBind(item)}>
+            Create library entry
+          </button>
+        </div>
+      );
+    }
+    if (detail === null) return <div className="stock__photos"><p>Loading photos</p></div>;
+    return (
+      <div className="stock__photos">
+        {detail.images.length === 0 && <p>No photos yet. You can keep up to 20 in your account.</p>}
+        {detail.images.map((image) => (
+          <div key={image.id} className="stock__photo">
+            <img src={api.imageUrl(image.id)} alt={`${detail.canonical_name} reference`} crossOrigin="use-credentials" />
+            <button type="button" className="dialog__icon" aria-label={`Remove this photo of ${detail.canonical_name}`} onClick={() => removePhoto(image.id)}>
+              <Icon name="close" size={14} />
+            </button>
+          </div>
+        ))}
+        <button type="button" className="dialog__button" disabled={enrollBusy} onClick={() => fileInputRef.current?.click()}>
+          <Icon name="camera" />
+          {enrollBusy ? 'Adding' : 'Add photo'}
+        </button>
+        {lastEnroll && <p role="status">{['Photo added.', ...lastEnroll.warnings.map(warningLabel)].join(' ')}</p>}
+      </div>
+    );
+  };
 
   return (
-    <div className="review-backdrop" role="dialog" aria-label="Project inventory">
-      <div className="review-card inventory-card">
-        <div className="inventory-head">
-          <h2>
-            Inventory <span className="inventory-head__project">— {projectName}</span>
-          </h2>
-          <button className="projects-close" aria-label="Close inventory" onClick={onClose}>
-            ✕
-          </button>
-        </div>
-        <p className="review-sub">
-          List this project&apos;s parts, bind them to the shared library, and add
-          reference photos so detection can recognize them in your circuit images.
-        </p>
-
-        <div className="inventory-add">
+    <Dialog title={`Inventory of ${projectName}`} size="wide" isForm onClose={onClose}>
+      <form
+        className="stock__new"
+        onSubmit={(event) => {
+          event.preventDefault();
+          addItem();
+        }}
+      >
+        <input className="dialog__input" placeholder="U1" value={designator} maxLength={24} aria-label="Designator" onChange={(e) => setDesignator(e.target.value)} />
+        <div className="stock__name">
           <input
-            className="inv-input inv-input--des"
-            placeholder="U1"
-            value={designator}
-            maxLength={24}
-            aria-label="Designator"
-            onChange={(e) => setDesignator(e.target.value)}
+            className="dialog__input"
+            placeholder="Name of the part, such as esp32"
+            value={name}
+            maxLength={120}
+            aria-label="Component name"
+            onChange={(e) => {
+              setName(e.target.value);
+              setBoundId(null);
+            }}
+            onFocus={() => results.length > 0 && setSearchOpen(true)}
+            onKeyDown={(e) => {
+              if (e.key !== 'Escape' || !searchOpen) return;
+              // It closes the list, not the window.
+              e.stopPropagation();
+              setSearchOpen(false);
+            }}
           />
-          <div className="inv-name-wrap">
-            <input
-              className="inv-input inv-input--name"
-              placeholder="Component name — try “esp32”…"
-              value={name}
-              maxLength={120}
-              aria-label="Component name"
-              onChange={(e) => {
-                setName(e.target.value);
-                setBoundId(null);
-              }}
-              onFocus={() => results.length > 0 && setSearchOpen(true)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') addItem();
-                if (e.key === 'Escape') setSearchOpen(false);
-              }}
-            />
-            {boundId !== null && <span className="inv-bound-badge">library ✓</span>}
-            {searchOpen && results.length > 0 && (
-              <ul className="inv-search-results" role="listbox">
-                {results.map((hit) => (
-                  <li key={hit.id}>
-                    <button
-                      onClick={() => {
-                        setName(hit.canonical_name);
-                        setBoundId(hit.id);
-                        setSearchOpen(false);
-                      }}
-                    >
-                      <span className="inv-hit-name">
-                        {hit.canonical_name}
-                        {hit.verified && <span className="inv-hit-verified"> ✓</span>}
-                      </span>
-                      <span className="inv-hit-meta">
-                        {hit.category} · {hit.image_count ?? 0} refs
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-          <input
-            className="inv-input inv-input--qty"
-            type="number"
-            min={1}
-            max={999}
-            value={qty}
-            aria-label="Quantity"
-            onChange={(e) => setQty(e.target.value)}
-          />
-          <input
-            className="inv-input inv-input--value"
-            placeholder="220Ω"
-            value={value}
-            maxLength={64}
-            aria-label="Value"
-            onChange={(e) => setValue(e.target.value)}
-          />
-          <button className="review-confirm inv-add-btn" disabled={!name.trim()} onClick={addItem}>
-            Add
-          </button>
-        </div>
-
-        {error && (
-          <p className="projects-error" role="alert">
-            {error}
-          </p>
-        )}
-
-        <div className="inventory-list">
-          {loading ? (
-            <p className="projects-empty">Loading inventory…</p>
-          ) : items.length === 0 ? (
-            <p className="projects-empty">
-              No parts yet — add each component of this build above (e.g. “U1 · ESP32
-              DevKit V1 · 1”).
-            </p>
-          ) : (
-            items.map((item) => (
-              <React.Fragment key={item.id}>
-                <div className={`inv-row${expandedId === item.id ? ' inv-row--open' : ''}`}>
-                  <span className="inv-row__des">{item.designator || '—'}</span>
-                  <span className="inv-row__name">
-                    {item.name_raw}
-                    {item.library_component_id !== null && (
-                      <span className="inv-bound-badge">library ✓</span>
-                    )}
-                  </span>
-                  <span className="inv-row__qty">×{item.qty}</span>
-                  <span className="inv-row__value">{item.value}</span>
-                  <div className="inv-row__actions">
-                    <button
-                      title="Reference images"
-                      aria-label={`Reference images for ${item.name_raw}`}
-                      onClick={() => toggleEnroll(item)}
-                    >
-                      📷
-                    </button>
-                    <button
-                      title="Remove"
-                      aria-label={`Remove ${item.name_raw}`}
-                      onClick={() => removeItem(item)}
-                    >
-                      ✕
-                    </button>
-                  </div>
-                </div>
-
-                {expandedId === item.id && expandedItem && (
-                  <div className="inv-enroll">
-                    {item.library_component_id === null ? (
-                      <div className="inv-enroll__create">
-                        <p>
-                          “{item.name_raw}” isn&apos;t in the library yet. Create a
-                          community entry to attach reference photos.
-                        </p>
-                        <button className="review-confirm" onClick={() => createAndBind(item)}>
-                          Create library entry
-                        </button>
-                      </div>
-                    ) : detail === null ? (
-                      <p className="projects-empty">Loading references…</p>
-                    ) : (
-                      <>
-                        <div className="inv-enroll__gallery">
-                          {detail.images.length === 0 && (
-                            <p className="inv-enroll__hint">
-                              No reference photos yet — add 2–3 views (top, angled,
-                              in-circuit) so detection can identify this part.
-                            </p>
-                          )}
-                          {detail.images.map((image) => (
-                            <img
-                              key={image.id}
-                              className="inv-thumb"
-                              src={api.imageUrl(image.id)}
-                              alt={`${detail.canonical_name} reference`}
-                              crossOrigin="use-credentials"
-                            />
-                          ))}
-                        </div>
-                        <div className="inv-enroll__controls">
-                          <button
-                            className="netlist-import-filebtn"
-                            disabled={enrollBusy}
-                            onClick={() => fileInputRef.current?.click()}
-                          >
-                            {enrollBusy ? 'Enrolling…' : '+ Add reference photo'}
-                          </button>
-                          <label className="inv-consent">
-                            <input
-                              type="checkbox"
-                              checked={consent}
-                              onChange={(e) => setConsent(e.target.checked)}
-                            />
-                            Share with the community library
-                          </label>
-                        </div>
-                        {lastEnroll && (
-                          <div className="inv-enroll__report">
-                            <span className="inv-chip inv-chip--ok">
-                              ✓ enrolled ({lastEnroll.image.quality.width}×
-                              {lastEnroll.image.quality.height})
-                            </span>
-                            {lastEnroll.warnings.map((warning) => (
-                              <span key={warning} className="inv-chip inv-chip--warn">
-                                {warningLabel(warning)}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                      </>
-                    )}
-                  </div>
-                )}
-              </React.Fragment>
-            ))
+          {boundId !== null && <span className="stock__known"><Icon name="check" size={13} />In the library</span>}
+          {searchOpen && results.length > 0 && (
+            <ul className="stock__found" role="listbox">
+              {results.map((hit) => (
+                <li key={hit.id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setName(hit.canonical_name);
+                      setBoundId(hit.id);
+                      setSearchOpen(false);
+                    }}
+                  >
+                    <strong>{hit.canonical_name}</strong>
+                    {hit.verified && <Icon name="check" size={13} label="Checked" />}
+                    <span>{hit.category}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
           )}
         </div>
+        <input className="dialog__input" type="number" min={1} max={999} value={qty} aria-label="Quantity" onChange={(e) => setQty(e.target.value)} />
+        <input className="dialog__input" placeholder="220 Ω" value={value} maxLength={64} aria-label="Value" onChange={(e) => setValue(e.target.value)} />
+        <button type="submit" className="dialog__button dialog__button--main" disabled={!name.trim()}>
+          Add
+        </button>
+      </form>
 
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/*"
-          className="hidden-file-input"
-          aria-label="Reference image file"
-          onChange={onEnrollFile}
-        />
-      </div>
-    </div>
+      {error && <p className="dialog__problem stock__problem" role="alert">{error}</p>}
+
+      <ul className="dialog__body stock">
+        {loading && <li><p>Loading the parts</p></li>}
+        {!loading && !error && items.length === 0 && (
+          <li><p>No parts yet. List what this project is built from, and keep photos of the parts. Only you can see your photos.</p></li>
+        )}
+        {items.map((item) => (
+          <li key={item.id} className={expandedId === item.id ? 'is-open' : undefined}>
+            <div className="stock__row">
+              <span className="stock__mark">{item.designator}</span>
+              <strong>{item.name_raw}</strong>
+              <span>{item.value}</span>
+              <span className="stock__count">{item.qty}</span>
+              <button type="button" className="dialog__icon" title="Photos" aria-expanded={expandedId === item.id} aria-label={`Reference images for ${item.name_raw}`} onClick={() => toggleEnroll(item)}>
+                <Icon name="camera" />
+              </button>
+              <button type="button" className="dialog__icon" title="Remove" aria-label={`Remove ${item.name_raw}`} onClick={() => removeItem(item)}>
+                <Icon name="trash" />
+              </button>
+            </div>
+            {expandedId === item.id && photos(item)}
+          </li>
+        ))}
+      </ul>
+      <input ref={fileInputRef} type="file" accept="image/*" className="hidden-file-input" aria-label="Reference image file" tabIndex={-1} onChange={onEnrollFile} />
+    </Dialog>
   );
 }
 

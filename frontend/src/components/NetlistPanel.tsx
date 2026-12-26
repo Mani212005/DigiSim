@@ -1,223 +1,114 @@
 /**
  * @file NetlistPanel.tsx
- * @description Right-hand sidebar that shows a live netlist (component + connection
- * list) for every runnable circuit on the canvas, plus Export/Import for the
- * canonical JSON netlist. Collapsible like the left toolbox: hovering the ⌗
- * reveal button peeks the panel as an overlay, clicking pins it open, and the
- * header button closes it again. The left edge is drag-resizable.
+ * @description The parts of the circuit and what connects them, as text, beside the canvas. The left
+ * edge can be dragged to make it wider.
  */
 
 import React, { useMemo, useRef, useState } from 'react';
-import { buildNetlist, findCircuits } from '../logic/circuitAnalysis';
+import { buildAllNetlists } from '../logic/circuitAnalysis';
+import { sameCircuitInputs, sameLogicNode } from '../logic/circuitCompare';
+import { libraryVersion } from '../logic/library/personalLibrary';
+import { exportNetlist } from '../logic/netlistIO';
 import { generateSpiceNetlist, generateSpectreNetlist } from '../logic/simulation/netlistSpice';
-import type { NetlistPanelProps } from '../types';
+import type { DigiEdge, DigiNode, NetlistPanelProps } from '../types';
+import { Icon } from '../ui/Icon';
+import '../ui/sidePanel.css';
 import './NetlistPanel.css';
 
+type Format = 'logic' | 'json' | 'spice' | 'spectre';
+const FORMATS: [Format, string][] = [['logic', 'Circuits'], ['json', 'JSON'], ['spice', 'SPICE'], ['spectre', 'Spectre']];
+const WIDTH = { least: 260, usual: 340, most: 520 };
+
+interface Listing {
+  name: string;
+  text: string;
+}
+
+const LISTINGS: Record<Format, (nodes: DigiNode[], edges: DigiEdge[]) => Listing[]> = {
+  logic: buildAllNetlists,
+  json: (nodes, edges) => [{ name: 'The file that Export writes', text: JSON.stringify(exportNetlist(nodes, edges, 'digisim-circuit'), null, 2) }],
+  spice: (nodes, edges) => [{ name: 'SPICE netlist', text: generateSpiceNetlist(nodes, edges) }],
+  spectre: (nodes, edges) => [{ name: 'Spectre netlist', text: generateSpectreNetlist(nodes, edges) }],
+};
+
+/** The text of the circuit. A part that only moved does not count as a change, except in the JSON, which has the places. */
+function useListings(nodes: DigiNode[], edges: DigiEdge[], format: Format): Listing[] {
+  const version = libraryVersion();
+  const last = useRef<{ nodes: DigiNode[]; edges: DigiEdge[]; format: Format; version: number; listings: Listing[] }>(undefined);
+  return useMemo(() => {
+    const before = last.current;
+    const isSame = format !== 'json' && before?.format === format && before.version === version && sameCircuitInputs(before.nodes, nodes, before.edges, edges, format === 'logic' ? sameLogicNode : undefined);
+    if (before && isSame) return before.listings;
+    const listings = LISTINGS[format](nodes, edges);
+    last.current = { nodes, edges, format, version, listings };
+    return listings;
+  }, [nodes, edges, format, version]);
+}
+
 /**
- * Netlist sidebar.
- * @param props - Live nodes/edges, pinned-open state, toggle, and export/import handlers
- * @returns Rendered netlist panel (reveal button, overlay peek, or pinned column)
+ * The panel.
+ * @param props - The circuit, and what its buttons do
  */
-function NetlistPanel({
-  nodes,
-  edges,
-  open,
-  onToggle,
-  onExport,
-  onImportOpen,
-}: NetlistPanelProps): React.ReactElement {
-  const [peek, setPeek] = useState(false);
-  const [width, setWidth] = useState(300);
-  const [format, setFormat] = useState<'logic' | 'spice' | 'spectre'>('logic');
-  const peekTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+function NetlistPanel({ nodes, edges, onClose, onExport, onImportOpen }: NetlistPanelProps): React.ReactElement {
+  const [width, setWidth] = useState(WIDTH.usual);
+  const [format, setFormat] = useState<Format>('logic');
+  const listings = useListings(nodes, edges, format);
 
-  const spiceText = useMemo(() => generateSpiceNetlist(nodes, edges), [nodes, edges]);
-  const spectreText = useMemo(() => generateSpectreNetlist(nodes, edges), [nodes, edges]);
-
-  const netlists = useMemo(() => {
-    const circuits = findCircuits(nodes, edges);
-    return circuits.map((c) => buildNetlist(c, nodes, edges));
-  }, [nodes, edges]);
-
-
-  /** Keep the hover peek open (cancel any scheduled close). */
-  const holdPeek = (): void => {
-    if (peekTimer.current) clearTimeout(peekTimer.current);
-    setPeek(true);
-  };
-
-  /** Schedule the hover peek to close shortly after mouse-out. */
-  const releasePeek = (): void => {
-    if (peekTimer.current) clearTimeout(peekTimer.current);
-    peekTimer.current = setTimeout(() => setPeek(false), 260);
-  };
-
-  /**
-   * Drag the panel's left edge to resize it.
-   * @param event - Mouse-down on the resize handle
-   */
-  const startResize = (event: React.MouseEvent): void => {
-    event.preventDefault();
-    const startX = event.clientX;
-    const startWidth = width;
-    // One width update per animation frame — per-mousemove updates make
-    // ReactFlow's ResizeObserver loop and trip the CRA dev-error overlay.
+  const resize = ({ currentTarget, clientX, pointerId }: React.PointerEvent): void => {
+    const edge = currentTarget as HTMLElement;
+    edge.setPointerCapture(pointerId);
+    // One step per frame: more would make the canvas measure itself in a loop.
     let frame = 0;
-    const onMove = (move: MouseEvent): void => {
-      if (frame) return;
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        setWidth(Math.min(520, Math.max(220, startWidth - (move.clientX - startX))));
-      });
+    const onMove = ({ clientX: x }: PointerEvent): void => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => setWidth(Math.min(WIDTH.most, Math.max(WIDTH.least, width + clientX - x))));
     };
-    const onUp = (): void => {
-      if (frame) cancelAnimationFrame(frame);
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
-    };
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
+    edge.addEventListener('pointermove', onMove);
+    edge.addEventListener('lostpointercapture', () => edge.removeEventListener('pointermove', onMove), { once: true });
   };
-
-  const visible = open || peek;
 
   return (
-    <>
-      {!open && (
-        <button
-          className="netlist-reveal-btn"
-          aria-label="Show netlist"
-          title="Netlist — hover to peek, click to pin"
-          onMouseEnter={holdPeek}
-          onMouseLeave={releasePeek}
-          onClick={() => {
-            setPeek(false);
-            onToggle();
-          }}
-        >
-          ⌗
+    <section className="side-panel netlist" aria-label="Netlist" style={{ '--netlist-width': `${width}px` } as React.CSSProperties}>
+      <div className="netlist__edge" aria-hidden="true" onPointerDown={resize} />
+      <header className="side-panel__head">
+        <h2>Netlist</h2>
+        <button type="button" title="Put a JSON netlist on the canvas, from a file or pasted" onClick={onImportOpen}>Import</button>
+        <button type="button" title="Download the circuit as a JSON netlist" onClick={onExport}>Export</button>
+        <button type="button" className="side-panel__close" aria-label="Hide netlist" onClick={onClose}>
+          <Icon name="close" size={16} />
         </button>
-      )}
-      {open && (
-        <div className="panel-resizer" aria-hidden="true" onMouseDown={startResize} />
-      )}
-      {visible && (
-        <div
-          className={`netlist-panel${!open ? ' netlist-panel--peek' : ''}`}
-          style={{ '--netlist-w': `${width}px` } as React.CSSProperties}
-          onMouseEnter={!open ? holdPeek : undefined}
-          onMouseLeave={!open ? releasePeek : undefined}
-        >
-          <div className="netlist-head">
-            <span className="netlist-head__title">Netlist</span>
-            <div className="netlist-head__actions">
-              <button
-                className="netlist-io-btn"
-                title="Download the canvas as a JSON netlist"
-                onClick={onExport}
-              >
-                ⬇ Export
+      </header>
+      <div className="side-panel__views" role="group" aria-label="Format">
+        {FORMATS.map(([name, words]) => (
+          <button key={name} type="button" aria-pressed={format === name} onClick={() => setFormat(name)}>{words}</button>
+        ))}
+      </div>
+      <div className="netlist__body">
+        {listings.length === 0 && <p>Wire an input to an output to see what connects them.</p>}
+        {listings.map(({ name, text }) => (
+          <section key={name}>
+            <header>
+              <h3>{name}</h3>
+              <button type="button" aria-label={`Copy ${name}`} onClick={() => navigator.clipboard?.writeText(text)}>
+                <Icon name="copy" size={14} />
+                Copy
               </button>
-              <button
-                className="netlist-io-btn"
-                title="Import a JSON netlist onto the canvas"
-                onClick={onImportOpen}
-              >
-                ⬆ Import
-              </button>
-              <button
-                className="netlist-collapse-btn"
-                aria-label={open ? 'Hide netlist' : 'Pin netlist open'}
-                title={open ? 'Close — hover ⌗ to peek' : 'Pin open'}
-                onClick={() => {
-                  setPeek(false);
-                  onToggle();
-                }}
-              >
-                {open ? '»' : '⊙'}
-              </button>
-            </div>
-          </div>
-
-          <div className="netlist-tabs" style={{ display: 'flex', gap: 4, padding: '6px 12px', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
-            <button
-              className={`netlist-tab-btn${format === 'logic' ? ' active' : ''}`}
-              onClick={() => setFormat('logic')}
-              style={{ flex: 1, padding: '4px 6px', background: format === 'logic' ? 'rgba(74,222,128,0.15)' : 'transparent', border: '1px solid rgba(255,255,255,0.1)', color: format === 'logic' ? '#4ade80' : '#94a3b8', borderRadius: 4, fontSize: '0.75rem', cursor: 'pointer' }}
-            >
-              JSON
-            </button>
-            <button
-              className={`netlist-tab-btn${format === 'spice' ? ' active' : ''}`}
-              onClick={() => setFormat('spice')}
-              style={{ flex: 1, padding: '4px 6px', background: format === 'spice' ? 'rgba(74,222,128,0.15)' : 'transparent', border: '1px solid rgba(255,255,255,0.1)', color: format === 'spice' ? '#4ade80' : '#94a3b8', borderRadius: 4, fontSize: '0.75rem', cursor: 'pointer' }}
-            >
-              SPICE .cir
-            </button>
-            <button
-              className={`netlist-tab-btn${format === 'spectre' ? ' active' : ''}`}
-              onClick={() => setFormat('spectre')}
-              style={{ flex: 1, padding: '4px 6px', background: format === 'spectre' ? 'rgba(74,222,128,0.15)' : 'transparent', border: '1px solid rgba(255,255,255,0.1)', color: format === 'spectre' ? '#4ade80' : '#94a3b8', borderRadius: 4, fontSize: '0.75rem', cursor: 'pointer' }}
-            >
-              Spectre
-            </button>
-          </div>
-
-          <div className="netlist-body">
-            {format === 'spice' ? (
-              <section className="netlist-section">
-                <div className="netlist-section__head">
-                  <span className="netlist-section__name">SPICE Netlist</span>
-                  <button
-                    className="netlist-copy"
-                    onClick={() => navigator.clipboard?.writeText(spiceText)}
-                  >
-                    Copy
-                  </button>
-                </div>
-                <pre className="netlist-pre">{spiceText}</pre>
-              </section>
-            ) : format === 'spectre' ? (
-              <section className="netlist-section">
-                <div className="netlist-section__head">
-                  <span className="netlist-section__name">Spectre Native Netlist</span>
-                  <button
-                    className="netlist-copy"
-                    onClick={() => navigator.clipboard?.writeText(spectreText)}
-                  >
-                    Copy
-                  </button>
-                </div>
-                <pre className="netlist-pre">{spectreText}</pre>
-              </section>
-            ) : netlists.length === 0 ? (
-              <p className="netlist-empty">
-                No runnable circuits yet. Add input and output nodes and connect them to
-                generate a netlist.
-              </p>
-            ) : (
-              netlists.map((nl) => (
-                <section key={nl.circuitId} className="netlist-section">
-                  <div className="netlist-section__head">
-                    <span className="netlist-section__name">{nl.name}</span>
-                    <button
-                      className="netlist-copy"
-                      aria-label={`Copy ${nl.name} netlist`}
-                      onClick={() => navigator.clipboard?.writeText(nl.text)}
-                    >
-                      Copy
-                    </button>
-                  </div>
-                  <pre className="netlist-pre">{nl.text}</pre>
-                </section>
-              ))
-            )}
-          </div>
-
-        </div>
-      )}
-    </>
+            </header>
+            <pre>{text}</pre>
+          </section>
+        ))}
+      </div>
+    </section>
   );
 }
 
-export default NetlistPanel;
+/** Opens the panel, from the corner of the canvas. */
+export function NetlistButton({ onClick }: { onClick: () => void }): React.ReactElement {
+  return (
+    <button type="button" className="netlist-reveal-btn" aria-label="Show netlist" title="Netlist" onClick={onClick}>
+      <Icon name="netlist" size={18} />
+    </button>
+  );
+}
+
+export default React.memo(NetlistPanel);

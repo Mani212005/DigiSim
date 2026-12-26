@@ -1,8 +1,6 @@
 /**
  * @file AuthGate.tsx
- * @description Route guard: renders the app for authenticated users OR anonymous
- * guests, the liquid-glass LoginPage otherwise, and a splash while the session is
- * being restored from the httpOnly cookie.
+ * @description Shows the app at once, signed in or not, with the sign-in card on top when asked for.
  */
 
 import React from 'react';
@@ -10,24 +8,18 @@ import LoginPage from './components/LoginPage';
 import { useAuth } from './hooks/useAuth';
 
 /**
- * Gate the subtree behind authentication (real account or guest session).
- * @param props - Protected app subtree
- * @returns Splash, LoginPage, or the app
+ * Render the app, never waiting for the server, plus the sign-in card.
+ * @param props - App subtree
+ * @returns The app and, when open, the card
  */
 function AuthGate({ children }: { children: React.ReactNode }): React.ReactElement {
-  const { user, isGuest, loading } = useAuth();
-
-  if (loading) {
-    return (
-      <div className="auth-splash" role="status" aria-label="Restoring session">
-        <span className="spinner" />
-      </div>
-    );
-  }
-  if (!user && !isGuest) {
-    return <LoginPage />;
-  }
-  return <>{children}</>;
+  const { signInOpen } = useAuth();
+  return (
+    <>
+      {children}
+      {signInOpen && <LoginPage />}
+    </>
+  );
 }
 
 export default AuthGate;

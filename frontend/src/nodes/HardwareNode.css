@@ -1,0 +1,117 @@
+/**
+ * @file HardwareNode.css
+ * @description The panel that sets what the pins of a board part do.
+ */
+
+.hw-node__pins-btn {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  margin-top: 4px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--surface-control);
+  color: var(--text-strong);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hw-node__pins-btn:hover {
+  background: var(--surface-hover);
+}
+
+.hw-node__hint {
+  color: var(--text-body);
+  font-size: 11px;
+}
+
+/* Below the part and over it, because a taller part would move its pins away from their wires. */
+.hw-pin-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 250px;
+  max-height: 230px;
+  padding: 10px 12px;
+  overflow-y: auto;
+  border-radius: 12px;
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-sheet);
+  color: var(--text-strong);
+  font-size: 12px;
+  transform: translateX(-50%);
+  scrollbar-width: thin;
+}
+
+.hw-pin-panel__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 28px;
+  font-weight: 550;
+}
+
+.hw-pin-panel__row--head {
+  color: var(--text-body);
+  font-weight: 600;
+}
+
+.hw-pin-panel :is(select, input) {
+  box-sizing: border-box;
+  height: 26px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--surface-control);
+  color: var(--text-strong);
+  font: inherit;
+  font-size: 12px;
+}
+
+.hw-pin-panel__row select {
+  max-width: 130px;
+}
+
+.hw-pin-panel :is(.hw-pin-panel__remove, .hw-pin-panel__add-btn) {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--text-body);
+  cursor: pointer;
+}
+
+.hw-pin-panel :is(.hw-pin-panel__remove, .hw-pin-panel__add-btn):hover {
+  background: var(--surface-control);
+  color: var(--text-strong);
+}
+
+.hw-pin-panel__add {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.hw-pin-panel__add input {
+  flex: 1;
+  min-width: 0;
+}
+
+.hw-pin-panel__add select {
+  max-width: 68px;
+}

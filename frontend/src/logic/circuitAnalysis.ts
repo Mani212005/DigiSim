@@ -2,14 +2,17 @@
  * @file circuitAnalysis.ts
  * @description Pure circuit-analysis helpers that turn the canvas nodes/edges into
  * inspectable artifacts: independent circuits (connected components), truth tables,
- * netlists, and clean/raw JSON. Gate evaluation is delegated to runSimulation
- * (src/logic/simulation/) so gate logic is never duplicated.
+ * netlists, and clean/raw JSON. Solving is delegated to
+ * src/logic/simulation/ so gate logic is never duplicated.
  */
 
-import { runSimulation } from './simulation';
+import { getElementLookup } from './library/personalLibrary';
+import { terminalOf } from './wiring/pins';
+import { solveFor } from './simulation/readings';
+import { extract } from './wiring/editWires';
+import { electricalEdges } from './wiring/nets';
 import type {
   Circuit,
-  CircuitGraphExport,
   DigiEdge,
   DigiNode,
   NetlistCircuit,
@@ -30,7 +33,11 @@ export const MAX_TRUTH_TABLE_INPUTS = 10;
  * @returns Circuits containing at least one input and one output node, each named
  *   "Circuit N" and ordered by their smallest node id for stability.
  */
-export function findCircuits(nodes: DigiNode[], edges: DigiEdge[]): Circuit[] {
+export function findCircuits(
+  nodes: DigiNode[],
+  edges: DigiEdge[],
+  precomputedEdges?: DigiEdge[]
+): Circuit[] {
   const parent = new Map<string, string>();
   nodes.forEach((n) => parent.set(n.id, n.id));
 
@@ -51,7 +58,7 @@ export function findCircuits(nodes: DigiNode[], edges: DigiEdge[]): Circuit[] {
     if (ra !== rb) parent.set(ra, rb);
   };
 
-  for (const edge of edges) {
+  for (const edge of precomputedEdges ?? electricalEdges(nodes, edges)) {
     if (parent.has(edge.source) && parent.has(edge.target)) {
       union(edge.source, edge.target);
     }
@@ -118,8 +125,8 @@ function buildColumns(ids: string[], nodes: DigiNode[]): TruthTableColumn[] {
 }
 
 /**
- * Enumerate a circuit's truth table by driving every input combination through
- * the shared simulation evaluator.
+ * Enumerate a circuit's truth table by solving it for every input combination.
+ * An output without a plain 0 or 1 says so, see `Reading`.
  *
  * @param circuit - The circuit to evaluate.
  * @param nodes - All canvas nodes.
@@ -139,23 +146,14 @@ export function generateTruthTable(
     return { inputs, outputs, rows: [], truncated: true };
   }
 
+  const alone = extract({ nodes, edges }, new Set(circuit.nodeIds));
   const rows: TruthTableRow[] = [];
   const combos = 1 << inputs.length;
   for (let mask = 0; mask < combos; mask++) {
     // Bit i (MSB-first) drives input column i.
-    const assignment = inputs.map((_, i) => (mask >> (inputs.length - 1 - i)) & 1);
-    const overrides = new Map(inputs.map((col, i) => [col.id, assignment[i]]));
-    const driven = nodes.map((n) =>
-      overrides.has(n.id)
-        ? { ...n, data: { ...n.data, value: overrides.get(n.id)! } }
-        : n
-    );
-    const result = runSimulation(driven, edges);
-    const valueById = new Map(result.map((n) => [n.id, n.data.value]));
-    rows.push({
-      inputs: assignment,
-      outputs: outputs.map((col) => (valueById.get(col.id) ?? 0) as number),
-    });
+    const assignment = inputs.map((_, i) => ((mask >> (inputs.length - 1 - i)) & 1) as 0 | 1);
+    const readings = solveFor(alone, new Map(inputs.map(({ id }, i) => [id, assignment[i]])));
+    rows.push({ inputs: assignment, outputs: outputs.map(({ id }) => readings.get(id)!) });
   }
   return { inputs, outputs, rows, truncated: false };
 }
@@ -178,18 +176,26 @@ function netlistType(type: string | undefined): string {
  * @param circuit - The circuit to describe.
  * @param nodes - All canvas nodes.
  * @param edges - All canvas edges.
+ * @param precomputedLocalEdges - Optional pre-filtered electrical edges for this circuit.
  * @returns Structured netlist plus a ready-to-copy text rendering.
  */
 export function buildNetlist(
   circuit: Circuit,
   nodes: DigiNode[],
-  edges: DigiEdge[]
+  edges: DigiEdge[],
+  precomputedLocalEdges?: DigiEdge[]
 ): NetlistCircuit {
+  const lookup = getElementLookup();
   const nodeIds = new Set(circuit.nodeIds);
-  const nodeById = new Map(nodes.map((n) => [n.id, n]));
-  const localEdges = edges.filter(
-    (e) => nodeIds.has(e.source) && nodeIds.has(e.target)
-  );
+  const nodeById = new Map<string, DigiNode>();
+  for (const n of nodes) {
+    if (nodeIds.has(n.id)) nodeById.set(n.id, n);
+  }
+  const localEdges =
+    precomputedLocalEdges ??
+    electricalEdges(nodes, edges).filter(
+      (e) => nodeIds.has(e.source) && nodeIds.has(e.target)
+    );
 
   // Assign a stable net name to every node that drives a wire.
   const idOrder = (id: string): number => {
@@ -212,11 +218,39 @@ export function buildNetlist(
     }
   }
 
-  const incoming = (targetId: string): string[] =>
-    localEdges
-      .filter((e) => e.target === targetId)
+  /** Net on each output of a part. An element can have several, told apart by their pin. */
+  const outputNetsCache = new Map<string, Map<string, string>>();
+  const outputNets = (id: string): Map<string, string> => {
+    const cached = outputNetsCache.get(id);
+    if (cached) return cached;
+    const name = netName.get(id) ?? '?';
+    const node = nodeById.get(id);
+    const def = node?.type === 'customComponent' ? lookup(node.data.subcircuitRef) : undefined;
+    const pins = def ? def.pins.filter(({ type }) => type !== 'INPUT') : [];
+    const map = new Map(pins.length > 1 ? pins.map((pin) => [pin.id, `${name}.${pin.label}`]) : [['', name]]);
+    outputNetsCache.set(id, map);
+    return map;
+  };
+  const netFrom = ({ source, sourceHandle }: DigiEdge): string => {
+    const nets = outputNets(source);
+    return nets.get(terminalOf(sourceHandle)) ?? nets.get('') ?? '?';
+  };
+
+  // Index incoming edges once in O(E) instead of filtering localEdges for every node.
+  const incomingByTarget = new Map<string, DigiEdge[]>();
+  for (const e of localEdges) {
+    const list = incomingByTarget.get(e.target);
+    if (list) list.push(e);
+    else incomingByTarget.set(e.target, [e]);
+  }
+  const incoming = (targetId: string): string[] => {
+    const list = incomingByTarget.get(targetId);
+    if (!list) return [];
+    return list
+      .slice()
       .sort((a, b) => (a.targetHandle ?? '').localeCompare(b.targetHandle ?? ''))
-      .map((e) => netName.get(e.source) ?? '?');
+      .map(netFrom);
+  };
 
   const components: NetlistComponent[] = [];
   let uCounter = 0;
@@ -232,11 +266,12 @@ export function buildNetlist(
         output: null,
       });
     } else {
+      const def = node.type === 'customComponent' ? lookup(node.data.subcircuitRef) : undefined;
       components.push({
         ref: `U${(uCounter += 1)}`,
-        type: netlistType(node.type),
+        type: def?.name ?? netlistType(node.type),
         inputs: incoming(id),
-        output: netName.get(id) ?? null,
+        output: netName.has(id) ? Array.from(outputNets(id).values()).join(', ') : null,
       });
     }
   }
@@ -264,40 +299,28 @@ export function buildNetlist(
 }
 
 /**
- * Produce the clean (portable) and raw (ReactFlow) JSON renderings for a circuit.
+ * Build netlists for all runnable circuits on the canvas in a single linear O(N + E) pass,
+ * computing electricalEdges once and bucketing edges per circuit.
  *
- * @param circuit - The circuit to export.
  * @param nodes - All canvas nodes.
  * @param edges - All canvas edges.
- * @returns Clean components/connections graph and the raw filtered nodes/edges.
+ * @returns Netlists for every runnable circuit in canonical order.
  */
-export function buildCircuitGraph(
-  circuit: Circuit,
-  nodes: DigiNode[],
-  edges: DigiEdge[]
-): CircuitGraphExport {
-  const nodeIds = new Set(circuit.nodeIds);
-  const rawNodes = nodes.filter((n) => nodeIds.has(n.id));
-  const rawEdges = edges.filter(
-    (e) => nodeIds.has(e.source) && nodeIds.has(e.target)
-  );
-
-  return {
-    clean: {
-      components: rawNodes.map((n) => ({
-        id: n.id,
-        type: n.type ?? 'unknown',
-        label: n.data.label,
-        x: Math.round(n.position.x),
-        y: Math.round(n.position.y),
-      })),
-      connections: rawEdges.map((e) => ({
-        from: e.source,
-        to: e.target,
-        fromPort: e.sourceHandle ?? null,
-        toPort: e.targetHandle ?? null,
-      })),
-    },
-    raw: { nodes: rawNodes, edges: rawEdges },
-  };
+export function buildAllNetlists(nodes: DigiNode[], edges: DigiEdge[]): NetlistCircuit[] {
+  const elec = electricalEdges(nodes, edges);
+  const circuits = findCircuits(nodes, edges, elec);
+  if (circuits.length === 0) return [];
+  const circuitByNode = new Map<string, string>();
+  const edgesByCircuit = new Map<string, DigiEdge[]>();
+  for (const circuit of circuits) {
+    edgesByCircuit.set(circuit.id, []);
+    for (const id of circuit.nodeIds) circuitByNode.set(id, circuit.id);
+  }
+  for (const edge of elec) {
+    const cid = circuitByNode.get(edge.source);
+    if (cid !== undefined && cid === circuitByNode.get(edge.target)) {
+      edgesByCircuit.get(cid)!.push(edge);
+    }
+  }
+  return circuits.map((c) => buildNetlist(c, nodes, edges, edgesByCircuit.get(c.id)!));
 }

@@ -1,0 +1,333 @@
+/**
+ * @file PartsTray.css
+ * @description The white sheet with the parts, sized by what is in it.
+ */
+
+.tray {
+  width: 900px;
+  max-width: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  padding: 18px 22px 14px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  border-radius: 22px;
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-panel);
+  animation: tray-open var(--motion-move) var(--ease-out);
+}
+
+@keyframes tray-open {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+/* Out of the way while a part is carried to the canvas. It stays on the page, or the browser drops the part. */
+.command--dragging .tray {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-quick);
+}
+
+.tray h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0;
+  padding-left: 8px;
+  color: var(--text-body);
+  font-size: var(--type-small);
+  font-weight: 600;
+}
+
+.tray button {
+  border: 0;
+  background: none;
+  color: var(--text-strong);
+  font-size: var(--type-small);
+  font-weight: 550;
+  cursor: pointer;
+}
+
+/* ---------- Parts ---------- */
+
+.tray__parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+}
+
+.tray__section {
+  min-width: 0;
+}
+
+.tray__tiles {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+
+.tray__place {
+  position: relative;
+  width: 104px;
+}
+
+.tray__tile {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 7px;
+  height: 106px;
+  border-radius: 14px;
+  cursor: grab;
+  transition: background var(--motion-quick), transform var(--motion-move) var(--ease-spring);
+}
+
+.tray__drawing {
+  width: 100px;
+  height: 60px;
+  transition: transform var(--motion-move) var(--ease-spring);
+}
+
+.tray__name {
+  max-width: 96px;
+  overflow: hidden;
+  color: var(--text-strong);
+  font-size: var(--type-small);
+  font-weight: 550;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tray__tile[aria-selected='true'],
+.tray__command[aria-selected='true'] {
+  background: var(--surface-control);
+}
+
+.tray__tile[aria-selected='true'] .tray__drawing {
+  transform: translateY(-3px);
+}
+
+.tray__tile:active {
+  transform: scale(0.95);
+}
+
+/* A part shows what it does: the lamp lights, the switches move over. */
+.tray__tile[aria-selected='true'] .real-part__lens {
+  fill: var(--signal-high);
+}
+
+.tray__tile[aria-selected='true'] .real-part__slide {
+  transform: translate(100px, 26px);
+}
+
+.tray__tile[aria-selected='true'] .real-part__lever {
+  transform: translateX(200px) scaleX(-1);
+}
+
+.tray__about {
+  min-height: 20px;
+  margin: 0;
+  padding: 12px 8px 0;
+  color: var(--text-body);
+  font-size: var(--type-small);
+}
+
+.tray__about b {
+  margin-right: 4px;
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+/* ---------- The user's own chips ---------- */
+
+.tray__chip-actions {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: flex;
+  border-radius: 9px;
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-sheet);
+  opacity: 0;
+  transition: opacity var(--motion-quick);
+}
+
+.tray__place:hover .tray__chip-actions,
+.tray__chip-actions:focus-within {
+  opacity: 1;
+}
+
+.tray__chip-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 27px;
+  height: 27px;
+  padding: 0;
+  border-radius: 9px;
+}
+
+.tray__chip-actions button:hover,
+.tray__files button:hover,
+.tray .tray__all:hover {
+  background: var(--surface-hover);
+}
+
+/* The headings of all groups stay on one line. */
+.tray__files button {
+  margin: -3px 0;
+  padding: 3px 7px;
+  border-radius: 7px;
+}
+
+.tray__hint {
+  max-width: 260px;
+  margin: 0;
+  padding: 26px 8px 0;
+  color: var(--text-body);
+  font-size: var(--type-small);
+}
+
+/* ---------- Commands ---------- */
+
+.tray__commands {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.tray__commands + .tray__commands {
+  margin-top: 12px;
+}
+
+.tray__commands--under {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.tray__commands h3 {
+  width: 100%;
+}
+
+.tray__command {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+  padding: 0 11px;
+  border-radius: 10px;
+  color: var(--text-strong);
+  font-size: var(--type-small);
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.tray__command em {
+  color: var(--text-body);
+  font-style: normal;
+  font-weight: 400;
+}
+
+.tray .tray__all {
+  height: 32px;
+  margin-left: auto;
+  padding: 0 11px;
+  border-radius: 10px;
+}
+
+.tray__none {
+  margin: 0;
+  padding: 8px;
+  color: var(--text-body);
+  font-size: var(--type-small);
+}
+
+/* ---------- Fingers and small screens ---------- */
+
+@media (max-width: 760px) {
+  .tray__parts {
+    gap: 8px;
+  }
+
+  .tray__section {
+    width: 100%;
+  }
+
+  .tray__place {
+    width: 25%;
+  }
+
+  .tray__tile {
+    height: 86px;
+  }
+
+  .tray__drawing {
+    width: 72px;
+    height: 44px;
+  }
+}
+
+@media (max-width: 760px), (pointer: coarse) {
+  .tray {
+    padding: 14px 12px;
+  }
+
+  .tray__about {
+    display: none;
+  }
+
+  .tray__command em {
+    display: none;
+  }
+
+  .tray__command,
+  .tray .tray__all {
+    min-height: 44px;
+  }
+
+  .tray__files button {
+    margin: -12px 0;
+    padding: 12px 10px;
+  }
+
+  .tray__hint {
+    max-width: none;
+    padding-top: 8px;
+  }
+
+  /* A finger cannot hover, so the chip lies on its side with its buttons next to it. */
+  .tray__section--own,
+  .tray__place--own {
+    width: 100%;
+  }
+
+  .tray__place--own {
+    display: flex;
+    align-items: center;
+  }
+
+  .tray__place--own .tray__tile {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    height: 56px;
+    min-width: 0;
+  }
+
+  .tray__chip-actions {
+    position: static;
+    box-shadow: none;
+    opacity: 1;
+  }
+
+  .tray__chip-actions button {
+    width: 44px;
+    height: 44px;
+  }
+}

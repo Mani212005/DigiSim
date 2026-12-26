@@ -1,0 +1,122 @@
+/**
+ * @file canvas.css
+ * @description What flows along the wires, the selection, the map and the dots of the canvas. What a wire
+ * carries is coloured in parts.css, together with the leads of the parts.
+ */
+
+.reactflow-wrapper * {
+  font-family: inherit;
+}
+
+/* ---------- Wires ---------- */
+
+/* One dash and one gap are 24 long, so the movement repeats without a jump. */
+.wire-flow {
+  fill: none;
+  stroke: var(--surface-canvas);
+  stroke-opacity: 0.75;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-dasharray: 4 20;
+  animation: wire-flow 1s linear infinite;
+  pointer-events: none;
+}
+
+.wire--high .wire-flow {
+  stroke: var(--signal-high-flow);
+  stroke-opacity: 1;
+}
+
+@keyframes wire-flow {
+  from {
+    stroke-dashoffset: 24;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wire-flow {
+    animation: none;
+  }
+}
+
+.react-flow__edge.selected .react-flow__edge-interaction {
+  stroke: var(--selection);
+  stroke-opacity: 0.16;
+  stroke-width: 14;
+}
+
+/* ---------- Map, zoom and selection ---------- */
+
+.react-flow__panel.react-flow__minimap {
+  bottom: 82px;
+  left: 24px;
+  width: 168px;
+  height: 104px;
+  margin: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-sheet);
+}
+
+.react-flow__minimap-mask {
+  fill: var(--surface-control);
+  fill-opacity: 0.75;
+}
+
+.react-flow__minimap-node {
+  fill: var(--signal-low);
+}
+
+.react-flow__minimap-node.is-high {
+  fill: var(--signal-high);
+}
+
+.react-flow__background circle {
+  fill: var(--canvas-dot);
+}
+
+.react-flow__selection,
+.react-flow__nodesselection-rect {
+  border: 1.5px dashed var(--selection);
+  background: transparent;
+}
+
+/* Above the zoom buttons, and only where the command bar leaves room. */
+@media (max-width: 1100px) {
+  .react-flow__panel.react-flow__minimap {
+    display: none;
+  }
+}
+
+/* What a wire carries, beside the pointer. */
+.hover-reading {
+  position: absolute;
+  z-index: 28;
+  display: flex;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-sheet);
+  color: var(--text-body);
+  font-size: var(--type-small);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  /* Right above the pointer and over its own wire: beside it, it would touch the next one. */
+  transform: translate(-50%, calc(-100% - 12px));
+}
+
+.hover-reading:empty {
+  display: none;
+}
+
+.hover-reading b {
+  color: var(--text-strong);
+  font-weight: 650;
+}
+
+.hover-reading b.is-high {
+  color: var(--signal-high-text);
+}

@@ -13,7 +13,7 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.14em;
-  color: var(--muted);
+  color: var(--text-body);
 }
 
 .sample-grid {
@@ -25,17 +25,16 @@
 .sample-thumb {
   position: relative;
   padding: 0;
-  border: 1px solid var(--border);
+  border: 1px solid var(--line-soft);
   border-radius: 8px;
   overflow: hidden;
-  background: var(--panel-solid);
+  background: var(--surface-raised);
   cursor: pointer;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .sample-thumb:hover {
-  border-color: var(--border-bright);
-  box-shadow: 0 0 12px rgba(34, 211, 238, 0.16);
+  border-color: var(--line-firm);
 }
 
 .sample-thumb img {
@@ -50,10 +49,10 @@
   position: absolute;
   bottom: 3px;
   right: 4px;
-  font-family: var(--font-mono);
+  font-family: var(--font-interface);
   font-size: 0.58rem;
-  color: var(--accent);
-  background: rgba(7, 11, 20, 0.8);
+  color: var(--text-strong);
+  background: var(--surface-raised);
   padding: 1px 5px;
   border-radius: 4px;
 }

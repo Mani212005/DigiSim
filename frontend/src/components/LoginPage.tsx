@@ -1,51 +1,23 @@
 /**
  * @file LoginPage.tsx
- * @description Liquid-glass login/signup page shown to signed-out users. Reuses the
- * app's dark circuit-lab tokens; a floating glass card with floating-label fields
- * sits over slowly drifting neon blobs. Offers a "Continue as guest" path that
- * starts a cookie-backed anonymous session.
+ * @description The window to sign in or make an account, shown over the canvas, which stays loaded behind
+ * it so that a guest's circuit is still there afterwards. Closing it goes back to
+ * working as a guest.
  */
 
 import React, { useState } from 'react';
 import { useAuth } from '../hooks/useAuth';
-import type { GlassFieldProps, LoginMode } from '../types';
+import { MIN_PASSWORD_LENGTH } from '../logic/passwordKey';
+import type { LoginMode } from '../types';
+import { Dialog } from '../ui/Dialog';
 import './LoginPage.css';
 
 /**
- * Floating-label input field with glow-ring focus.
- * @param props - Field id, type, label, value, change handler and autocomplete hint
- * @returns Rendered field
- */
-function GlassField({
-  id,
-  type,
-  label,
-  value,
-  onChange,
-  autoComplete,
-}: GlassFieldProps): React.ReactElement {
-  return (
-    <div className="glass-field">
-      <input
-        id={id}
-        type={type}
-        value={value}
-        onChange={onChange}
-        autoComplete={autoComplete}
-        placeholder=" "
-        required
-      />
-      <label htmlFor={id}>{label}</label>
-    </div>
-  );
-}
-
-/**
- * Login/signup card with mode toggle, guest entry, and loading/error states.
- * @returns Rendered login page
+ * The sign-in window.
+ * @returns Fields for email and password, and a way back to working as a guest
  */
 function LoginPage(): React.ReactElement {
-  const { login, signup, continueAsGuest } = useAuth();
+  const { login, signup, closeSignIn } = useAuth();
   const [mode, setMode] = useState<LoginMode>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -69,78 +41,54 @@ function LoginPage(): React.ReactElement {
     }
   };
 
-  /** Start an anonymous guest session. */
-  const onGuest = async (): Promise<void> => {
-    setError(null);
-    setBusy(true);
-    try {
-      await continueAsGuest();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setBusy(false);
-    }
-  };
-
+  const isNew = mode === 'signup';
   return (
-    <div className="login-page">
-      <div className="login-blob login-blob--cyan" aria-hidden="true" />
-      <div className="login-blob login-blob--green" aria-hidden="true" />
-      <div className="login-blob login-blob--violet" aria-hidden="true" />
-
-      <div className="glass-card">
-        <div className="glass-card__brand">
-          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <rect x="5" y="5" width="14" height="14" rx="2" stroke="currentColor" strokeWidth="1.6" />
-            <path d="M9 1v4M15 1v4M9 19v4M15 19v4M1 9h4M1 15h4M19 9h4M19 15h4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-            <circle cx="12" cy="12" r="2.6" fill="currentColor" />
-          </svg>
-          <h1>DigiSim</h1>
-          <p>{mode === 'login' ? 'Welcome back to the lab' : 'Create your lab account'}</p>
-        </div>
-
+    <Dialog title={isNew ? 'Create an account' : 'Sign in'} size="small" isForm onClose={closeSignIn}>
+      <div className="dialog__body sign-in">
+        <p>{isNew ? 'It is free, and keeps your circuits.' : 'Then your circuits are kept, and open on any device.'}</p>
         <form onSubmit={onSubmit}>
-          <GlassField
-            id="email"
-            type="email"
-            label="Email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            autoComplete="email"
-          />
-          <GlassField
-            id="password"
-            type="password"
-            label="Password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-          />
-
-          {error && <div className="glass-error" role="alert">{error}</div>}
-
-          <button className="glass-submit" type="submit" disabled={busy}>
-            {busy ? 'Signing in…' : mode === 'login' ? 'Log in' : 'Sign up'}
+          <label className="dialog__field">
+            Email
+            <input className="dialog__input" type="email" value={email} autoComplete="email" autoFocus required onChange={(e) => setEmail(e.target.value)} />
+          </label>
+          <label className="dialog__field">
+            Password
+            <input
+              className="dialog__input"
+              type="password"
+              value={password}
+              autoComplete={isNew ? 'new-password' : 'current-password'}
+              minLength={isNew ? MIN_PASSWORD_LENGTH : undefined}
+              required
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </label>
+          {error && <p className="dialog__problem" role="alert">{error}</p>}
+          {isNew && (
+            <p>
+              Use at least {MIN_PASSWORD_LENGTH} characters and keep it somewhere safe. A lost
+              password cannot be reset yet.
+            </p>
+          )}
+          <button className="dialog__button dialog__button--main" type="submit" disabled={busy}>
+            {busy ? 'One moment' : isNew ? 'Create account' : 'Sign in'}
           </button>
         </form>
-
-        <button className="glass-guest" onClick={onGuest} disabled={busy}>
-          Continue as guest
+        <button type="button" className="dialog__button" onClick={closeSignIn} disabled={busy}>
+          Keep working as a guest
         </button>
-
         <button
-          className="glass-switch"
+          type="button"
+          className="sign-in__switch"
           onClick={() => {
-            setMode(mode === 'login' ? 'signup' : 'login');
+            setMode(isNew ? 'login' : 'signup');
             setError(null);
           }}
         >
-          {mode === 'login'
-            ? 'New here? Create an account'
-            : 'Already have an account? Log in'}
+          {isNew ? 'Already have an account? Sign in' : 'New here? Create an account'}
         </button>
       </div>
-    </div>
+    </Dialog>
   );
 }
 

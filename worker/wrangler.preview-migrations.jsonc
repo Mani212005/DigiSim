@@ -1,0 +1,10 @@
+{
+  // Only for `npm run migrate:preview`: the migrations command reads databases
+  // from the top level of a file, not from the "previews" block of wrangler.jsonc.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "digisim",
+  "compatibility_date": "2026-12-01",
+  "d1_databases": [
+    { "binding": "DB", "database_name": "digisim-preview", "migrations_dir": "migrations" }
+  ]
+}

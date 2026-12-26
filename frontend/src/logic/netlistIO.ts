@@ -6,7 +6,6 @@
  */
 
 import type {
-  CircuitNodeType,
   DigiEdge,
   DigiNode,
   NetlistExportComponent,
@@ -14,11 +13,26 @@ import type {
   NetlistExportJSON,
   NetlistImportEdge,
   NetlistImportNode,
+  NetlistImportPayload,
   NetlistParseResult,
+  ProjectState,
 } from '../types';
+import { ANALOG_DEFAULT_DATA } from './analogDefaults';
+import { openAll } from './library/elements';
+import { electricalCircuit } from './wiring/nets';
+import { unifySupplies } from './wiring/supplies';
 
 const LAYER_X = 260;
 const ROW_Y = 150;
+
+/** Part types by the upper-case name that netlists use. */
+const TYPE_BY_NAME = new Map(
+  [
+    ...Object.keys(ANALOG_DEFAULT_DATA),
+    ...['input', 'output', 'ground', 'led', 'hardware', 'customComponent'],
+    ...['notGate', 'andGate', 'orGate', 'nandGate', 'norGate', 'xorGate', 'xnorGate'],
+  ].map((type) => [type.toUpperCase(), type])
+);
 
 function idOrder(id: string): number {
   const num = Number(id);
@@ -26,22 +40,26 @@ function idOrder(id: string): number {
 }
 
 export function exportNetlist(
-  nodes: DigiNode[],
-  edges: DigiEdge[],
+  canvasNodes: DigiNode[],
+  canvasEdges: DigiEdge[],
   circuitName: string
 ): NetlistExportJSON {
+  // The file has no place for the user's own elements, so it lists their parts.
+  const opened = openAll({ nodes: canvasNodes, edges: canvasEdges });
+  const { nodes, edges } = electricalCircuit(opened.nodes, opened.edges);
   const ordered = nodes.slice().sort((a, b) => idOrder(a.id) - idOrder(b.id));
   
   const validNodes = ordered.filter(n => n.type);
   const nodeMap = new Map(validNodes.map(n => [n.id, n]));
   const validEdges = edges.filter(e => nodeMap.has(e.source) && nodeMap.has(e.target));
   
-  const idToCompId = new Map(validNodes.map(n => [n.id, `${n.type || 'comp'}_${n.id}`]));
+  const idToCompId = new Map(validNodes.map(n => [n.id, `${n.type || 'comp'}_${n.id.replace(/\./g, '_')}`]));
 
   const components: NetlistExportComponent[] = validNodes.map(n => ({
     id: idToCompId.get(n.id)!,
     type: (n.type || 'unknown').toUpperCase(),
     label: n.data.label || n.type || 'Unknown',
+    ...(n.data.param !== undefined && { value: n.data.param }),
     x: Math.round(n.position.x),
     y: Math.round(n.position.y)
   }));
@@ -62,6 +80,38 @@ export function exportNetlist(
     components,
     connections
   };
+}
+
+/** Canvas handle for a port. 'out' and 'in' stand for the one unnamed handle on that side. */
+const portHandle = (port: string | undefined): string | null => (!port || port === 'out' || port === 'in' ? null : port);
+
+/**
+ * Add an imported netlist to a circuit.
+ * @param circuit - Circuit on the canvas
+ * @param payload - Netlist from parseNetlist
+ * @param newId - Source of unused ids
+ * @returns The circuit with the new parts and wires
+ */
+export function placeNetlist(circuit: ProjectState, payload: NetlistImportPayload, newId: () => string): ProjectState {
+  const idByKey = new Map(payload.nodes.map(({ key }) => [key, newId()]));
+  const nodes = payload.nodes.map(
+    ({ key, type, label, value, x, y }): DigiNode => ({
+      id: idByKey.get(key)!,
+      type,
+      position: { x, y },
+      data: { value: 0, ...ANALOG_DEFAULT_DATA[type], label, ...(value !== undefined && { param: value }) },
+    })
+  );
+  const edges = payload.edges.map(
+    ({ sourceKey, targetKey, sourceHandle, targetHandle }): DigiEdge => ({
+      id: `w${newId()}`,
+      source: idByKey.get(sourceKey)!,
+      sourceHandle,
+      target: idByKey.get(targetKey)!,
+      targetHandle,
+    })
+  );
+  return { nodes: unifySupplies(circuit.nodes.concat(nodes)), edges: circuit.edges.concat(edges) };
 }
 
 export function parseNetlist(raw: unknown): NetlistParseResult {
@@ -108,18 +158,16 @@ export function parseNetlist(raw: unknown): NetlistParseResult {
       return;
     }
     
-    // Convert uppercase back to the original type strings
-    let originalType = c.type.toLowerCase();
-    if (originalType.endsWith('gate')) {
-      originalType = originalType.replace('gate', 'Gate');
+    const nodeType = TYPE_BY_NAME.get(String(c.type).toUpperCase());
+    if (!nodeType) {
+      errors.push(`component '${c.id}' has the unknown type '${c.type}'`);
+      return;
     }
-
-    const nodeType = originalType as CircuitNodeType;
-    
     const node: NetlistImportNode = {
       key: `comp:${c.id}`,
       type: nodeType,
       label: c.label || nodeType,
+      ...(typeof c.value === 'number' && Number.isFinite(c.value) && { value: c.value }),
       x: typeof c.x === 'number' ? c.x : (layerCount % 5) * LAYER_X,
       y: typeof c.y === 'number' ? c.y : Math.floor(layerCount / 5) * ROW_Y
     };
@@ -143,7 +191,7 @@ export function parseNetlist(raw: unknown): NetlistParseResult {
       return;
     }
     
-    const [fromCompId] = conn.from.split('.');
+    const [fromCompId, fromHandle] = conn.from.split('.');
     const [toCompId, toHandle] = conn.to.split('.');
 
     if (!compIdMap.has(fromCompId)) {
@@ -155,14 +203,11 @@ export function parseNetlist(raw: unknown): NetlistParseResult {
       return;
     }
 
-    let targetHandle: 'a' | 'b' | null = null;
-    if (toHandle === 'a') targetHandle = 'a';
-    else if (toHandle === 'b') targetHandle = 'b';
-    
     parsedEdges.push({
       sourceKey: `comp:${fromCompId}`,
       targetKey: `comp:${toCompId}`,
-      targetHandle: targetHandle,
+      sourceHandle: portHandle(fromHandle),
+      targetHandle: portHandle(toHandle),
     });
   });
 

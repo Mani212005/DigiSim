@@ -1,0 +1,39 @@
+/**
+ * @file BoardView.css
+ * @description The window with the circuit on a board.
+ */
+
+.board-view canvas {
+  display: block;
+  width: 100%;
+  height: min(480px, 56vh);
+  border-radius: 12px;
+  background: var(--surface-control);
+  cursor: grab;
+  touch-action: none;
+}
+
+.board-view canvas:active {
+  cursor: grabbing;
+}
+
+.board-view__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 20px;
+  margin-top: 14px;
+}
+
+.board-view__zoom {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+
+@media (max-width: 760px) {
+  .board-view canvas {
+    height: 270px;
+  }
+}

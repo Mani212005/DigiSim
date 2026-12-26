@@ -5,7 +5,7 @@ Purpose: Blueprint for multimodal AI circuit generation.
 
 from flask import Blueprint, jsonify, request
 
-from services.ai_circuit_service import generate_subcircuit_from_photo
+from services.ai_circuit_service import PhotoToPartError, generate_subcircuit_from_photo
 
 circuit_ai_bp = Blueprint("circuit_ai", __name__, url_prefix="/api/circuit")
 
@@ -25,5 +25,7 @@ def photo_to_subcircuit() -> tuple:
     if "," in image_b64:
         image_b64 = image_b64.split(",")[1]
 
-    result = generate_subcircuit_from_photo(image_b64, prompt)
-    return jsonify(result), 200
+    try:
+        return jsonify(generate_subcircuit_from_photo(image_b64, prompt)), 200
+    except PhotoToPartError as exc:
+        return jsonify({"error": str(exc)}), exc.status
