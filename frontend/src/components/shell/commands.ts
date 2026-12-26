@@ -126,7 +126,7 @@ export function listCommands(actions: ShellActions): Command[] {
     ...command('View', actions.openSheet === 'table' ? 'Hide truth table' : 'Show truth table', () => actions.toggleSheet('table'), 'truth table cases logic terminal console', { description: 'Every case of the inputs', shortcut: 'T' }),
     ...command('View', actions.openSheet === 'problems' ? 'Hide problems' : 'Show problems', () => actions.toggleSheet('problems'), 'problems issues errors warnings check fix', { description: 'What is wrong with the circuit', shortcut: 'P' }),
     ...command('View', 'Netlist', actions.toggleNetlist, 'show hide list connections spice json copy'),
-    ...command('View', 'Assistant', actions.openAssistant, 'ai copilot arrange tidy rows generate width transistor size', { description: 'Start a circuit, arrange parts, find a width' }),
+    ...command('View', 'Assistant', actions.openAssistant, 'ai copilot generate width transistor size', { description: 'Start a small circuit, find a transistor width' }),
     ...command('View', '3D board', actions.openBoardView, 'pcb view layout'),
     ...command('View', actions.theme === 'dark' ? 'Light colours' : 'Dark colours', actions.toggleTheme, 'theme light dark mode night'),
     ...command('View', actions.isReal ? 'Symbols' : 'Real parts', actions.toggleLook, 'look real parts symbols schematic drawing picture', { description: 'How parts look on the canvas' }),

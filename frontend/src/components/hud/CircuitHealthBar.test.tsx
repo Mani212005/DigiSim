@@ -91,6 +91,12 @@ describe('Circuit Health Diagnostic Logic', () => {
     expect(summary.summaryText).toBe('');
   });
 
+  it('counts the gates in plain words', () => {
+    const gate = (id: string): DigiNode => ({ id, position: { x: 0, y: 0 }, type: 'andGate', data: { label: id } });
+    expect(summarizeTransistorRegions([gate('a')]).summaryText).toBe('1 gate');
+    expect(summarizeTransistorRegions([gate('a'), gate('b')]).summaryText).toBe('2 gates');
+  });
+
   it('counts only the fixes it made', () => {
     const nodes: DigiNode[] = [{ id: 'r1', position: { x: 0, y: 0 }, type: 'resistor', data: { label: 'R1' } }];
     expect(autoFixCircuit(nodes, [], detectCircuitIssues(nodes, [])).fixedCount).toBe(0);

@@ -35,7 +35,6 @@ import { useWiring } from './hooks/useWiring';
 import { Canvas } from './components/canvas/Canvas';
 import { isInView, useFitCircuit } from './components/canvas/fitCircuit';
 import { newId, reserveIds } from './logic/circuitIds';
-import { settleJunctions } from './logic/wiring/editWires';
 import { dropLostWires } from './logic/library/elements';
 import { isJunction } from './logic/wiring/pins';
 import { changePart, unifySupplies } from './logic/wiring/supplies';
@@ -62,10 +61,10 @@ import { HoverReading } from './components/canvas/HoverReading';
 import { GraphPanel } from './components/graph/GraphPanel';
 import CircuitHealthBar from './components/hud/CircuitHealthBar';
 import { Assistant } from './components/hud/Assistant';
-import { arrangeInRows } from './components/hud/arrangeInRows';
 import { BoardView } from './components/canvas/BoardView';
 import { freeSpotOn } from './components/canvas/freeSpot';
 import { Examples } from './components/examples/Examples';
+import { HALF_ADDER } from './components/examples/halfAdder';
 import { SAMPLE_CIRCUITS } from './components/examples/sampleCircuits';
 import { CommandBar } from './components/shell/CommandBar';
 import { Header } from './components/shell/Header';
@@ -104,14 +103,6 @@ import type {
   ScreenshotCanvasState,
   UpdateNodeData,
 } from './types';
-
-const initialNodes: DigiNode[] = [
-  { id: '1', position: { x: 0, y: 0 }, data: { label: 'Input A', value: 0 }, type: 'input' },
-  { id: '2', position: { x: 0, y: 160 }, data: { label: 'Input B', value: 0 }, type: 'input' },
-  { id: '4', position: { x: 520, y: 78 }, data: { label: 'Output', value: 0 }, type: 'output' },
-];
-
-const initialEdges: DigiEdge[] = [];
 
 const screenshotCapture = process.env.NODE_ENV === 'development'
   && process.env.REACT_APP_SCREENSHOT_CAPTURE === '1';
@@ -152,8 +143,8 @@ function App(): React.ReactElement {
   // results and stimulus, and whole-project replacement may use these directly.
   // Every edit goes through the guarded setNodes below, or checks
   // refuseCellEdit itself before writing.
-  const [nodes, setCanvasNodes, applyNodeChanges] = useNodesState(draft?.nodes ?? initialNodes);
-  const [edges, setCanvasEdges, applyEdgeChanges] = useEdgesState(draft?.edges ?? initialEdges);
+  const [nodes, setCanvasNodes, applyNodeChanges] = useNodesState(draft?.nodes ?? HALF_ADDER.nodes);
+  const [edges, setCanvasEdges, applyEdgeChanges] = useEdgesState(draft?.edges ?? HALF_ADDER.edges);
 
   /** Whether the canvas shows the inside of a ready-made cell. */
   const readOnlyRef = useRef(false);
@@ -668,7 +659,7 @@ function App(): React.ReactElement {
     setConflict(null);
     setSaveStatus('idle');
     saveLastProject(null);
-    showCircuit(drafts.read() ?? { nodes: initialNodes, edges: initialEdges });
+    showCircuit(drafts.read() ?? HALF_ADDER);
   }, [showCircuit, drafts]);
 
   /** Close the open project once it is saved. */
@@ -938,17 +929,7 @@ function App(): React.ReactElement {
       )}
       {combineDialog}
       {galleryOpen && <Examples onClose={() => setGalleryOpen(false)} onOpen={handleLoadSampleCircuit} />}
-      {assistantOpen && (
-        <Assistant
-          onClose={() => setAssistantOpen(false)}
-          onOpen={handleLoadSampleCircuit}
-          onArrange={nodes.length > 0 ? () => {
-            editCircuit({ nodes: settleJunctions(arrangeInRows(nodes), edges), edges });
-            setAssistantOpen(false);
-            fitCanvas();
-          } : undefined}
-        />
-      )}
+      {assistantOpen && <Assistant onClose={() => setAssistantOpen(false)} onOpen={handleLoadSampleCircuit} />}
       {boardOpen && <BoardView nodes={nodes} edges={edges} onClose={() => setBoardOpen(false)} />}
       {shortcutsOpen && <Shortcuts onClose={() => setShortcutsOpen(false)} />}
       <div className={`content-wrapper${graph.isOpen ? ' graph-open' : ''}`}>

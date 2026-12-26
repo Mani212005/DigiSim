@@ -9,6 +9,7 @@ import React, { useMemo, useRef } from 'react';
 import { sameCircuitInputs, sameHealthNode, sameNodes, sameRegionNode } from '../../logic/circuitCompare';
 import { SHOWN_CYCLES_PER_SECOND } from '../../logic/simulation/clocks';
 import { libraryVersion } from '../../logic/library/personalLibrary';
+import { isJunction } from '../../logic/wiring/pins';
 import { HighVoltsControl } from './HighVoltsControl';
 import { detectCircuitIssues } from './problems';
 import type {
@@ -59,7 +60,7 @@ export function summarizeTransistorRegions(nodes: DigiNode[]): TransistorRegionS
     summaryText = `PMOS: ${pmos.saturation} Saturation, ${pmos.triode} Triode`;
   } else {
     const gateCount = nodes.filter((n) => (n.type ?? '').endsWith('Gate')).length;
-    summaryText = gateCount > 0 ? `Logic: ${gateCount} Gates Active` : '';
+    summaryText = gateCount > 0 ? `${gateCount} ${gateCount === 1 ? 'gate' : 'gates'}` : '';
   }
 
   return { nmos, pmos, summaryText };
@@ -121,6 +122,9 @@ export function CircuitHealthBar({
   // A canvas without any wire is a start, not a mistake.
   const isUnwired = edges.length === 0 && issues.length > 0 && issues.every(({ type }) => type.startsWith('floating_'));
 
+  // A dot where wires meet is no part.
+  const partCount = nodes.filter((node) => !isJunction(node)).length;
+
   // The number of issues says it then: "Simulated" beside it would sound as if all was well.
   const isSimulationShown = nodes.length > 0 && (paused || (!isUnwired && (notSimulated > 0 || issues.length === 0)));
 
@@ -151,7 +155,7 @@ export function CircuitHealthBar({
         )}
 
         <span>
-          {nodes.length} {nodes.length === 1 ? 'part' : 'parts'}
+          {partCount} {partCount === 1 ? 'part' : 'parts'}
         </span>
 
         <HighVoltsControl nodes={nodes} onChange={(changed) => onAutoFix?.(changed, edges)} />

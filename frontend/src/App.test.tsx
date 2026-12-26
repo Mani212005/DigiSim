@@ -33,7 +33,7 @@ test('adds a part from the command bar', () => {
   fireEvent.focus(bar);
   fireEvent.change(bar, { target: { value: 'nmos' } });
   fireEvent.keyDown(bar, { key: 'Enter' });
-  expect(screen.getByText('4 parts')).toBeInTheDocument();
+  expect(screen.getByText('7 parts')).toBeInTheDocument();
   expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
 });
 
@@ -73,6 +73,8 @@ test('a new visitor gets a short start, and an example to try', () => {
   const { unmount } = render(<App />);
   const card = screen.getByRole('region', { name: 'How it works' });
   expect(card).toBeInTheDocument();
+  expect(screen.getByText('6 parts')).toBeInTheDocument();
+  expect(screen.getByText('No problems')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Show an example' }));
   expect(card).not.toBeInTheDocument();
   expect(screen.getByText('7 parts')).toBeInTheDocument();
@@ -112,6 +114,6 @@ describe('a guest coming back', () => {
   test('starts normally when the kept copy is damaged', () => {
     localStorage.setItem('digisim.draft', '{"nodes": 1');
     render(<App />);
-    expect(screen.getByText('3 parts')).toBeInTheDocument();
+    expect(screen.getByText('6 parts')).toBeInTheDocument();
   });
 });

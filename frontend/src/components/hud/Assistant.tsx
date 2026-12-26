@@ -1,7 +1,7 @@
 /**
  * @file Assistant.tsx
- * @description Three things that save some work: a small circuit to start from, the parts put in rows,
- * and first widths for transistors from a rule of thumb.
+ * @description Two things that save some work: a small circuit to start from, and first widths for
+ * transistors from a rule of thumb.
  */
 
 import React from 'react';
@@ -15,8 +15,6 @@ import './Assistant.css';
 interface AssistantProps {
   onClose: () => void;
   onOpen: (circuit: SampleCircuit) => void;
-  /** Left out while there is nothing to arrange. */
-  onArrange?: () => void;
 }
 
 /**
@@ -32,7 +30,7 @@ const LENGTHS_WIDE = 10;
 const micrometres = (width: number): string => `${Number(width.toFixed(2))} µm`;
 
 /** The window of the assistant. */
-export function Assistant({ onClose, onOpen, onArrange }: AssistantProps): React.ReactElement {
+export function Assistant({ onClose, onOpen }: AssistantProps): React.ReactElement {
   return (
     <Dialog title="Assistant" size="wide" onClose={onClose}>
       <div className="dialog__body assistant">
@@ -49,14 +47,6 @@ export function Assistant({ onClose, onOpen, onArrange }: AssistantProps): React
               </li>
             ))}
           </ul>
-        </section>
-
-        <section className="assistant__arrange" aria-labelledby="assistant-arrange">
-          <div>
-            <h3 id="assistant-arrange">Put the parts in rows</h3>
-            <p>Four parts to a row. The wires follow, and undo takes it back.</p>
-          </div>
-          <button type="button" className="dialog__button" disabled={!onArrange} onClick={onArrange}>Arrange</button>
         </section>
 
         <section aria-labelledby="assistant-widths">
