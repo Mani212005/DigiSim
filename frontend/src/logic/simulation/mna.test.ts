@@ -7,7 +7,7 @@
 
 import type { DigiEdge, DigiNode, NodeData } from '../../types';
 import { simulate } from './index';
-import { solveAnalogIsland } from './mna';
+import { solveAnalogIsland } from './analogSolve';
 import { PDKManager } from '../pdk/PDKManager';
 
 /**
@@ -159,7 +159,7 @@ describe('solveAnalogIsland', () => {
   });
 
   test('open switch blocks current; closed switch conducts', () => {
-    const build = (closed: boolean): Map<string, { current: number }> => {
+    const build = (closed: boolean): ReturnType<typeof solveAnalogIsland> => {
       const nodes = [
         node('V1', 'vsource', { param: 5 }),
         node('S1', 'analogSwitch', { closed }),
@@ -254,14 +254,15 @@ describe('honest answers', () => {
     const fet = out.get('M1')!;
     expect(fet.unsolved).toBeUndefined();
     expect(fet.region).toBe('Saturation');
-    expect(fet.current).toBeGreaterThan(1e-5);
-    expect(fet.current / out.get('RD')!.current).toBeCloseTo(1, 5);
+    const amps = fet.current!;
+    expect(amps).toBeGreaterThan(1e-5);
+    expect(amps / out.get('RD')!.current!).toBeCloseTo(1, 5);
 
     // Square law by hand: Id = ½·K'·(W/L)·(Vgs − Vth)²·(1 + λ·Vds).
     const card = PDKManager.getModelCard('180nm', 'nmos');
     const vds = fet.voltages!.d;
     const byHand = 0.5 * card.mu0 * 1e-4 * card.Cox * (1.2 / 0.18) * (0.9 - card.Vth0) ** 2 * (1 + card.lambda * vds);
-    expect(fet.current / byHand).toBeCloseTo(1, 5);
+    expect(amps / byHand).toBeCloseTo(1, 5);
   });
 
   test('refuses an island with a cell it cannot model', () => {

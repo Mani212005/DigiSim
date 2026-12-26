@@ -199,7 +199,7 @@ export function SweepGraph({ nodes, edges, measured, onMeasure }: SweepGraphProp
       {!isRange && <p className="curve__note" role="status">Give two different voltages.</p>}
       {isRange && swept?.result.kind === 'refused' && <p className="curve__note" role="status">{swept.result.reason}</p>}
       {isRange && swept?.result.kind === 'curve' && swept.result.points.every(({ value }) => value === null) && (
-        <p className="curve__note" role="status">{swept.result.gaps[0].reason}</p>
+        <div role="status">{swept.result.gaps.map(({ from: start, reason }) => <p key={start} className="curve__note">{reason}</p>)}</div>
       )}
       {isRange && swept?.result.kind === 'curve' && swept.result.points.some(({ value }) => value !== null) && (
         <CurveChart

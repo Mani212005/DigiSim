@@ -9,19 +9,17 @@
 
 import type { AnalogOutputs, DigiEdge, DigiNode } from '../../types';
 import { ELEMENT } from '../library/elements';
+import { levelOfVolts } from '../wiring/highVolts';
 import { findNets } from '../wiring/nets';
 import { pinRole, terminalOf } from '../wiring/pins';
 import type { Pin } from '../wiring/pins';
+import { solveAnalogIsland } from './analogSolve';
 import { isClock } from './clocks';
 import { levelAt } from './digital';
 import type { Level } from './digital';
-import { ANALOG_TYPES, NEEDS_VOLTAGES, partitionIslands } from './islands';
+import { ANALOG_TYPES, needsVoltages, partitionIslands, supplyOf } from './islands';
 import type { SimulationIsland } from './islands';
-import { DRIVER, solveAnalogIsland } from './mna';
-
-/** Parts of the supply voltage from which a gate takes a voltage for a 1, and up to which for a 0. */
-const CLEAR_1 = 0.7;
-const CLEAR_0 = 0.3;
+import { DRIVER } from './mna';
 
 const NO_VOLTAGE_INPUT = 'Not simulated: an analog part drives its input, and gates cannot read a voltage yet';
 
@@ -107,7 +105,7 @@ export function solveMixedIsland(island: SimulationIsland, { high, seconds, leve
   /** Parts next to a resistor or the like. Transistors alone get levels, from the switch-level solver. */
   const measured = new Set<string>();
   for (const circuit of partitionIslands(Array.from(parts.values()), wires)) {
-    if (!circuit.nodes.some(({ type }) => NEEDS_VOLTAGES.has(type ?? ''))) continue;
+    if (!needsVoltages(circuit.nodes, supplyOf(island.nodes, high))) continue;
     for (const { id } of circuit.nodes) measured.add(id);
     const unclear = circuit.nodes.find(({ id }) => levels.has(id) && !isClear(levels.get(id)));
     const outputs = unclear ? undefined : solveAnalogIsland(circuit.nodes, circuit.edges, seconds);
@@ -130,8 +128,7 @@ export function solveMixedIsland(island: SimulationIsland, { high, seconds, leve
     const terminals = solved.get(hub.nodeId)?.voltages;
     const volts = terminals && Object.entries(terminals).find(([name]) => name === terminalOf(hub.handle))?.[1];
     /** Whether the wire is really at this level. */
-    const fits = (level: Level): boolean =>
-      volts !== undefined && ((level === 1 && volts >= CLEAR_1 * high) || (level === 0 && volts <= CLEAR_0 * high));
+    const fits = (level: Level): boolean => volts !== undefined && isClear(level) && level === levelOfVolts(volts, high);
     // An Output on the wire of a gate shows a level, like any other, as long as that is the truth.
     for (const { nodeId } of outputs) {
       if (drivers.length > 0 && fits(nodeOf({ nodeId, handle: null, type: 'target' }).data.value as Level)) solved.delete(nodeId);

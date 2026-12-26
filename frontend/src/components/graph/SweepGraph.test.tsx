@@ -71,3 +71,11 @@ test('says what is missing without a source or without wires', () => {
   rerender(<Sweep parts={[part('V1', 'vsource')]} wires={[]} />);
   expect(screen.getByText(/^Wire some parts/)).toBeInTheDocument();
 });
+
+test('two transistors with undriven gates have no curve, and every reason is given', () => {
+  const parts = [part('V1', 'vsource', { param: 5 }), part('N1', 'nmos', { width: 1.2, length: 0.18 }), part('P1', 'pmos', { width: 2.4, length: 0.18 })];
+  render(<Sweep parts={parts} wires={[wire('V1', 's:pos', 'N1', 't:d'), wire('N1', 's:g', 'P1', 't:g'), wire('N1', 's:s', 'P1', 't:s'), wire('P1', 's:d', 'V1', 't:neg')]} />);
+  settle();
+  expect(screen.queryByRole('slider')).not.toBeInTheDocument();
+  expect(screen.getByText(/to 5\.00 V: nothing drives the gate/)).toBeInTheDocument();
+});

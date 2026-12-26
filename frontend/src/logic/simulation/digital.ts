@@ -14,10 +14,10 @@ import { findElement, getElementLookup, perLibrary } from '../library/personalLi
 import { clockLevel, isClock, isOnAt, START, timersOf } from './clocks';
 import type { SimulationTime } from './clocks';
 import { evaluateGate } from './evaluateGate';
+import { sourceLevels } from './islands';
 import { electricalEdges, findNets } from '../wiring/nets';
 import { isJunction, pinRole, terminalOf } from '../wiring/pins';
 import type { Pin } from '../wiring/pins';
-import { supplyVolts } from '../wiring/supplies';
 import { normalizeTerminal, solveSwitchNets } from './switchLevel';
 import type { SwitchValue } from './switchLevel';
 
@@ -94,10 +94,16 @@ const joinLevels = (levels: Level[]): Level => {
   return driven.length === 0 ? 'Z' : driven.length === 1 ? driven[0] : 'X';
 };
 
-/** Level a part puts on one of its outputs. */
-export const levelAt = (node: DigiNode, handle: string | null | undefined): Level => {
-  if (node.type === 'vdd') return supplyVolts(node) > 0 ? 1 : 0;
-  if (node.type === 'vsource') return terminalOf(handle) === 'neg' ? 0 : 1;
+/**
+ * Level a part puts on one of its outputs.
+ * @param node - A part
+ * @param handle - Handle id of the output
+ * @param sources - Levels from sourceLevels(). Without them, a source counts as the only supply
+ * @returns The level
+ */
+export const levelAt = (node: DigiNode, handle: string | null | undefined, sources = sourceLevels([node], [])): Level => {
+  if (node.type === 'vsource' && terminalOf(handle) === 'neg') return 0;
+  if (node.type === 'vdd' || node.type === 'vsource') return sources.get(node.id) ?? 'X';
   if (node.type === 'ground') return 0;
   if (NO_LEVEL.has(node.type ?? '')) return 'X';
   const { value } = node.data;
@@ -303,6 +309,7 @@ export function settle(
   due?: readonly number[]
 ): { nodes: DigiNode[]; restless: number[]; levelInto: SolvedLevels['levelInto'] } {
   const newNodes = nodes.slice();
+  const sources = sourceLevels(nodes, wires);
   const nodeOf = (id: string): DigiNode | undefined => newNodes[indexOf.get(id) ?? -1];
   /** Write on a copy of the part, made the first time. */
   const write = (index: number, change: Partial<Written>): void => {
@@ -322,7 +329,7 @@ export function settle(
   const levelFrom = (nets: Nets, nodeId: string, handle: string | null | undefined): Level => {
     const node = nodeOf(nodeId);
     if (!node) return 'Z';
-    return ON_NETS.has(node.type ?? '') ? nets.get(`${nodeId}/${normalizeTerminal(handle)}`) ?? 'Z' : levelAt(node, handle);
+    return ON_NETS.has(node.type ?? '') ? nets.get(`${nodeId}/${normalizeTerminal(handle)}`) ?? 'Z' : levelAt(node, handle, sources);
   };
 
   /** Levels on the inputs of a part. Wires without a pin name each count as their own input. */
@@ -462,7 +469,7 @@ export function settle(
   for (const { junctions, pins, drivers } of joined) {
     const level =
       drivers.length > 0
-        ? joinLevels(drivers.map((pin) => levelAt(nodeOf(pin.nodeId)!, pin.handle)))
+        ? joinLevels(drivers.map((pin) => levelAt(nodeOf(pin.nodeId)!, pin.handle, sources)))
         : pins.map((pin) => nets.get(`${pin.nodeId}/${normalizeTerminal(pin.handle)}`)).find((net) => net !== undefined);
     for (const id of junctions) if (nodeOf(id)!.data.value !== level) write(indexOf.get(id)!, { value: level });
   }

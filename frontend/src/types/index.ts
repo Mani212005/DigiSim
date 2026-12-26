@@ -114,12 +114,15 @@ export interface NodeData {
 
 /** Analog solver outputs for one component (subset of NodeData fields). */
 export interface AnalogOutputs {
-  current: number;
-  voltageDrop: number;
+  /** Amps. Left out, like the voltages, when it depends on a gate that nothing drives. */
+  current?: number;
+  voltageDrop?: number;
   /** Volts to ground per terminal; a floating terminal is left out. */
   voltages?: Record<string, number>;
   /** Why the solver has no answer. The other fields then mean nothing. */
   unsolved?: string;
+  /** On a transistor: why it is not known whether it conducts. */
+  undecided?: string;
   brightness?: number;
   simWarning?: string;
   region?: import('./pdk').OperatingRegion;
