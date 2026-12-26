@@ -1,0 +1,61 @@
+/**
+ * @file Shortcuts.css
+ * @description The list of keys, in two columns where there is room.
+ */
+
+.shortcuts {
+  columns: 2;
+  column-gap: 44px;
+}
+
+.shortcuts section {
+  margin-bottom: 18px;
+  break-inside: avoid;
+}
+
+.shortcuts h3 {
+  margin: 0 0 4px;
+  color: var(--text-body);
+  font-size: var(--type-small);
+  font-weight: 600;
+}
+
+.shortcuts dl {
+  margin: 0;
+}
+
+.shortcuts dl div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 32px;
+}
+
+.shortcuts dt {
+  font-weight: 550;
+}
+
+.shortcuts dd {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  margin: 0;
+}
+
+.shortcuts kbd {
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--surface-control);
+  color: var(--text-strong);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .shortcuts {
+    columns: 1;
+  }
+}

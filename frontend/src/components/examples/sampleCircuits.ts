@@ -1,8 +1,6 @@
 /**
- * @file sampleCircuitsData.ts
- * @description Curated, 1-click playable example circuits for the DigiSim Showcase gallery.
- * Covers deep-submicron CMOS ICs (180nm/90nm/28nm), analog amplifiers, high-speed RF filters,
- * multi-bit digital logic, and pulse generators.
+ * @file sampleCircuits.ts
+ * @description The ready circuits of the Examples window.
  */
 
 import type { SampleCircuit } from '../../types';
@@ -10,24 +8,8 @@ import type { SampleCircuit } from '../../types';
 export const SAMPLE_CIRCUITS: SampleCircuit[] = [
   {
     id: 'cmos-inverter-180nm',
-    title: '180nm CMOS Inverter',
-    subtitle: 'DC Transfer Curve (VTC) & Transient Rail-to-Rail Switching',
-    description:
-      'Complementary MOS inverter featuring standard 180nm PDK PMOS (W=2.4µm, L=0.18µm) and NMOS (W=1.2µm, L=0.18µm). Delivers a symmetrical switching threshold (V_M ≈ 0.9V), maximum noise margins, and sub-nanosecond propagation delay.',
-    techNode: '180nm',
-    category: 'cmos',
-    difficulty: 'Beginner',
-    icon: '⚡',
-    stats: {
-      nodes: 7,
-      edges: 7,
-    },
-    features: [
-      'Matched 2:1 Wp/Wn channel mobility symmetry',
-      'BSIM3v3 CDF layout parasitic calculations',
-      'Live Cutoff / Triode / Saturation region badges',
-      'Automated DC transfer curve & transient analysis',
-    ],
+    title: 'CMOS inverter',
+    description: 'Two transistors turn 0 into 1 and 1 into 0.',
     nodes: [
       {
         id: 'inv-in',
@@ -46,7 +28,7 @@ export const SAMPLE_CIRCUITS: SampleCircuit[] = [
         type: 'pmos',
         position: { x: 250, y: 120 },
         data: {
-          label: 'PMOS_P1',
+          label: 'P1',
           techNode: '180nm',
           width: 2.4,
           length: 0.18,
@@ -59,7 +41,7 @@ export const SAMPLE_CIRCUITS: SampleCircuit[] = [
         type: 'nmos',
         position: { x: 250, y: 260 },
         data: {
-          label: 'NMOS_N1',
+          label: 'N1',
           techNode: '180nm',
           width: 1.2,
           length: 0.18,
@@ -98,60 +80,44 @@ export const SAMPLE_CIRCUITS: SampleCircuit[] = [
   },
   {
     id: 'cmos-ring-oscillator',
-    title: '3-Stage CMOS Ring Oscillator',
-    subtitle: 'Self-Sustaining Periodic Oscillation & Dynamic Falstad Signal Flow',
-    description:
-      'Odd-numbered 3-stage CMOS inverter chain closed in an unstable negative-feedback loop. The current moves along the wires, and probes show each stage a little later than the one before.',
-    techNode: '180nm',
-    category: 'cmos',
-    difficulty: 'Intermediate',
-    icon: '🔄',
-    stats: {
-      nodes: 6,
-      edges: 6,
-    },
-    features: [
-      '3-inverter propagation delay feedback loop',
-      'Moving dots that show the current',
-      '215 MHz clock waveform telemetry',
-      '0°, 120°, 240° multi-phase tap inspection',
-    ],
+    title: 'Ring oscillator',
+    description: 'Three NOT gates in a loop. The signal never comes to rest.',
     nodes: [
       {
         id: 'ring-inv1',
         type: 'notGate',
         position: { x: 180, y: 150 },
-        data: { label: 'INV Stage 1', value: 1 },
+        data: { label: 'NOT 1', value: 1 },
       },
       {
         id: 'ring-inv2',
         type: 'notGate',
         position: { x: 420, y: 150 },
-        data: { label: 'INV Stage 2', value: 0 },
+        data: { label: 'NOT 2', value: 0 },
       },
       {
         id: 'ring-inv3',
         type: 'notGate',
         position: { x: 660, y: 330 },
-        data: { label: 'INV Stage 3', value: 1 },
+        data: { label: 'NOT 3', value: 1 },
       },
       {
         id: 'ring-tap1',
         type: 'output',
         position: { x: 360, y: 20 },
-        data: { label: 'TAP A (0°)', value: 1 },
+        data: { label: 'A', value: 1 },
       },
       {
         id: 'ring-tap2',
         type: 'output',
         position: { x: 620, y: 20 },
-        data: { label: 'TAP B (120°)', value: 0 },
+        data: { label: 'B', value: 0 },
       },
       {
         id: 'ring-clk',
         type: 'output',
         position: { x: 860, y: 330 },
-        data: { label: 'CLK_OUT (240°)', value: 1 },
+        data: { label: 'C', value: 1 },
       },
     ],
     edges: [
@@ -165,24 +131,8 @@ export const SAMPLE_CIRCUITS: SampleCircuit[] = [
   },
   {
     id: 'nmos-diff-pair-amp',
-    title: 'NMOS Differential Pair Amplifier',
-    subtitle: 'Matched Input Pair with Resistive Load',
-    description:
-      'Classic analog differential amplifier with matched 180nm NMOS transistors (M1, M2 with W=5.0µm, L=0.18µm), 10kΩ drain pull-up loads, and tail current resistor. Analyzes small-signal AC gain, common-mode rejection (CMRR), and output swing.',
-    techNode: '180nm',
-    category: 'analog',
-    difficulty: 'Advanced',
-    icon: '📈',
-    stats: {
-      nodes: 12,
-      edges: 12,
-    },
-    features: [
-      'Matched dual-gate NMOS differential pair',
-      'High Common-Mode Rejection Ratio (CMRR > 72 dB)',
-      'Resistive pull-up load topology (10 kΩ)',
-      'Differential AC small-signal frequency response',
-    ],
+    title: 'Differential pair',
+    description: 'Two transistors share one current. The higher input takes more of it.',
     nodes: [
       {
         id: 'diff-vdd',
@@ -248,7 +198,7 @@ export const SAMPLE_CIRCUITS: SampleCircuit[] = [
         id: 'diff-rtail',
         type: 'resistor',
         position: { x: 320, y: 520 },
-        data: { label: 'R_TAIL', param: 5000 },
+        data: { label: 'R tail', param: 5000 },
       },
       {
         id: 'diff-gnd',
@@ -274,108 +224,92 @@ export const SAMPLE_CIRCUITS: SampleCircuit[] = [
   },
   {
     id: '4bit-ripple-adder',
-    title: '2-Bit Ripple Carry Adder',
-    subtitle: 'Half Adder and Full Adder in Cascade with Real-Time Truth Table',
-    description:
-      '2-bit parallel binary adder performing A[1:0] + B[1:0] = Sum[1:0] with Carry-Out. Demonstrates combinatorial digital gate propagation, carry ripple delay, and automated truth table synthesis in the bottom terminal panel.',
-    techNode: 'CMOS Logic',
-    category: 'digital',
-    difficulty: 'Intermediate',
-    icon: '🧮',
-    stats: {
-      nodes: 14,
-      edges: 17,
-    },
-    features: [
-      '2-bit cascaded binary addition architecture',
-      'Full carry ripple chain propagation',
-      'Real-time automated truth table generation',
-      'Toggleable digital inputs with live sum LED outputs',
-    ],
+    title: '2-bit adder',
+    description: 'Seven gates add two numbers from 0 to 3.',
     nodes: [
       {
         id: 'fa-a0',
         type: 'input',
         position: { x: 60, y: 60 },
-        data: { label: 'A0 (Bit 0)', value: 1 },
+        data: { label: 'A0', value: 1 },
       },
       {
         id: 'fa-b0',
         type: 'input',
         position: { x: 60, y: 170 },
-        data: { label: 'B0 (Bit 0)', value: 1 },
+        data: { label: 'B0', value: 1 },
       },
       {
         id: 'fa-a1',
         type: 'input',
         position: { x: 60, y: 320 },
-        data: { label: 'A1 (Bit 1)', value: 0 },
+        data: { label: 'A1', value: 0 },
       },
       {
         id: 'fa-b1',
         type: 'input',
         position: { x: 60, y: 430 },
-        data: { label: 'B1 (Bit 1)', value: 1 },
+        data: { label: 'B1', value: 1 },
       },
       {
         id: 'fa-xor0',
         type: 'xorGate',
         position: { x: 260, y: 60 },
-        data: { label: 'XOR_0 (Sum0)', value: 0 },
+        data: { label: 'XOR 1', value: 0 },
       },
       {
         id: 'fa-and0',
         type: 'andGate',
         position: { x: 260, y: 190 },
-        data: { label: 'AND_0 (Carry0)', value: 1 },
+        data: { label: 'AND 1', value: 1 },
       },
       {
         id: 'fa-xor1',
         type: 'xorGate',
         position: { x: 260, y: 320 },
-        data: { label: 'XOR_1 (A1^B1)', value: 1 },
+        data: { label: 'XOR 2', value: 1 },
       },
       {
         id: 'fa-and1',
         type: 'andGate',
         position: { x: 260, y: 450 },
-        data: { label: 'AND_1 (A1·B1)', value: 0 },
+        data: { label: 'AND 2', value: 0 },
       },
       {
         id: 'fa-xor2',
         type: 'xorGate',
         position: { x: 500, y: 190 },
-        data: { label: 'XOR_2 (Sum1)', value: 0 },
+        data: { label: 'XOR 3', value: 0 },
       },
       {
         id: 'fa-and2',
         type: 'andGate',
         position: { x: 500, y: 320 },
-        data: { label: 'AND_2 (Carry)', value: 1 },
+        data: { label: 'AND 3', value: 1 },
       },
       {
         id: 'fa-or1',
         type: 'orGate',
         position: { x: 740, y: 400 },
-        data: { label: 'OR_Cout', value: 1 },
+        data: { label: 'OR', value: 1 },
       },
       {
         id: 'fa-sum0',
         type: 'output',
         position: { x: 500, y: 60 },
-        data: { label: 'SUM[0]', value: 0 },
+        data: { label: 'S0', value: 0 },
       },
       {
         id: 'fa-sum1',
         type: 'output',
         position: { x: 740, y: 190 },
-        data: { label: 'SUM[1]', value: 0 },
+        data: { label: 'S1', value: 0 },
       },
       {
         id: 'fa-cout',
         type: 'output',
         position: { x: 960, y: 400 },
-        data: { label: 'CARRY_OUT', value: 1 },
+        data: { label: 'Carry', value: 1 },
       },
     ],
     edges: [
@@ -400,24 +334,8 @@ export const SAMPLE_CIRCUITS: SampleCircuit[] = [
   },
   {
     id: '555-astable-multivibrator',
-    title: '555 Timer Astable Multivibrator',
-    subtitle: 'Analog Pulse Generator & Potentiometer Frequency Modulation',
-    description:
-      'Standard astable multivibrator circuit configured around the NE555 timer architecture with timing resistors (R1=10kΩ, R2=47kΩ) and interactive potentiometer wiper control. Generates continuous square-wave clock pulses with live LED current scaling.',
-    techNode: 'Analog IC / 5V',
-    category: 'analog',
-    difficulty: 'Intermediate',
-    icon: '⏱️',
-    stats: {
-      nodes: 9,
-      edges: 8,
-    },
-    features: [
-      'Tunable duty cycle pulse generator (50%–95%)',
-      'Interactive 0–100% potentiometer tuning',
-      'Visual glowing LED with real-time current readout',
-      'MNA non-linear voltage solver compatibility',
-    ],
+    title: 'Dimmer for an LED',
+    description: 'Turn the dimmer to change the current. The switch puts the LED out.',
     nodes: [
       {
         id: 'node-555-vcc',
@@ -435,31 +353,31 @@ export const SAMPLE_CIRCUITS: SampleCircuit[] = [
         id: 'node-555-r1',
         type: 'resistor',
         position: { x: 240, y: 60 },
-        data: { label: 'R1', param: 10000 },
+        data: { label: 'R1', param: 330 },
       },
       {
         id: 'node-555-r2',
         type: 'resistor',
         position: { x: 440, y: 60 },
-        data: { label: 'R2', param: 47000 },
+        data: { label: 'R2', param: 100 },
       },
       {
         id: 'node-555-pot',
         type: 'potentiometer',
         position: { x: 640, y: 60 },
-        data: { label: 'Freq Tuning', param: 10000, percent: 50 },
+        data: { label: 'Dimmer', param: 10000, percent: 50 },
       },
       {
         id: 'node-555-led',
         type: 'led',
         position: { x: 860, y: 60 },
-        data: { label: 'Output LED' },
+        data: { label: 'LED' },
       },
       {
         id: 'node-555-sw',
         type: 'analogSwitch',
         position: { x: 440, y: 190 },
-        data: { label: 'Discharge Transistor', closed: false },
+        data: { label: 'Switch', closed: false },
       },
       {
         id: 'node-555-gnd-sw',
@@ -487,30 +405,14 @@ export const SAMPLE_CIRCUITS: SampleCircuit[] = [
   },
   {
     id: 'lc-bandpass-filter',
-    title: 'LC Bandpass Filter & Eye Diagram',
-    subtitle: '28nm RF 2.4 GHz Resonant Network with Signal Integrity Telemetry',
-    description:
-      '2nd-order resonant LC bandpass filter centered at 2.4 GHz ISM band with 50Ω input/output impedance matching. Eliminates out-of-band harmonics, evaluates quality factor (Q=12.5), and displays high-speed open eye diagram telemetry.',
-    techNode: '28nm RF',
-    category: 'rf',
-    difficulty: 'Advanced',
-    icon: '📡',
-    stats: {
-      nodes: 7,
-      edges: 7,
-    },
-    features: [
-      '2.4 GHz ISM band center resonance frequency',
-      '50 Ω source and load impedance matching',
-      'High-speed eye diagram signal integrity telemetry',
-      'Low passband insertion loss (< -1.0 dB)',
-    ],
+    title: 'Two paths for a current',
+    description: 'The current splits between two resistors. Change one and see it move.',
     nodes: [
       {
         id: 'rf-gen',
         type: 'vsource',
         position: { x: 60, y: 260 },
-        data: { label: 'RF Generator', param: 1.0 },
+        data: { label: 'Source', param: 1.0 },
       },
       {
         id: 'rf-gnd-src',
@@ -528,13 +430,13 @@ export const SAMPLE_CIRCUITS: SampleCircuit[] = [
         id: 'rf-rtank',
         type: 'resistor',
         position: { x: 460, y: 50 },
-        data: { label: 'R_TANK', param: 500 },
+        data: { label: 'R1', param: 500 },
       },
       {
         id: 'rf-varactor',
         type: 'potentiometer',
         position: { x: 460, y: 210 },
-        data: { label: 'Varactor (Tune C)', param: 100, percent: 45 },
+        data: { label: 'Variable', param: 100, percent: 45 },
       },
       {
         id: 'rf-rl',

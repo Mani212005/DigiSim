@@ -1,0 +1,89 @@
+/**
+ * @file examples.css
+ * @description The examples: a picture, a name and one sentence each. The pictures are also used where
+ * the assistant offers a circuit.
+ */
+
+.examples {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: 0;
+  list-style: none;
+}
+
+.examples li {
+  display: flex;
+}
+
+.example {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 0 0 6px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--text-body);
+  font: inherit;
+  font-size: var(--type-small);
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+}
+
+.example strong {
+  margin: 10px 4px 2px;
+  color: var(--text-strong);
+  font-size: var(--type-body);
+  font-weight: 650;
+}
+
+.example span {
+  margin: 0 4px;
+}
+
+.circuit-drawing {
+  box-sizing: border-box;
+  width: 100%;
+  height: 132px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--surface-control);
+  color: var(--text-strong);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: background var(--motion-quick);
+}
+
+.circuit-drawing * {
+  stroke-width: inherit;
+  vector-effect: non-scaling-stroke;
+}
+
+.circuit-drawing .circuit-drawing__wire {
+  stroke: var(--signal-low);
+}
+
+.circuit-drawing text {
+  display: none;
+}
+
+.example:hover .circuit-drawing {
+  background: var(--surface-hover);
+}
+
+@media (max-width: 760px) {
+  .examples {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .circuit-drawing {
+    height: 104px;
+    padding: 10px;
+  }
+}

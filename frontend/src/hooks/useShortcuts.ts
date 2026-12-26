@@ -18,7 +18,7 @@ export interface Shortcuts {
   /** Only while more than one part is selected. */
   combine?: () => void;
   toggleRun: () => void;
-  toggleShortcuts: () => void;
+  openShortcuts: () => void;
   toggleGraph: () => void;
   toggleSheet: (name: SheetName) => void;
   fitView: () => void;
@@ -58,7 +58,7 @@ export function useShortcuts(shortcuts: Shortcuts): void {
         now.remove();
       } else if (key === '?' || (event.shiftKey && key === '/')) {
         event.preventDefault();
-        now.toggleShortcuts();
+        now.openShortcuts();
       } else if (key === 'escape') {
         now.leave();
       } else if (event.code === 'Space' && !target?.closest('button')) {

@@ -61,12 +61,12 @@ test('Combine parts is offered once several are selected', () => {
   expect(offers()).toBe(true);
 });
 
-test('Examples in the file menu opens the gallery', () => {
+test('Examples in the file menu opens the examples', () => {
   render(<App />);
   fireEvent.click(screen.getByRole('button', { name: /^file/i }));
   fireEvent.click(screen.getByRole('button', { name: 'Examples' }));
-  expect(screen.getByRole('heading', { level: 2, name: /circuit gallery showcase/i })).toBeInTheDocument();
-  expect(screen.getByText('180nm CMOS Inverter')).toBeInTheDocument();
+  expect(screen.getByRole('heading', { level: 2, name: 'Examples' })).toBeInTheDocument();
+  expect(screen.getByText('CMOS inverter')).toBeInTheDocument();
 });
 
 test('a new visitor gets a short start, and an example to try', () => {

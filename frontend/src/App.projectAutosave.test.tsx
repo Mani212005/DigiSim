@@ -241,7 +241,7 @@ test('loading an example asks before replacing an open project', async () => {
   await openDemoProject();
 
   runCommand('Examples');
-  fireEvent.click(screen.getAllByRole('button', { name: /load into canvas/i })[0]);
+  fireEvent.click(screen.getByRole('button', { name: /^CMOS inverter/ }));
   expect(confirm).toHaveBeenCalledWith(expect.stringContaining('project "Demo"'));
   expect(screen.getByText('2 parts')).toBeInTheDocument();
 });
@@ -516,7 +516,7 @@ test('a running clock is not an edit: it saves nothing and makes no undo step', 
   mockApi.get.mockResolvedValue({ ...folder, state: { nodes: [clock], edges: [] } });
   render(<App />);
   await openDemoProject();
-  expect(screen.getByTestId('health-clock-speed')).toHaveTextContent('10 MHz clock at 1 cycle per second');
+  expect(screen.getByTestId('health-clock-speed')).toHaveTextContent('10 MHz in slow motion');
   for (let half = 0; half < 40; half += 1) {
     await act(async () => {
       jest.advanceTimersByTime(500);

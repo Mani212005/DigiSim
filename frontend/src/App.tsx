@@ -63,8 +63,8 @@ import { GraphPanel } from './components/graph/GraphPanel';
 import CircuitHealthBar from './components/hud/CircuitHealthBar';
 import DigiCopilotPanel from './components/hud/DigiCopilotPanel';
 import Pcb3DViewer from './components/canvas/Pcb3DViewer';
-import CircuitGalleryModal from './components/showcase/CircuitGalleryModal';
-import { SAMPLE_CIRCUITS } from './components/showcase/sampleCircuitsData';
+import { Examples } from './components/examples/Examples';
+import { SAMPLE_CIRCUITS } from './components/examples/sampleCircuits';
 import { CommandBar } from './components/shell/CommandBar';
 import { Header } from './components/shell/Header';
 import { titleOf } from './components/shell/parts';
@@ -72,7 +72,7 @@ import { SwitchHint } from './components/shell/SwitchHint';
 import { useWelcome, Welcome } from './components/shell/Welcome';
 import { ZoomControls } from './components/shell/ZoomControls';
 import type { ShellActions } from './components/shell/shellActions';
-import HotkeyCheatsheetModal from './components/hud/HotkeyCheatsheetModal';
+import { Shortcuts } from './components/shell/Shortcuts';
 import { align } from './components/card/align';
 import { Card } from './components/card/Card';
 import { placeNetlist } from './logic/netlistIO';
@@ -255,7 +255,7 @@ function App(): React.ReactElement {
   const [galleryOpen, setGalleryOpen] = useState(false);
   // Someone with a circuit in this browser has been here before.
   const welcome = useWelcome(!draft);
-  const [hotkeyCheatsheetOpen, setHotkeyCheatsheetOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const commandField = useRef<HTMLInputElement>(null);
   const [theme, toggleTheme] = useTheme();
   const [activeTechNode, setActiveTechNode] = useState<TechNode>('180nm');
@@ -815,8 +815,7 @@ function App(): React.ReactElement {
 
   const sheets = useSheets();
   const leaveTop = (): void => {
-    if (hotkeyCheatsheetOpen) setHotkeyCheatsheetOpen(false);
-    else if (sheets.open) sheets.close();
+    if (sheets.open) sheets.close();
     else if (path.length > 0) leaveTo(path.length - 1);
   };
   useShortcuts({
@@ -827,7 +826,7 @@ function App(): React.ReactElement {
     selectAll,
     combine: combineSelection,
     toggleRun: () => setIsSimulating((running) => !running),
-    toggleShortcuts: () => setHotkeyCheatsheetOpen((open) => !open),
+    openShortcuts: () => setShortcutsOpen(true),
     toggleGraph: graph.toggle,
     toggleSheet: sheets.toggle,
     fitView: fitNow,
@@ -896,7 +895,7 @@ function App(): React.ReactElement {
     openSelected,
     leaveElement: path.length > 0 ? () => leaveTo(path.length - 1) : undefined,
     openGuide: welcome.open,
-    openShortcuts: () => setHotkeyCheatsheetOpen(true),
+    openShortcuts: () => setShortcutsOpen(true),
     theme,
     toggleTheme,
   };
@@ -941,21 +940,8 @@ function App(): React.ReactElement {
         />
       )}
       {combineDialog}
-      {galleryOpen && (
-        <CircuitGalleryModal
-          open={galleryOpen}
-          onClose={() => setGalleryOpen(false)}
-          onLoadCircuit={handleLoadSampleCircuit}
-        />
-      )}
-      <HotkeyCheatsheetModal
-        open={hotkeyCheatsheetOpen}
-        onClose={() => setHotkeyCheatsheetOpen(false)}
-        onOpenCommandPalette={() => commandField.current?.focus()}
-        onToggleSimulation={actions.toggleRun}
-        onUndo={undo}
-        onPopHierarchy={actions.leaveElement}
-      />
+      {galleryOpen && <Examples onClose={() => setGalleryOpen(false)} onOpen={handleLoadSampleCircuit} />}
+      {shortcutsOpen && <Shortcuts onClose={() => setShortcutsOpen(false)} />}
       <div className={`content-wrapper${graph.isOpen ? ' graph-open' : ''}`}>
         <div className="canvas-column">
           {conflict && (
