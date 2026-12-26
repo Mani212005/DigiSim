@@ -8,6 +8,7 @@
 
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { HALF_ADDER } from './components/examples/halfAdder';
 import App from './App';
 import { findElement, readLibrary } from './logic/library/personalLibrary';
 import type { CustomComponentDefinition, DigiNode, ProjectPatch, ProjectsApi } from './types';
@@ -146,7 +147,7 @@ test('without a project, a tab closed inside a cell keeps the root circuit', () 
     window.dispatchEvent(new Event('pagehide'));
   });
   const draft = JSON.parse(localStorage.getItem('digisim.draft') ?? '{}') as { nodes: DigiNode[] };
-  expect(draft.nodes.map((node) => node.id)).toEqual(['1', '2', '4']);
+  expect(draft.nodes.map((node) => node.id)).toEqual(HALF_ADDER.nodes.map((node) => node.id));
 });
 
 test('a canvas that never goes quiet is still saved', async () => {
