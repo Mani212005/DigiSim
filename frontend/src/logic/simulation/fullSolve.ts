@@ -14,12 +14,12 @@ import { highVolts } from '../wiring/highVolts';
 import { electricalCircuit, findNets } from '../wiring/nets';
 import { terminalOf } from '../wiring/pins';
 import { unifySupplies } from '../wiring/supplies';
+import { solveAnalogIsland } from './analogSolve';
 import { isClock, START } from './clocks';
 import { runCircuit } from './digital';
-import { ANALOG_TYPES, NEEDS_VOLTAGES, partitionIslands } from './islands';
+import { ANALOG_TYPES, needsVoltages, partitionIslands, supplyOf } from './islands';
 import { READINGS } from './liveState';
 import { solveMixedIsland } from './mixed';
-import { solveAnalogIsland } from './mna';
 
 /** Parts that can be drawn but that no solver has a model for. */
 const PARTS_WITHOUT_MODEL: ReadonlyMap<string, string> = new Map([
@@ -137,10 +137,11 @@ export function simulate(nodes: DigiNode[], edges: DigiEdge[], time = START): Di
   /** Show what the analog solver found for a part, or for the element it is inside of. */
   const show = (outputs: AnalogOutputs, id: string): void => {
     if (outputs.voltages) voltages.set(id, outputs.voltages);
+    const warning = outputs.undecided ? `Not simulated: ${outputs.undecided}` : outputs.simWarning;
     const node = mutableById(id);
     if (!node) {
       const owner = mutableById(opened.ownerOf.get(id) ?? '');
-      if (owner && outputs.simWarning) owner.data.simWarning = outputs.simWarning;
+      if (owner && warning) owner.data.simWarning = warning;
       return;
     }
     node.data.voltages = outputs.voltages;
@@ -148,7 +149,7 @@ export function simulate(nodes: DigiNode[], edges: DigiEdge[], time = START): Di
     node.data.current = outputs.current;
     node.data.voltageDrop = outputs.voltageDrop;
     if (outputs.brightness !== undefined) node.data.brightness = outputs.brightness;
-    if (outputs.simWarning) node.data.simWarning = outputs.simWarning;
+    if (warning) node.data.simWarning = warning;
     if (outputs.region) node.data.region = outputs.region;
     if (outputs.vth !== undefined) node.data.vth = outputs.vth;
     if (outputs.cdf) node.data.cdf = outputs.cdf;
@@ -175,6 +176,7 @@ export function simulate(nodes: DigiNode[], edges: DigiEdge[], time = START): Di
   const isDigital = (node: DigiNode): boolean => !isAnalog(node) && !isBoard(node) && node.type !== 'output';
 
   if (circuit.nodes.some((node) => isAnalog(node) || isUnmodelled(node) || isBoard(node))) {
+    const high = highVolts(circuit.nodes);
     for (const island of partitionIslands(circuit.nodes, circuit.edges)) {
       const unmodelled = island.nodes.find(isUnmodelled);
       if (unmodelled) {
@@ -186,9 +188,9 @@ export function simulate(nodes: DigiNode[], edges: DigiEdge[], time = START): Di
           if (outputs.unsolved) flag(id, `Not simulated: ${outputs.unsolved}`);
           else show(outputs, id);
         });
-      } else if (island.nodes.some(({ type }) => NEEDS_VOLTAGES.has(type ?? '')) && island.nodes.some(isDigital)) {
+      } else if (needsVoltages(island.nodes, supplyOf(island.nodes, high)) && island.nodes.some(isDigital)) {
         const { solved, failed, warnings } = solveMixedIsland(island, {
-          high: highVolts(nodes),
+          high,
           seconds: time.seconds,
           levelInto: levels.levelInto,
         });

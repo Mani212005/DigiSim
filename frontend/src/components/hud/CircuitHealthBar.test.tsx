@@ -81,7 +81,15 @@ describe('Circuit Health Diagnostic Logic', () => {
       { id: 'n1', position: { x: 0, y: 0 }, type: 'nmos', data: { label: 'N1', value: 0 } },
     ]);
     expect(summary.nmos).toEqual({ saturation: 0, triode: 0, cutoff: 0, total: 1 });
-    expect(summary.summaryText).not.toMatch(/sat/i);
+    expect(summary.summaryText).toBe('');
+  });
+
+  it('omits incomplete regions when only one transistor has a DC reading', () => {
+    const summary = summarizeTransistorRegions([
+      { id: 'n1', position: { x: 0, y: 0 }, type: 'nmos', data: { label: 'N1', region: 'Cutoff' } },
+      { id: 'p1', position: { x: 0, y: 0 }, type: 'pmos', data: { label: 'P1' } },
+    ]);
+    expect(summary.summaryText).toBe('');
   });
 
   it('counts only the fixes it made', () => {
