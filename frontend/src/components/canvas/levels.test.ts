@@ -51,3 +51,9 @@ test('two that drive different levels are a conflict', () => {
   const nodes = [part('A', 'input', { value: 1 }), part('B', 'input', { value: 0 }), part('and', 'andGate')];
   expect(new Set(Object.values(levelsOf(nodes, [wire('A', 'and/a'), wire('B', 'and/a')])))).toEqual(new Set(['conflict']));
 });
+
+test('the wire of a gate that nothing drives is marked, where the circuit has no answer because of it', () => {
+  const nodes = [part('V', 'vsource', { param: 5 }), part('N', 'nmos', FET), part('P', 'pmos', FET)];
+  const edges = [wire('V/s:pos', 'N/t:d'), wire('N/s:g', 'P/t:g'), wire('N/s:s', 'P/t:s'), wire('P/s:d', 'V/t:neg')];
+  expect(levelsOf(nodes, edges)).toEqual({ 'V/s:pos>N/t:d': 'high', 'N/s:g>P/t:g': 'undriven', 'N/s:s>P/t:s': 'open', 'P/s:d>V/t:neg': 'low' });
+});

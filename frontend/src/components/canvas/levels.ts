@@ -8,12 +8,14 @@ import { wireReader } from '../../logic/simulation/readings';
 import { findNets } from '../../logic/wiring/nets';
 import type { Net } from '../../logic/wiring/nets';
 import { terminalOf } from '../../logic/wiring/pins';
+import type { Pin } from '../../logic/wiring/pins';
 
 /**
  * 'voltage' is a solved voltage that is neither the supply nor ground. 'conflict' has no single
- * answer, and 'open' is not driven or not simulated.
+ * answer, and 'open' is not driven or not simulated. 'undriven' is open too, but a transistor has its
+ * gate there, so that the circuit has no answer until something drives it.
  */
-export type Level = 'high' | 'low' | 'voltage' | 'conflict' | 'open';
+export type Level = 'high' | 'low' | 'voltage' | 'conflict' | 'open' | 'undriven';
 
 export interface CircuitLevels {
   /** By id of the wire. */
@@ -28,6 +30,9 @@ export const pinKey = (nodeId: string, terminal: string): string => `${nodeId}/$
 
 /** Share of the highest voltage within which a voltage counts as the supply or as ground. */
 const CLOSE = 0.05;
+
+const isGate = ({ handle }: Pin): boolean => terminalOf(handle) === 'g';
+
 /**
  * Work out what the wires carry.
  * @param nodes - Canvas nodes with their simulation results
@@ -37,11 +42,16 @@ const CLOSE = 0.05;
 export function circuitLevels(nodes: DigiNode[], edges: DigiEdge[]): CircuitLevels {
   const highest = Math.max(0, ...nodes.flatMap(({ data }) => Object.values(data.voltages ?? {})));
 
+  /** The solver warns about a transistor only where its open gate matters. */
+  const warned = new Set(nodes.filter(({ data }) => data.simWarning).map(({ id }) => id));
   const readWire = wireReader(nodes, edges);
   const levelOf = ({ pins, junctions }: Net): Level => {
     const reading = readWire([...pins, ...junctions.map((nodeId) => ({ nodeId, handle: null }))]);
     if (reading.kind === 'level') return reading.level === 1 ? 'high' : 'low';
-    if (reading.kind === 'unknown') return reading.why === 'undefined' ? 'conflict' : 'open';
+    if (reading.kind === 'unknown') {
+      if (reading.why === 'undefined') return 'conflict';
+      return reading.why === 'floating' && pins.some((pin) => isGate(pin) && warned.has(pin.nodeId)) ? 'undriven' : 'open';
+    }
     if (reading.volts <= highest * CLOSE) return 'low';
     return reading.volts >= highest * (1 - CLOSE) ? 'high' : 'voltage';
   };
