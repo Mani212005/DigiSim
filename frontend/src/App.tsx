@@ -35,7 +35,6 @@ import { useWiring } from './hooks/useWiring';
 import { Canvas } from './components/canvas/Canvas';
 import { isInView, useFitCircuit } from './components/canvas/fitCircuit';
 import { newId, reserveIds } from './logic/circuitIds';
-import {} from './logic/wiring/editWires';
 import { dropLostWires } from './logic/library/elements';
 import { isJunction } from './logic/wiring/pins';
 import { changePart, unifySupplies } from './logic/wiring/supplies';

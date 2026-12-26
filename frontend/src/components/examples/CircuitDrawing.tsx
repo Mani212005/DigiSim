@@ -20,12 +20,23 @@ function pictureOf({ type = '', data }: DigiNode): React.ReactNode {
   return art && <>{Object.entries(art.leads).map(([terminal, d]) => <path key={terminal} d={d} />)}{art.body(data)}</>;
 }
 
+/** How much nearer the parts stand than on the canvas. With all of its room they would be too small to know. */
+const NEARER = { x: 0.58, y: 0.72 };
+
+/** Every part the same size, with its middle nearer to the others. */
+function movedNearer(nodes: DigiNode[]): DigiNode[] {
+  return placesOf(nodes, []).parts.map(({ node, x, y, width, height }) => ({
+    ...node,
+    position: { x: (x + width / 2) * NEARER.x - width / 2, y: (y + height / 2) * NEARER.y - height / 2 },
+  }));
+}
+
 /** Room around the parts for the width of the lines. */
 const EDGE = 8;
 
 /** A circuit in small, fitted into its box. */
 export function CircuitDrawing({ nodes, edges }: { nodes: DigiNode[]; edges: DigiEdge[] }): React.ReactElement {
-  const places = placesOf(nodes, edges);
+  const places = placesOf(movedNearer(nodes), edges);
   const { left, top, width, height } = boxOf(places);
   return (
     <svg className="circuit-drawing" viewBox={`${left - EDGE} ${top - EDGE} ${width + 2 * EDGE} ${height + 2 * EDGE}`} aria-hidden="true">
