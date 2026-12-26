@@ -61,8 +61,9 @@ import InventoryModal from './components/InventoryModal';
 import { HoverReading } from './components/canvas/HoverReading';
 import { GraphPanel } from './components/graph/GraphPanel';
 import CircuitHealthBar from './components/hud/CircuitHealthBar';
-import DigiCopilotPanel from './components/hud/DigiCopilotPanel';
-import Pcb3DViewer from './components/canvas/Pcb3DViewer';
+import { Assistant } from './components/hud/Assistant';
+import { arrangeInRows } from './components/hud/arrangeInRows';
+import { BoardView } from './components/canvas/BoardView';
 import { freeSpotOn } from './components/canvas/freeSpot';
 import { Examples } from './components/examples/Examples';
 import { SAMPLE_CIRCUITS } from './components/examples/sampleCircuits';
@@ -150,7 +151,7 @@ function App(): React.ReactElement {
   // Raw canvas setters: only navigation (opening and leaving elements), simulation
   // results and stimulus, and whole-project replacement may use these directly.
   // Every edit goes through the guarded setNodes below, or checks
-  // refuseCellEdit itself before writing (DigiCopilot auto-arrange).
+  // refuseCellEdit itself before writing.
   const [nodes, setCanvasNodes, applyNodeChanges] = useNodesState(draft?.nodes ?? initialNodes);
   const [edges, setCanvasEdges, applyEdgeChanges] = useEdgesState(draft?.edges ?? initialEdges);
 
@@ -248,8 +249,8 @@ function App(): React.ReactElement {
   }, [rfInstance, setCanvasNodes, setCanvasEdges]);
   const { user, isGuest, openSignIn, logout } = useAuth();
   const [netlistOpen, setNetlistOpen] = useState(false);
-  const [copilotOpen, setCopilotOpen] = useState(false);
-  const [pcb3dOpen, setPcb3dOpen] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const [boardOpen, setBoardOpen] = useState(false);
   const [netlistImportOpen, setNetlistImportOpen] = useState(false);
   const [projectsOpen, setProjectsOpen] = useState(false);
   const [inventoryOpen, setInventoryOpen] = useState(false);
@@ -338,6 +339,7 @@ function App(): React.ReactElement {
       setCanvasNodes(newNodes);
       setCanvasEdges(newEdges);
       setGalleryOpen(false);
+      setAssistantOpen(false);
       fitCanvas();
     },
     [fitCanvas, setCanvasNodes, setCanvasEdges, confirmReplaceRoot]
@@ -791,7 +793,6 @@ function App(): React.ReactElement {
   );
   const handleToggleNetlist = useCallback(() => setNetlistOpen((netOpen) => !netOpen), []);
   const handleOpenNetlistImport = useCallback(() => setNetlistImportOpen(true), []);
-  const handleClosePcb3d = useCallback(() => setPcb3dOpen(false), []);
 
   const { combine, dialog: combineDialog } = useCombine({
     circuit: canvasCircuit,
@@ -877,8 +878,8 @@ function App(): React.ReactElement {
     process: activeTechNode,
     setProcess: handleSwitchPDK,
     toggleNetlist: () => setNetlistOpen((open) => !open),
-    toggleAssistant: () => setCopilotOpen((open) => !open),
-    toggleBoardView: () => setPcb3dOpen((open) => !open),
+    openAssistant: () => setAssistantOpen(true),
+    openBoardView: () => setBoardOpen(true),
     tool: tools.tool,
     setTool,
     isReal,
@@ -937,6 +938,18 @@ function App(): React.ReactElement {
       )}
       {combineDialog}
       {galleryOpen && <Examples onClose={() => setGalleryOpen(false)} onOpen={handleLoadSampleCircuit} />}
+      {assistantOpen && (
+        <Assistant
+          onClose={() => setAssistantOpen(false)}
+          onOpen={handleLoadSampleCircuit}
+          onArrange={nodes.length > 0 ? () => {
+            editCircuit({ nodes: settleJunctions(arrangeInRows(nodes), edges), edges });
+            setAssistantOpen(false);
+            fitCanvas();
+          } : undefined}
+        />
+      )}
+      {boardOpen && <BoardView nodes={nodes} edges={edges} onClose={() => setBoardOpen(false)} />}
       {shortcutsOpen && <Shortcuts onClose={() => setShortcutsOpen(false)} />}
       <div className={`content-wrapper${graph.isOpen ? ' graph-open' : ''}`}>
         <div className="canvas-column">
@@ -1010,29 +1023,6 @@ function App(): React.ReactElement {
           {welcome.isHinting && <SwitchHint key={circuitNumber} nodes={nodes} onDone={welcome.endHint} />}
           <CommandBar actions={actions} field={commandField} />
           <HoverReading nodes={nodes} edges={edges} canvas={canvasElement} isOff={Boolean(guide)} />
-          <DigiCopilotPanel
-            open={copilotOpen}
-            onClose={() => setCopilotOpen(false)}
-            nodes={nodes}
-            onApplySchematic={(newNodes, newEdges) => {
-              if (!confirmReplaceRoot('Applying the DigiCopilot schematic')) return false;
-              setCanvasNodes(newNodes);
-              setCanvasEdges(newEdges);
-              return true;
-            }}
-            onArrangeNodes={(arrangedNodes) => {
-              if (refuseCellEdit()) return false;
-              checkpoint();
-              setCanvasNodes(settleJunctions(arrangedNodes, edges));
-              return true;
-            }}
-          />
-          <Pcb3DViewer
-            open={pcb3dOpen}
-            onClose={handleClosePcb3d}
-            nodes={nodes}
-            edges={edges}
-          />
           {tools.isFingerSelecting && (
             <button type="button" className="select-mode-chip" onClick={tools.stopFingerSelecting}>
               Selecting. Tap to stop

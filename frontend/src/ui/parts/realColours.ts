@@ -16,3 +16,7 @@ export const LIVE = 'var(--signal-high)';
 export const BANDS = ['#3b3f46', '#8a5a3c', '#d2392e', '#ee7d22', '#f0c419', '#2f9a4c', '#2d6fd6', '#8a55c4', '#8b9099', '#fafafa'];
 export const GOLD = '#cfae4e';
 export const SILVER = '#b9bec6';
+/** A circuit board: its top, its tracks, and what lies in shade. */
+export const BOARD = '#2f6f55';
+export const COPPER = '#d9a05b';
+export const DEEP = '#24272c';

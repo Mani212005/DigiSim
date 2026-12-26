@@ -571,49 +571,6 @@ export interface SpiceOutputs extends AnalogOutputs {
 }
 
 // ---------------------------------------------------------------------------
-// DigiCopilot AI HUD & 3D PCB View (Checkpoint 4)
-// ---------------------------------------------------------------------------
-
-/** DigiCopilot active HUD tab. */
-export type DigiCopilotTab = 'synthesis' | 'routing' | 'sizing';
-
-/** Starting transistor sizes from a rule of thumb. */
-export interface WlSuggestion {
-  techNode: string;
-  wpNm: number;
-  wnNm: number;
-  ratio: number;
-}
-
-/** Props for the DigiCopilot HUD panel. */
-export interface DigiCopilotPanelProps {
-  nodes: DigiNode[];
-  open: boolean;
-  onClose: () => void;
-  /** Replace the canvas with a synthesized schematic; returns false when the replace was declined. */
-  onApplySchematic?: (nodes: DigiNode[], edges: DigiEdge[]) => boolean;
-  /** Move the current nodes into a new layout; returns false when the move was refused. */
-  onArrangeNodes?: (nodes: DigiNode[]) => boolean;
-}
-
-/** 3D PCB layer visibility options. */
-export interface Pcb3DLayerVisibility {
-  topCopper: boolean;
-  bottomCopper: boolean;
-  silkscreen: boolean;
-  substrate: boolean;
-  components3D: boolean;
-}
-
-/** Props for the WebGL 3D PCB Viewer component. */
-export interface Pcb3DViewerProps {
-  nodes: DigiNode[];
-  edges: DigiEdge[];
-  open: boolean;
-  onClose: () => void;
-}
-
-// ---------------------------------------------------------------------------
 // Examples
 // ---------------------------------------------------------------------------
 

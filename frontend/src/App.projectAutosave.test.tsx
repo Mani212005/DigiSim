@@ -246,28 +246,27 @@ test('loading an example asks before replacing an open project', async () => {
   expect(screen.getByText('2 parts')).toBeInTheDocument();
 });
 
-test('cancelling a DigiCopilot apply keeps the project and reports nothing synthesized', async () => {
+test('refusing a circuit of the assistant keeps the project', async () => {
   const confirm = jest.spyOn(window, 'confirm').mockReturnValue(false);
   render(<App />);
   await openDemoProject();
 
-  runCommand('DigiCopilot');
-  fireEvent.click(screen.getByRole('button', { name: /^synthesize$/i }));
+  runCommand('Assistant');
+  fireEvent.click(screen.getByRole('button', { name: /^CMOS inverter/ }));
 
   expect(confirm).toHaveBeenCalledWith(expect.stringContaining('project "Demo"'));
-  expect(screen.queryByText(/synthesized/i)).not.toBeInTheDocument();
   expect(screen.getByText('2 parts')).toBeInTheDocument();
 });
 
-test('accepting a DigiCopilot apply replaces the project and reports it', async () => {
+test('accepting a circuit of the assistant replaces the project and closes the window', async () => {
   jest.spyOn(window, 'confirm').mockReturnValue(true);
   render(<App />);
   await openDemoProject();
 
-  runCommand('DigiCopilot');
-  fireEvent.click(screen.getByRole('button', { name: /^synthesize$/i }));
+  runCommand('Assistant');
+  fireEvent.click(screen.getByRole('button', { name: /^CMOS inverter/ }));
 
-  expect(screen.getByText(/synthesized cmos inverter schematic/i)).toBeInTheDocument();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(screen.getByText('6 parts')).toBeInTheDocument();
 });
 
@@ -368,21 +367,20 @@ test('undo after Clear Canvas never reuses an existing node id', async () => {
   expect(new Set(ids).size).toBe(ids.length);
 });
 
-/** Run DigiCopilot's "AI Routing" auto-placement, as a user would. */
-function runCopilotAutoRoute(): void {
-  runCommand('DigiCopilot');
-  fireEvent.click(screen.getByRole('button', { name: /ai routing/i }));
-  fireEvent.click(screen.getByRole('button', { name: /run ai auto-placement/i }));
+/** Put the parts in rows, as a user would. */
+function arrangeParts(): void {
+  runCommand('Assistant');
+  fireEvent.click(screen.getByRole('button', { name: 'Arrange' }));
 }
 
-test('DigiCopilot auto-routing inside a cell is refused and never replaces the project', async () => {
+test('arranging the parts inside a cell is refused and never replaces the project', async () => {
   const confirm = jest.spyOn(window, 'confirm').mockReturnValue(true);
   render(<App />);
   await openDemoProject();
   drillIntoInverter();
   await screen.findByText(/ready-made cell: you can look/i);
 
-  runCopilotAutoRoute();
+  arrangeParts();
 
   expect(confirm).not.toHaveBeenCalled();
   expect(screen.getByRole('alert')).toHaveTextContent(/ready-made cell cannot be changed/i);
@@ -393,12 +391,12 @@ test('DigiCopilot auto-routing inside a cell is refused and never replaces the p
   }
 });
 
-test('DigiCopilot auto-routing at the root re-arranges the project without asking', async () => {
+test('arranging the parts of the main circuit changes the project without asking', async () => {
   const confirm = jest.spyOn(window, 'confirm').mockReturnValue(false);
   render(<App />);
   await openDemoProject();
 
-  runCopilotAutoRoute();
+  arrangeParts();
 
   expect(confirm).not.toHaveBeenCalled();
   await waitFor(
