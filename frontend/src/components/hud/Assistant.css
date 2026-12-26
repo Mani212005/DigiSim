@@ -19,13 +19,6 @@
   padding: 0;
 }
 
-.assistant__arrange {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-
 .assistant table {
   width: 100%;
   max-width: 380px;

@@ -40,11 +40,10 @@ test('the NAND gate is 0 only for two ones', () => {
   expect([[0, 0], [0, 1], [1, 0], [1, 1]].map((inputs) => outputOf(circuit, inputs))).toEqual([1, 1, 1, 0]);
 });
 
-test('the widths are called a rule of thumb, and there is nothing to arrange without parts', () => {
+test('the widths are called a rule of thumb', () => {
   render(<Assistant onClose={jest.fn()} onOpen={jest.fn()} />);
   expect(screen.getByText(/rule of thumb/)).toBeInTheDocument();
   const row = screen.getByRole('row', { name: /^180 nm/ });
   expect(within(row).getAllByRole('cell').map(({ textContent }) => textContent)).toEqual(['1.8 µm', '5.4 µm']);
   expect(screen.queryByText(/predict|delay|gain|AI/)).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Arrange' })).toBeDisabled();
 });

@@ -368,52 +368,6 @@ test('undo after Clear Canvas never reuses an existing node id', async () => {
   expect(new Set(ids).size).toBe(ids.length);
 });
 
-/** Put the parts in rows, as a user would. */
-function arrangeParts(): void {
-  runCommand('Assistant');
-  fireEvent.click(screen.getByRole('button', { name: 'Arrange' }));
-}
-
-test('arranging the parts inside a cell is refused and never replaces the project', async () => {
-  const confirm = jest.spyOn(window, 'confirm').mockReturnValue(true);
-  render(<App />);
-  await openDemoProject();
-  drillIntoInverter();
-  await screen.findByText(/ready-made cell: you can look/i);
-
-  arrangeParts();
-
-  expect(confirm).not.toHaveBeenCalled();
-  expect(screen.getByRole('alert')).toHaveTextContent(/ready-made cell cannot be changed/i);
-  expect(screen.getByText(/ready-made cell: you can look/i)).toBeInTheDocument();
-  await waitPastAutosave();
-  for (const call of mockApi.update.mock.calls) {
-    expect(savedIds(call)).toEqual(['101', '102']);
-  }
-});
-
-test('arranging the parts of the main circuit changes the project without asking', async () => {
-  const confirm = jest.spyOn(window, 'confirm').mockReturnValue(false);
-  render(<App />);
-  await openDemoProject();
-
-  arrangeParts();
-
-  expect(confirm).not.toHaveBeenCalled();
-  await waitFor(
-    () => {
-      const last = mockApi.update.mock.calls[mockApi.update.mock.calls.length - 1];
-      expect(last?.[1].state?.nodes?.find((node) => node.id === '102')?.position).toEqual({
-        x: 320,
-        y: 80,
-      });
-    },
-    { timeout: 3000 }
-  );
-  const last = mockApi.update.mock.calls[mockApi.update.mock.calls.length - 1];
-  expect(savedIds(last)).toEqual(['101', '102']);
-});
-
 describe("the user's own elements", () => {
   const OWN: CustomComponentDefinition = {
     id: 'own',

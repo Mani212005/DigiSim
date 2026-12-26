@@ -35,7 +35,7 @@ import { useWiring } from './hooks/useWiring';
 import { Canvas } from './components/canvas/Canvas';
 import { isInView, useFitCircuit } from './components/canvas/fitCircuit';
 import { newId, reserveIds } from './logic/circuitIds';
-import { settleJunctions } from './logic/wiring/editWires';
+import {} from './logic/wiring/editWires';
 import { dropLostWires } from './logic/library/elements';
 import { isJunction } from './logic/wiring/pins';
 import { changePart, unifySupplies } from './logic/wiring/supplies';
@@ -62,7 +62,6 @@ import { HoverReading } from './components/canvas/HoverReading';
 import { GraphPanel } from './components/graph/GraphPanel';
 import CircuitHealthBar from './components/hud/CircuitHealthBar';
 import { Assistant } from './components/hud/Assistant';
-import { arrangeInRows } from './components/hud/arrangeInRows';
 import { BoardView } from './components/canvas/BoardView';
 import { freeSpotOn } from './components/canvas/freeSpot';
 import { Examples } from './components/examples/Examples';
@@ -931,17 +930,7 @@ function App(): React.ReactElement {
       )}
       {combineDialog}
       {galleryOpen && <Examples onClose={() => setGalleryOpen(false)} onOpen={handleLoadSampleCircuit} />}
-      {assistantOpen && (
-        <Assistant
-          onClose={() => setAssistantOpen(false)}
-          onOpen={handleLoadSampleCircuit}
-          onArrange={nodes.length > 0 ? () => {
-            editCircuit({ nodes: settleJunctions(arrangeInRows(nodes), edges), edges });
-            setAssistantOpen(false);
-            fitCanvas();
-          } : undefined}
-        />
-      )}
+      {assistantOpen && <Assistant onClose={() => setAssistantOpen(false)} onOpen={handleLoadSampleCircuit} />}
       {boardOpen && <BoardView nodes={nodes} edges={edges} onClose={() => setBoardOpen(false)} />}
       {shortcutsOpen && <Shortcuts onClose={() => setShortcutsOpen(false)} />}
       <div className={`content-wrapper${graph.isOpen ? ' graph-open' : ''}`}>
