@@ -6,8 +6,8 @@
  */
 
 import type { DigiEdge, DigiNode } from '../../types';
-import { isJunction } from '../../logic/wiring/pins';
-import type { CircuitLevels } from './levels';
+import type { CircuitLevels, Level } from './levels';
+import { wireCurrents } from './wireCurrents';
 
 /** How the dashes move along a wire. */
 export interface WireFlow {
@@ -22,7 +22,7 @@ export interface DrawnWiresCache {
   byId: Map<string, { raw: DigiEdge; styled: DigiEdge }>;
 }
 
-/** Current that counts for a wire that is only known to carry a 1, in amperes. */
+/** Speed of the dashes on a wire between logic parts, as if this many amperes flowed. */
 const LOGIC_CURRENT = 0.005;
 /** Below this a wire counts as still. */
 const NO_CURRENT = 1e-6;
@@ -34,17 +34,13 @@ function flowOf(current: number): WireFlow | undefined {
   return { seconds: size < 0.001 ? 1.6 : size < 0.02 ? 1 : 0.5, backwards: current < 0 };
 }
 
-/** Everything that decides how a wire looks. */
-function lookOf(edge: DigiEdge, byId: Map<string, DigiNode>, levels: CircuitLevels, targetId?: string): { className: string; data?: WireFlow } {
-  const [source, target] = [byId.get(edge.source), byId.get(edge.target)];
-  const level = levels.wires.get(edge.id) ?? 'open';
-  // A solved current of 0 is an answer: nothing flows then, also on a wire that carries a 1.
-  const current = source?.data.current ?? (isJunction(source) ? target?.data.current : undefined);
-  return {
-    data: flowOf(current ?? (level === 'high' ? LOGIC_CURRENT : 0)),
-    // "nopan" keeps ReactFlow from panning when a wire is grabbed by finger.
-    className: `nopan wire--${level}${edge.id === targetId ? ' wire--target' : ''}`,
-  };
+/**
+ * The one rule for moving dashes. Between logic parts they mean that the wire is 1. On a wire with a
+ * transistor, a source, a resistor or a meter they mean amperes, so the current has to be known.
+ */
+function movement(edgeId: string, level: Level, { logicWires }: CircuitLevels, currents: ReadonlyMap<string, number>): WireFlow | undefined {
+  if (logicWires.has(edgeId)) return level === 'high' ? flowOf(LOGIC_CURRENT) : undefined;
+  return flowOf(currents.get(edgeId) ?? 0);
 }
 
 const isSameFlow = (a: WireFlow | undefined, b: WireFlow | undefined): boolean =>
@@ -60,9 +56,12 @@ const isSameFlow = (a: WireFlow | undefined, b: WireFlow | undefined): boolean =
  * @returns The wires to hand to ReactFlow: the same array when nothing looks different
  */
 export function drawnWires(nodes: DigiNode[], edges: DigiEdge[], levels: CircuitLevels, targetId?: string, cache?: DrawnWiresCache): DigiEdge[] {
-  const byId = new Map(nodes.map((node) => [node.id, node]));
+  const currents = wireCurrents(nodes, edges);
   const drawn = edges.map((edge): DigiEdge => {
-    const { className, data } = lookOf(edge, byId, levels, targetId);
+    const level = levels.wires.get(edge.id) ?? 'open';
+    // "nopan" keeps ReactFlow from panning when a wire is grabbed by finger.
+    const className = `nopan wire--${level}${edge.id === targetId ? ' wire--target' : ''}`;
+    const data = movement(edge.id, level, levels, currents);
     const last = cache?.byId.get(edge.id);
     if (last && last.raw === edge && last.styled.className === className && isSameFlow(last.styled.data, data)) return last.styled;
     // ReactFlow's own dashes would break up the wire.
