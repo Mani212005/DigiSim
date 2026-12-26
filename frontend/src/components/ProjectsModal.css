@@ -85,8 +85,14 @@
   color: var(--text-strong);
 }
 
+.project--asks,
+.project--asks:hover {
+  background: var(--surface-control);
+}
+
 .project .dialog__button {
   margin-left: 4px;
+  background: var(--surface-raised);
 }
 
 /* A row that is on its way. */
@@ -121,7 +127,6 @@
     flex-wrap: wrap;
     justify-content: flex-end;
     padding-bottom: 8px;
-    background: var(--surface-control);
   }
 
   .project--asks p {

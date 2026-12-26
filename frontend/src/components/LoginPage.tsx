@@ -45,7 +45,7 @@ function LoginPage(): React.ReactElement {
   return (
     <Dialog title={isNew ? 'Create an account' : 'Sign in'} size="small" isForm onClose={closeSignIn}>
       <div className="dialog__body sign-in">
-        <p>{isNew ? 'It is free, and keeps your circuits.' : 'Sign in to save your circuits.'}</p>
+        <p>{isNew ? 'It is free, and keeps your circuits.' : 'Then your circuits are kept, and open on any device.'}</p>
         <form onSubmit={onSubmit}>
           <label className="dialog__field">
             Email
