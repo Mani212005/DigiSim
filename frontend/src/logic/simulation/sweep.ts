@@ -12,7 +12,7 @@ import { highVolts } from '../wiring/highVolts';
 import { electricalCircuit } from '../wiring/nets';
 import { terminalOf } from '../wiring/pins';
 import { isSupply } from '../wiring/supplies';
-import { solveAnalogIsland } from './analogSolve';
+import { solveAnalogIsland, undrivenGates } from './analogSolve';
 import { isClock } from './clocks';
 import { ANALOG_TYPES, partitionIslands } from './islands';
 import { pinsOnWire } from './readings';
@@ -104,6 +104,12 @@ function inVolts(nodes: DigiNode[], edges: DigiEdge[], high: number): ProjectSta
   };
 }
 
+/** What to do about gates that nothing drives. */
+function connectGates(undriven: DigiNode[]): string {
+  if (undriven.length === 1) return `Nothing drives the gate of ${undriven[0].data.label}. Connect an Input to it to get a curve.`;
+  return `Nothing drives the ${undriven.length === 2 ? 'two' : undriven.length} gates. Connect an Input to them to get a curve.`;
+}
+
 /** Put points without a value together, as long as they have the same reason. */
 function gapsIn(points: SweepPoint[], reasons: (string | undefined)[]): SweepGap[] {
   const gaps: SweepGap[] = [];
@@ -152,17 +158,21 @@ export function sweep(circuit: ProjectState, { sourceId, measure, ...range }: Sw
 
   const volts = inVolts(island.nodes, island.edges, highVolts(circuit.nodes));
   const { from, to } = { ...sweepRange(circuit.nodes, sourceId), ...range };
+  const ends = pins.map((pin) => {
+    const { type } = inIsland.get(pin.nodeId)!;
+    return { id: pin.nodeId, terminal: type === 'output' ? 'a' : isLogicDriver({ type } as DigiNode) ? 'pos' : terminalOf(pin.handle) };
+  });
   /** The value on one end, or undefined when nothing holds it. */
-  const take = (outputs: Map<string, AnalogOutputs>): number | undefined => {
-    if (what === 'current') return outputs.get(nodeId)?.current;
-    return pins
-      .map((pin) => {
-        const { type } = inIsland.get(pin.nodeId)!;
-        const terminal = type === 'output' ? 'a' : isLogicDriver({ type } as DigiNode) ? 'pos' : terminalOf(pin.handle);
-        return outputs.get(pin.nodeId)?.voltages?.[terminal];
-      })
-      .find((value) => value !== undefined);
-  };
+  const take = (outputs: Map<string, AnalogOutputs>): number | undefined =>
+    what === 'current'
+      ? outputs.get(nodeId)?.current
+      : ends.map(({ id, terminal }) => outputs.get(id)?.voltages?.[terminal]).find((value) => value !== undefined);
+  /** Whether the value depends on a transistor whose gate is open. */
+  const isUnsure = (outputs: Map<string, AnalogOutputs>): boolean =>
+    what === 'current'
+      ? outputs.get(nodeId)?.unsure?.includes('current') ?? false
+      : ends.some(({ id, terminal }) => outputs.get(id)?.unsure?.includes(terminal));
+  const undriven = undrivenGates(volts.nodes, volts.edges);
 
   const points: SweepPoint[] = [];
   const reasons: (string | undefined)[] = [];
@@ -174,7 +184,8 @@ export function sweep(circuit: ProjectState, { sourceId, measure, ...range }: Sw
     const unsolved = outputs.get(sourceId)?.unsolved;
     const value = unsolved ? undefined : take(outputs);
     points.push({ volts: at, value: value ?? null });
-    const undecided = Array.from(outputs.values()).find((output) => output.undecided)?.undecided;
+    if (undriven.length > 0 && isUnsure(outputs)) return refused(connectGates(undriven));
+    const undecided = isUnsure(outputs) ? Array.from(outputs.values()).find((output) => output.undecided)?.undecided : undefined;
     reasons.push(unsolved ?? (value === undefined ? undecided ?? 'nothing holds the wire there, because every transistor or switch on it is off' : undefined));
   }
   return { kind: 'curve', unit: what === 'current' ? 'A' : 'V', points, gaps: gapsIn(points, reasons) };

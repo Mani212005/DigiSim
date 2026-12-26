@@ -12,6 +12,7 @@ import { CIRCUIT_ART } from '../../ui/parts/circuitArt';
 import { useCanvas } from '../canvas/CanvasContext';
 import { pinKey } from '../canvas/levels';
 import type { Level } from '../canvas/levels';
+import type { NamePlace } from '../canvas/namePlaces';
 import { Pins } from './Pins';
 import { readingOf, valueOf } from './partValues';
 import './parts.css';
@@ -71,11 +72,13 @@ interface DrawnPartProps extends Pick<NodeProps<NodeData>, 'id' | 'type' | 'data
   isReal: boolean;
   /** What each pin carries, in the order of the drawing, as one text so that it compares by value. */
   carried: string;
+  /** Where the name stands, when not at its usual place. */
+  name?: NamePlace;
   updateNodeData: UpdateNodeData;
 }
 
 /** Drawn again only when something about this part changed, not whenever any wire did. */
-const DrawnPart = React.memo(function DrawnPart({ id, type, data, selected, isReal, carried, updateNodeData }: DrawnPartProps): React.ReactElement {
+const DrawnPart = React.memo(function DrawnPart({ id, type, data, selected, isReal, carried, name, updateNodeData }: DrawnPartProps): React.ReactElement {
   const art = CIRCUIT_ART[type];
   const [width, height] = art.size;
   const drawing = (isReal && art.real) || art.symbol;
@@ -109,6 +112,7 @@ const DrawnPart = React.memo(function DrawnPart({ id, type, data, selected, isRe
     'part',
     `part--${type}`,
     `part--${art.words}`,
+    name && `part--name-${name}`,
     on && 'part--on',
     isLive && 'part--live',
     MOSFETS.has(type) && !isBulkShown && 'part--plain',
@@ -141,7 +145,7 @@ const DrawnPart = React.memo(function DrawnPart({ id, type, data, selected, isRe
  * @returns The part as a symbol or as the real thing
  */
 export function PartNode({ id, type, data, selected }: Pick<NodeProps<NodeData>, 'id' | 'type' | 'data' | 'selected'>): React.ReactElement {
-  const { levels, isReal, updateNodeData } = useCanvas();
+  const { levels, isReal, updateNodeData, names } = useCanvas();
   const carried = CIRCUIT_ART[type].pins.map(({ terminal }) => levels.pins.get(pinKey(id, terminal)) ?? '').join(' ');
-  return <DrawnPart {...{ id, type, data, selected, isReal, carried, updateNodeData }} />;
+  return <DrawnPart {...{ id, type, data, selected, isReal, carried, name: names?.get(id), updateNodeData }} />;
 }
