@@ -13,24 +13,9 @@ import React, { useState } from 'react';
 import { Handle, Position } from 'reactflow';
 import { API_URL } from '../apiUrl';
 import type { HardwareNodeProps, LibraryPin, PinConfig } from '../types';
+import { Icon } from '../ui/Icon';
 import './HardwareNode.css';
 
-
-/** Fallback glyph per library category when the part has no reference image. */
-const CATEGORY_GLYPH: Record<string, string> = {
-  board: '⬛',
-  sensor: '◈',
-  display: '▤',
-  actuator: '↻',
-  driver: '⇄',
-  comms: '⌁',
-  ic: '▦',
-  passive: '⏛',
-  semiconductor: '▷',
-  power: '⚡',
-  io: '⏻',
-  infrastructure: '▦',
-};
 
 const SIDE_POSITION: Record<LibraryPin['side'], Position> = {
   left: Position.Left,
@@ -225,7 +210,7 @@ function HardwareNode({
         />
       ) : (
         <span className="hw-node__glyph" aria-hidden="true">
-          {CATEGORY_GLYPH[data.category ?? ''] ?? '▣'}
+          <Icon name="chip" size={26} />
         </span>
       )}
       <span className="hw-node__name">{data.label}</span>
@@ -236,7 +221,7 @@ function HardwareNode({
       </span>
       {pins.length === 0 && (
         <span className="hw-node__hint">
-          {canEditPins ? 'no pins yet — add them via ⚙ pins' : 'no pins defined'}
+          {canEditPins ? 'No pins yet. Add them under Pins.' : 'It has no pins.'}
         </span>
       )}
 
@@ -247,13 +232,14 @@ function HardwareNode({
           title="Pin behavior (HIGH / LOW / blink / PWM)"
           onClick={() => setPanelOpen((open) => !open)}
         >
-          ⚙ pins
+          <Icon name="settings" size={12} />
+          Pins
         </button>
       )}
       {canConfigure && panelOpen && (
         <div className="hw-pin-panel nodrag nowheel">
           <label className="hw-pin-panel__row hw-pin-panel__row--head">
-            logic level
+            Logic level
             <select
               value={data.logicVoltage ?? 3.3}
               aria-label={`Logic voltage for ${data.label}`}
@@ -284,7 +270,7 @@ function HardwareNode({
 
           {canEditPins && (
             <>
-              <div className="hw-pin-panel__row hw-pin-panel__row--head">edit pins</div>
+              <div className="hw-pin-panel__row hw-pin-panel__row--head">Pins of this part</div>
               {pins.map((pin) => (
                 <div key={pin.name} className="hw-pin-panel__row">
                   <span>
@@ -295,7 +281,7 @@ function HardwareNode({
                     aria-label={`Remove pin ${pin.name}`}
                     onClick={() => savePins(pins.filter((p) => p.name !== pin.name))}
                   >
-                    ✕
+                    <Icon name="close" size={10} />
                   </button>
                 </div>
               ))}
@@ -334,7 +320,7 @@ function HardwareNode({
                   aria-label={`Add pin to ${data.label}`}
                   onClick={addPin}
                 >
-                  +
+                  <Icon name="plus" size={10} />
                 </button>
               </div>
             </>

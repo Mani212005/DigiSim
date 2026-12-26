@@ -53,8 +53,8 @@ export interface ShellActions {
   openSheet?: SheetName;
   toggleSheet: (name: SheetName) => void;
   toggleNetlist: () => void;
-  toggleAssistant: () => void;
-  toggleBoardView: () => void;
+  openAssistant: () => void;
+  openBoardView: () => void;
   /** What dragging on the canvas does. */
   tool: Tool;
   setTool: (tool: Tool) => void;

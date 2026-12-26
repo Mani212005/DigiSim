@@ -1,0 +1,48 @@
+/**
+ * @file Assistant.css
+ * @description The window of the assistant.
+ */
+
+.assistant {
+  display: grid;
+  gap: 26px;
+}
+
+.assistant h3 {
+  margin: 0 0 4px;
+  font-size: var(--type-body);
+  font-weight: 650;
+}
+
+.assistant .examples {
+  margin-top: 10px;
+  padding: 0;
+}
+
+.assistant__arrange {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.assistant table {
+  width: 100%;
+  max-width: 380px;
+  margin-top: 8px;
+  border-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.assistant :is(th, td) {
+  height: 32px;
+  padding: 0;
+  font-weight: 550;
+  text-align: left;
+}
+
+.assistant thead th {
+  color: var(--text-body);
+  font-size: var(--type-small);
+  font-weight: 600;
+}

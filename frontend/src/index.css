@@ -69,25 +69,3 @@ input::placeholder,
 textarea::placeholder {
   color: var(--text-body);
 }
-
-.btn {
-  padding: 0.5rem 1rem;
-  background: transparent;
-  border: 1px solid var(--line-firm);
-  border-radius: var(--radius-control);
-  color: var(--text-strong);
-  font-size: var(--type-small);
-  cursor: pointer;
-  transition: background var(--motion-quick);
-}
-
-.btn:hover {
-  background: var(--surface-control);
-}
-
-.btn-primary,
-.btn-primary:hover {
-  background: var(--action);
-  border-color: var(--action);
-  color: var(--action-text);
-}

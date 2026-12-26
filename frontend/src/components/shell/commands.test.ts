@@ -32,7 +32,7 @@ test.each([
   ['res', 'Resistor'],
   ['gnd', 'Ground'],
   ['spice', 'Export SPICE'],
-  ['ai', 'DigiCopilot'],
+  ['ai', 'Assistant'],
   ['28nm', '28nm process'],
   ['half', 'Half adder'],
   ['shortcuts', 'Keyboard shortcuts'],

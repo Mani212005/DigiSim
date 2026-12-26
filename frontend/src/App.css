@@ -389,11 +389,10 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.3rem;
+  gap: 3px;
   background: var(--surface-raised);
-  border: 1px solid var(--line-firm);
-  border-radius: 12px;
-  box-shadow: var(--shadow-sheet);
+  border: 1.8px solid var(--text-strong);
+  border-radius: 10px;
 }
 
 .hw-node__thumb {
@@ -406,30 +405,28 @@
 }
 
 .hw-node__glyph {
-  font-size: 1.5rem;
+  line-height: 0;
   color: var(--text-strong);
 }
 
 .hw-node__name {
   max-width: 190px;
-  font-size: 0.72rem;
-  font-weight: 700;
+  font-size: 13px;
+  font-weight: 600;
   color: var(--text-strong);
   text-align: center;
   line-height: 1.25;
 }
 
 .hw-node__meta {
-  font-family: var(--font-interface);
-  font-size: 0.58rem;
+  font-size: 11px;
   color: var(--text-body);
 }
 
 /* Pin labels hug the card edges next to their handles */
 .hw-pin-label {
   position: absolute;
-  font-family: var(--font-interface);
-  font-size: 0.5rem;
+  font-size: 10px;
   color: var(--text-body);
   pointer-events: none;
   white-space: nowrap;

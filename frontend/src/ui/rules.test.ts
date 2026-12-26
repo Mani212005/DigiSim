@@ -29,13 +29,9 @@ const TYPED_ICON = /[\u2190-\u21ff\u2300-\u23ff\u2500-\u27bf\u2b00-\u2bff]|[\ud8
 /** Files from before the new look. Remove a file when it is brought over; never add one. */
 const OLD_COLOURS = [
   'components/PhotoToSchematicModal.tsx',
-  'components/canvas/Pcb3DViewer.tsx',
 ];
 const OLD_ICONS = [
   'components/PhotoToSchematicModal.tsx',
-  'components/canvas/Pcb3DViewer.tsx',
-  'components/hud/DigiCopilotPanel.tsx',
-  'nodes/HardwareNode.tsx',
 ];
 
 test('colours are named in the theme, not written in place', () => {
