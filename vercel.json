@@ -6,6 +6,11 @@
   "framework": "create-react-app",
   "redirects": [
     {
+      "source": "/",
+      "destination": "https://digisim.joshi-mani212005.workers.dev/",
+      "permanent": false
+    },
+    {
       "source": "/:path*",
       "destination": "https://digisim.joshi-mani212005.workers.dev/:path*",
       "permanent": false
