@@ -35,7 +35,7 @@ const GPIO_R = 40;
 /** Board power-rail internal resistance. */
 const RAIL_R = 1;
 /** Leak from every net to reference so floating sub-nets stay solvable. */
-const G_MIN = 1e-12;
+export const G_MIN = 1e-12;
 /** Newton steps allowed: LED segments settle in a few, MOSFETs need more. */
 const MAX_NEWTON_ITERATIONS = 200;
 /** MOSFET islands are settled once no net moves more than this (volts). */
@@ -205,6 +205,8 @@ function pinDrive(
 /** Where a solve starts from: the answer to a circuit that is nearly the same. */
 export interface StartingPoint {
   voltages?: number[];
+  /** The same for a circuit with open gates, per set of those gates and voltage they are held at. */
+  held?: Map<string, StartingPoint>;
 }
 
 /** What the equations give for every part, whether or not something decides it. */

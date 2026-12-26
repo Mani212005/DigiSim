@@ -14,7 +14,7 @@ import { highVolts } from '../wiring/highVolts';
 import { electricalCircuit, findNets } from '../wiring/nets';
 import { terminalOf } from '../wiring/pins';
 import { unifySupplies } from '../wiring/supplies';
-import { solveAnalogIsland } from './analogSolve';
+import { solveAnalogIsland, undrivenGates, undrivenReason } from './analogSolve';
 import { isClock, START } from './clocks';
 import { runCircuit } from './digital';
 import { ANALOG_TYPES, needsVoltages, partitionIslands, supplyOf } from './islands';
@@ -141,7 +141,8 @@ export function simulate(nodes: DigiNode[], edges: DigiEdge[], time = START): Di
     const node = mutableById(id);
     if (!node) {
       const owner = mutableById(opened.ownerOf.get(id) ?? '');
-      if (owner && warning) owner.data.simWarning = warning;
+      // An element can hold several circuits. That one of them has no answer matters most.
+      if (owner && warning && !owner.data.notSimulated) owner.data.simWarning = warning;
       return;
     }
     node.data.voltages = outputs.voltages;
@@ -206,6 +207,11 @@ export function simulate(nodes: DigiNode[], edges: DigiEdge[], time = START): Di
         flagOutputs(island.nodes.filter(({ id }) => !solved.has(id)));
       } else if (island.mixed) {
         flagOutputs(island.nodes);
+        // Solved in levels. The transistor solver leaves a wire behind such a gate floating, but says nothing.
+        for (const transistor of undrivenGates(island.nodes, island.edges)) {
+          const node = mutableById(transistor.id);
+          if (node) node.data.simWarning = `Not simulated: ${undrivenReason(transistor)}`;
+        }
       }
     }
     setPinVoltages(opened, voltages, mutableById);
