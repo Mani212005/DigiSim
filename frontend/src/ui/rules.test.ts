@@ -32,10 +32,7 @@ const OLD_COLOURS = [
   'components/canvas/Pcb3DViewer.tsx',
 ];
 const OLD_ICONS = [
-  'components/InventoryModal.tsx',
-  'components/NetlistImportDialog.tsx',
   'components/PhotoToSchematicModal.tsx',
-  'components/ProjectsModal.tsx',
   'components/canvas/Pcb3DViewer.tsx',
   'components/hud/DigiCopilotPanel.tsx',
   'nodes/HardwareNode.tsx',

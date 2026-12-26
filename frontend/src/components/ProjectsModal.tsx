@@ -1,32 +1,32 @@
 /**
  * @file ProjectsModal.tsx
- * @description Full-screen projects overlay — lists the user's folders as cards
- * (name, description, last-modified) with open/rename/delete actions and a create
- * form (name required, optional description). Folders are login-only: guests see a
- * sign-in prompt instead of the list. All circuit state stays in App; this modal
- * only manages folder metadata and tells App what to open or create.
+ * @description The projects of the signed-in user: open, rename, delete, and start a new one. A guest
+ * is asked to sign in. The circuit itself stays in App, which is told what to open or create.
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../hooks/useAuth';
 import { useProjects } from '../hooks/useProjects';
 import type { ProjectFolder, ProjectsModalProps } from '../types';
+import { Dialog } from '../ui/Dialog';
+import { Icon } from '../ui/Icon';
 import './ProjectsModal.css';
 
 /**
  * Render an ISO timestamp as a compact "how long ago" string.
  * @param iso - ISO-8601 timestamp
- * @returns Relative age like "just now", "5m ago", "3d ago", or a date
+ * @returns Relative age like "just now", "5 min ago", "3 days ago", or a date
  */
 function timeAgo(iso: string): string {
   const then = new Date(iso).getTime();
   if (!Number.isFinite(then)) return '';
   const minutes = Math.floor((Date.now() - then) / 60_000);
   if (minutes < 1) return 'just now';
-  if (minutes < 60) return `${minutes}m ago`;
-  if (minutes < 60 * 24) return `${Math.floor(minutes / 60)}h ago`;
-  if (minutes < 60 * 24 * 7) return `${Math.floor(minutes / (60 * 24))}d ago`;
-  return new Date(then).toLocaleDateString();
+  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 60 * 24) return `${Math.floor(minutes / 60)} h ago`;
+  const days = Math.floor(minutes / (60 * 24));
+  if (days < 7) return days === 1 ? 'yesterday' : `${days} days ago`;
+  return `on ${new Date(then).toLocaleDateString()}`;
 }
 
 /**
@@ -118,184 +118,142 @@ function ProjectsModal({
     }
   };
 
-  // A guest's circuit lives in this browser. Folders need an account.
+  // A guest's circuit lives in this browser. Projects need an account.
   if (!user) {
     return (
-      <div className="review-backdrop" role="dialog" aria-label="Projects">
-        <div className="review-card projects-card projects-card--gate">
-          <h2>Projects need an account</h2>
-          <p className="review-sub">
-            Your circuit is kept in this browser. Sign in or create a free account
-            to save it as a project and open it on any device. What is on the
-            canvas stays there.
-          </p>
-          <div className="review-actions">
-            <button className="review-cancel" onClick={onClose}>
-              Not now
-            </button>
-            <button
-              className="review-confirm"
-              onClick={() => {
-                onClose();
-                openSignIn();
-              }}
-            >
-              Sign in
-            </button>
-          </div>
-        </div>
-      </div>
+      <Dialog title="Projects need an account" size="small" onClose={onClose}>
+        <p className="dialog__body">
+          Your circuit is kept in this browser. Sign in or create a free account to save it as a
+          project and open it on any device. What is on the canvas stays there.
+        </p>
+        <footer className="dialog__foot">
+          <button type="button" className="dialog__button" onClick={onClose}>
+            Not now
+          </button>
+          <button
+            type="button"
+            className="dialog__button dialog__button--main"
+            onClick={() => {
+              onClose();
+              openSignIn();
+            }}
+          >
+            Sign in
+          </button>
+        </footer>
+      </Dialog>
     );
   }
 
+  /** One project: its name to open it, or the question whether to delete it, or its new name. */
+  const row = (folder: ProjectFolder): React.ReactElement => {
+    if (confirmDeleteId === folder.id) {
+      return (
+        <li key={folder.id} className="project project--asks">
+          <p>Delete “{folder.name}” and its circuit? This cannot be undone.</p>
+          <button type="button" className="dialog__button" autoFocus onClick={() => setConfirmDeleteId(null)}>Keep</button>
+          <button type="button" className="dialog__button dialog__button--problem" onClick={() => remove(folder)}>Delete</button>
+        </li>
+      );
+    }
+    if (renameId === folder.id) {
+      return (
+        <li key={folder.id} className="project">
+          <input
+            className="dialog__input"
+            value={renameValue}
+            maxLength={120}
+            autoFocus
+            aria-label={`New name for ${folder.name}`}
+            onFocus={(e) => e.target.select()}
+            onChange={(e) => setRenameValue(e.target.value)}
+            onBlur={() => rename(folder)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') rename(folder);
+              if (e.key === 'Escape') {
+                // It leaves the name, not the window.
+                e.stopPropagation();
+                setRenameId(null);
+              }
+            }}
+          />
+        </li>
+      );
+    }
+    const isOpen = folder.id === activeProjectId;
+    return (
+      <li key={folder.id} className={`project${isOpen ? ' project--open' : ''}`}>
+        <button type="button" className="project__open" onClick={() => onOpenProject(folder)}>
+          <strong>{folder.name}</strong>
+          {folder.description && <span>{folder.description}</span>}
+          <span>{isOpen ? 'Open now' : `Changed ${timeAgo(folder.updated_at)}`}</span>
+        </button>
+        <button
+          type="button"
+          className="dialog__icon"
+          title="Rename"
+          aria-label={`Rename ${folder.name}`}
+          onClick={() => {
+            setRenameId(folder.id);
+            setRenameValue(folder.name);
+          }}
+        >
+          <Icon name="edit" />
+        </button>
+        <button type="button" className="dialog__icon" title="Delete" aria-label={`Delete ${folder.name}`} onClick={() => setConfirmDeleteId(folder.id)}>
+          <Icon name="trash" />
+        </button>
+      </li>
+    );
+  };
+
   return (
-    <div className="review-backdrop" role="dialog" aria-label="Projects">
-      <div className="review-card projects-card">
-        <div className="projects-head">
-          <h2>Projects</h2>
-          <div className="projects-head__actions">
-            <button
-              className="projects-new-btn"
-              onClick={() => setCreating((c) => !c)}
-            >
-              {creating ? '✕ Cancel' : '+ New Folder'}
-            </button>
-            <button className="projects-close" aria-label="Close projects" onClick={onClose}>
-              ✕
-            </button>
-          </div>
-        </div>
+    <Dialog title="Projects" isForm={creating && name.trim() !== ''} onClose={onClose}>
+      {creating && (
+        <form
+          className="projects__new"
+          onSubmit={(event) => {
+            event.preventDefault();
+            create();
+          }}
+        >
+          <label className="dialog__field">
+            Name
+            <input className="dialog__input" value={name} maxLength={120} autoFocus aria-label="Folder name" onChange={(e) => setName(e.target.value)} />
+          </label>
+          <label className="dialog__field">
+            Description, if you like
+            <textarea className="dialog__input" value={description} rows={2} aria-label="Folder description" onChange={(e) => setDescription(e.target.value)} />
+          </label>
+          <label className="dialog__check">
+            <input type="checkbox" checked={keepCanvas} onChange={(e) => setKeepCanvas(e.target.checked)} />
+            Start with the circuit on the canvas
+          </label>
+          <button type="submit" className="dialog__button dialog__button--main" disabled={!name.trim() || busy}>
+            {busy ? 'Creating' : 'Create'}
+          </button>
+        </form>
+      )}
 
-        {creating && (
-          <div className="projects-create">
-            <input
-              className="projects-create__name"
-              placeholder="Folder name (required)"
-              value={name}
-              maxLength={120}
-              autoFocus
-              aria-label="Folder name"
-              onChange={(e) => setName(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') create();
-              }}
-            />
-            <textarea
-              className="projects-create__desc"
-              placeholder="Description (optional)"
-              value={description}
-              rows={2}
-              aria-label="Folder description"
-              onChange={(e) => setDescription(e.target.value)}
-            />
-            <label className="projects-create__keep">
-              <input
-                type="checkbox"
-                checked={keepCanvas}
-                onChange={(e) => setKeepCanvas(e.target.checked)}
-              />
-              Start with the circuit on the canvas
-            </label>
-            <button
-              className="review-confirm"
-              disabled={!name.trim() || busy}
-              onClick={create}
-            >
-              Create
-            </button>
-          </div>
+      {error && <p className="dialog__problem projects__problem" role="alert">{error}</p>}
+
+      <ul className="dialog__body projects" aria-busy={loading}>
+        {loading && [1, 2, 3].map((nth) => <li key={nth} className="project project--coming" aria-label="Loading" />)}
+        {!loading && !error && folders.length === 0 && !creating && (
+          <li><p>No projects yet. Make one to keep the circuit on your canvas.</p></li>
         )}
+        {folders.map(row)}
+      </ul>
 
-        {error && (
-          <p className="projects-error" role="alert">
-            {error}
-          </p>
-        )}
-
-        <div className="projects-grid">
-          {loading ? (
-            <p className="projects-empty">Loading folders…</p>
-          ) : folders.length === 0 && !creating ? (
-            <p className="projects-empty">
-              No folders yet. Create one to save the circuit on your canvas.
-            </p>
-          ) : (
-            folders.map((folder) => (
-              <div
-                key={folder.id}
-                className={`project-card${
-                  folder.id === activeProjectId ? ' project-card--active' : ''
-                }`}
-              >
-                {renameId === folder.id ? (
-                  <input
-                    className="project-card__rename"
-                    value={renameValue}
-                    maxLength={120}
-                    autoFocus
-                    aria-label={`New name for ${folder.name}`}
-                    onChange={(e) => setRenameValue(e.target.value)}
-                    onBlur={() => rename(folder)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') rename(folder);
-                      if (e.key === 'Escape') setRenameId(null);
-                    }}
-                  />
-                ) : (
-                  <button
-                    className="project-card__main"
-                    onClick={() => onOpenProject(folder)}
-                  >
-                    <span className="project-card__name">{folder.name}</span>
-                    {folder.description && (
-                      <span className="project-card__desc">{folder.description}</span>
-                    )}
-                    <span className="project-card__meta">
-                      updated {timeAgo(folder.updated_at)}
-                    </span>
-                  </button>
-                )}
-
-                {confirmDeleteId === folder.id ? (
-                  <div className="project-card__confirm">
-                    <span>Delete “{folder.name}” and its circuit? This cannot be undone.</span>
-                    <div className="project-card__confirm-actions">
-                      <button onClick={() => setConfirmDeleteId(null)}>Keep</button>
-                      <button
-                        className="project-card__confirm-delete"
-                        onClick={() => remove(folder)}
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="project-card__actions">
-                    <button
-                      title="Rename"
-                      aria-label={`Rename ${folder.name}`}
-                      onClick={() => {
-                        setRenameId(folder.id);
-                        setRenameValue(folder.name);
-                      }}
-                    >
-                      ✎
-                    </button>
-                    <button
-                      title="Delete"
-                      aria-label={`Delete ${folder.name}`}
-                      onClick={() => setConfirmDeleteId(folder.id)}
-                    >
-                      🗑
-                    </button>
-                  </div>
-                )}
-              </div>
-            ))
-          )}
-        </div>
-      </div>
-    </div>
+      {!creating && (
+        <footer className="dialog__foot">
+          <button type="button" className="dialog__button dialog__button--main" onClick={() => setCreating(true)}>
+            <Icon name="plus" />
+            New project
+          </button>
+        </footer>
+      )}
+    </Dialog>
   );
 }
 

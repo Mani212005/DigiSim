@@ -5,7 +5,6 @@
  * backend API contracts are re-exported from ./api so callers have one import site.
  */
 
-import type { ChangeEvent } from 'react';
 import type { Edge, Node } from 'reactflow';
 import type {
   AuthUser,
@@ -549,17 +548,6 @@ export interface InventoryModalProps {
 
 /** Login form mode. */
 export type LoginMode = 'login' | 'signup';
-
-/** Props for the login page's floating-label input field. */
-export interface GlassFieldProps {
-  id: string;
-  type: string;
-  label: string;
-  value: string;
-  onChange: (event: ChangeEvent<HTMLInputElement>) => void;
-  autoComplete: string;
-  minLength?: number;
-}
 
 // ---------------------------------------------------------------------------
 // SPICE Netlister & Non-Linear Solver (Checkpoint 3)

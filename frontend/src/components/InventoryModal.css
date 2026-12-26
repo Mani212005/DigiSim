@@ -1,333 +1,176 @@
 /**
  * @file InventoryModal.css
- * @description Styling for the project inventory modal — add-row form with
- * library search dropdown, parts table, and the reference-image enrollment
- * strip. Reuses the review-card shell and circuit-lab tokens.
+ * @description The parts a project is built from: a line to add one, a row for each, and its photos.
  */
 
-.inventory-card {
-  width: min(760px, calc(100vw - 2rem));
-  max-height: 86vh;
+.stock__new {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) 72px 100px auto;
+  gap: 8px;
+  padding: 2px 22px 14px;
 }
 
-.inventory-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 0.3rem;
+.stock__problem {
+  padding: 0 22px 12px;
 }
 
-.inventory-head h2 {
-  margin: 0;
-  font-size: 1.05rem;
-  color: var(--text-strong);
-}
-
-.inventory-head__project {
-  color: var(--text-strong);
-  font-weight: 600;
-}
-
-/* Add-row form */
-.inventory-add {
-  display: flex;
-  gap: 0.45rem;
-  align-items: flex-start;
-  margin-bottom: 0.8rem;
-}
-
-.inv-input {
-  padding: 0.5rem 0.6rem;
-  border-radius: 10px;
-  border: 1px solid var(--line-soft);
-  background: var(--surface-control);
-  color: var(--text-strong);
-  font-size: 0.8rem;
-  min-height: 38px;
-}
-
-.inv-input:focus {
-  outline: none;
-  border-color: var(--text-strong);
-}
-
-.inv-input--des {
-  width: 64px;
-}
-
-.inv-input--qty {
-  width: 64px;
-}
-
-.inv-input--value {
-  width: 90px;
-}
-
-.inv-name-wrap {
+.stock__name {
   position: relative;
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
 }
 
-.inv-input--name {
-  flex: 1;
-}
-
-.inv-add-btn {
-  min-height: 38px;
-}
-
-/* Library search dropdown */
-.inv-search-results {
+.stock__known {
   position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
+  top: 0;
+  right: 12px;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-body);
+  font-size: var(--type-small);
+  pointer-events: none;
+}
+
+.stock__found {
+  position: absolute;
+  top: calc(100% + 6px);
   right: 0;
-  z-index: 5;
+  left: 0;
+  z-index: 1;
+  max-height: 220px;
   margin: 0;
-  padding: 0.25rem;
-  list-style: none;
+  padding: 6px;
+  overflow-y: auto;
+  border-radius: 12px;
   background: var(--surface-raised);
-  border: 1px solid var(--line-firm);
-  border-radius: 10px;
   box-shadow: var(--shadow-sheet);
-  max-height: 240px;
-  overflow-y: auto;
+  list-style: none;
 }
 
-.inv-search-results button {
+.stock__found button {
   display: flex;
+  align-items: center;
+  gap: 8px;
   width: 100%;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.6rem;
-  padding: 0.45rem 0.6rem;
-  background: transparent;
-  border: none;
-  border-radius: 8px;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
   color: var(--text-strong);
-  font-size: 0.78rem;
-  cursor: pointer;
+  font: inherit;
   text-align: left;
-}
-
-.inv-search-results button:hover {
-  background: var(--surface-control);
-}
-
-.inv-hit-name {
-  font-weight: 600;
-}
-
-.inv-hit-verified {
-  color: var(--text-strong);
-}
-
-.inv-hit-meta {
-  font-family: var(--font-interface);
-  font-size: 0.66rem;
-  color: var(--text-body);
-  white-space: nowrap;
-}
-
-.inv-bound-badge {
-  margin-left: 0.45rem;
-  padding: 0.1rem 0.45rem;
-  border-radius: 999px;
-  border: 1px solid var(--line-firm);
-  background: var(--surface-control);
-  color: var(--text-strong);
-  font-family: var(--font-interface);
-  font-size: 0.62rem;
-  white-space: nowrap;
-}
-
-/* Parts table */
-.inventory-list {
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-}
-
-.inv-row {
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-  padding: 0.5rem 0.7rem;
-  border: 1px solid var(--line-soft);
-  border-radius: 10px;
-  background: var(--surface-control);
-}
-
-.inv-row--open {
-  border-color: var(--line-firm);
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0;
-}
-
-.inv-row__des {
-  width: 46px;
-  font-family: var(--font-interface);
-  font-size: 0.74rem;
-  font-weight: 700;
-  color: var(--text-strong);
-}
-
-.inv-row__name {
-  flex: 1;
-  font-size: 0.82rem;
-  color: var(--text-strong);
-}
-
-.inv-row__qty {
-  font-family: var(--font-interface);
-  font-size: 0.74rem;
-  color: var(--text-body);
-}
-
-.inv-row__value {
-  min-width: 56px;
-  font-family: var(--font-interface);
-  font-size: 0.72rem;
-  color: var(--text-body);
-}
-
-.inv-row__actions {
-  display: flex;
-  gap: 0.3rem;
-}
-
-.inv-row__actions button {
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  border: 1px solid var(--line-soft);
-  background: transparent;
-  color: var(--text-body);
-  font-size: 0.78rem;
   cursor: pointer;
 }
 
-.inv-row__actions button:hover {
-  color: var(--text-strong);
-  border-color: var(--line-firm);
+.stock__found button:hover {
+  background: var(--surface-control);
 }
 
-/* Enrollment strip */
-.inv-enroll {
-  margin-top: -0.4rem;
-  padding: 0.7rem;
-  border: 1px solid var(--line-firm);
-  border-top: none;
-  border-radius: 0 0 10px 10px;
+.stock__found span {
+  margin-left: auto;
+  color: var(--text-body);
+  font-size: var(--type-small);
+}
+
+.stock {
+  min-height: 150px;
+  margin: 0;
+  list-style: none;
+}
+
+.stock li.is-open {
+  margin: 2px -10px;
+  padding: 0 10px;
+  border-radius: 12px;
+  background: var(--surface-control);
+}
+
+.stock__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  color: var(--text-body);
+}
+
+.stock__row strong {
+  flex: 1;
+  min-width: 0;
+  color: var(--text-strong);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.stock__mark {
+  width: 48px;
+}
+
+.stock__count {
+  width: 28px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.stock__row .dialog__icon + .dialog__icon {
+  margin-left: -8px;
+}
+
+.stock__photos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0 14px 60px;
+}
+
+.stock__photos p {
+  flex: 1 1 220px;
+}
+
+.stock__photos .dialog__button {
   background: var(--surface-raised);
 }
 
-.inv-enroll__create {
-  display: flex;
-  align-items: center;
-  gap: 0.8rem;
-  justify-content: space-between;
-}
-
-.inv-enroll__create p {
-  margin: 0;
-  font-size: 0.76rem;
-  color: var(--text-body);
-  line-height: 1.4;
-}
-
-.inv-enroll__gallery {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-bottom: 0.6rem;
-}
-
-.inv-enroll__hint {
-  margin: 0;
-  font-size: 0.74rem;
-  color: var(--text-body);
-  line-height: 1.5;
-}
-
-.inv-thumb {
-  width: 84px;
-  height: 84px;
-  object-fit: cover;
-  border-radius: 8px;
-  border: 1px solid var(--line-soft);
-}
-
-.inv-enroll__controls {
-  display: flex;
-  align-items: center;
-  gap: 0.9rem;
-  flex-wrap: wrap;
-}
-
-.inv-photo {
+.stock__photo {
   position: relative;
   line-height: 0;
 }
 
-.inv-photo__remove {
+.stock__photo img {
+  width: 84px;
+  height: 84px;
+  border-radius: var(--radius-control);
+  object-fit: cover;
+}
+
+.stock__photo .dialog__icon {
   position: absolute;
   top: 4px;
   right: 4px;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: 1px solid var(--line-firm);
-  border-radius: 7px;
+  width: 26px;
+  height: 26px;
   background: var(--surface-raised);
   color: var(--text-strong);
-  font-size: 0.7rem;
-  line-height: 1;
-  cursor: pointer;
 }
 
-.inv-photo__remove:hover {
-  color: var(--problem-text);
-}
-
-.inv-enroll__report {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  margin-top: 0.6rem;
-}
-
-.inv-chip {
-  padding: 0.2rem 0.55rem;
-  border-radius: 999px;
-  font-family: var(--font-interface);
-  font-size: 0.66rem;
-}
-
-.inv-chip--ok {
-  border: 1px solid var(--line-firm);
-  background: var(--surface-control);
-  color: var(--text-strong);
-}
-
-.inv-chip--warn {
-  border: 1px solid var(--line-firm);
-  background: var(--surface-control);
-  color: var(--text-strong);
-}
-
-@media (max-width: 640px) {
-  .inventory-add {
-    flex-wrap: wrap;
+@media (max-width: 760px) {
+  .stock__new {
+    grid-template-columns: 1fr 1fr 1fr;
+    padding-right: 18px;
+    padding-left: 18px;
   }
 
-  .inv-name-wrap {
+  .stock__name,
+  .stock__new .dialog__button {
+    grid-column: 1 / -1;
+  }
+
+  .stock__name {
     order: -1;
-    width: 100%;
-    flex-basis: 100%;
+  }
+
+  .stock__photos {
+    padding-left: 0;
   }
 }

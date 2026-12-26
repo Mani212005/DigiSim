@@ -1,172 +1,34 @@
 /**
  * @file LoginPage.css
- * @description Sign-in card over the canvas: glass card with floating labels and glow-ring
- * focus. Reuses the global theme tokens from index.css.
+ * @description The sign-in window: one column, with the main button under the fields.
  */
 
-.login-page {
-  position: fixed;
-  inset: 0;
-  z-index: 10001;
-  display: flex;
-  padding: 1.25rem;
-  overflow-y: auto;
-  background: var(--scrim);
+.sign-in,
+.sign-in form {
+  display: grid;
+  gap: 14px;
 }
 
-/* Liquid glass card */
-.glass-card {
-  width: min(400px, 100%);
-  /* Centres the card, and still lets a short screen scroll to its top. */
-  margin: auto;
-  padding: clamp(1.5rem, 4vw, 2.5rem);
-  border-radius: 20px;
-  background: var(--surface-raised);
-  border: 1px solid var(--line-soft);
-  box-shadow: var(--shadow-panel);
+.sign-in form {
+  margin-bottom: -4px;
 }
 
-.glass-card__brand {
-  text-align: center;
-  color: var(--text-strong);
-  margin-bottom: 1.6rem;
+.sign-in .dialog__button {
+  min-height: 44px;
 }
 
-.glass-card__brand h1 {
-  margin: 0.4rem 0 0.15rem;
-  font-family: var(--font-interface);
-  font-size: 1.5rem;
-  letter-spacing: 0.04em;
-  color: var(--text-strong);
-}
-
-.glass-card__brand p {
-  margin: 0;
-  font-size: 0.82rem;
-  color: var(--text-body);
-}
-
-/* Floating-label fields */
-.glass-field {
-  position: relative;
-  margin-bottom: 1.1rem;
-}
-
-.glass-field input {
-  width: 100%;
-  padding: 1.15rem 1rem 0.5rem;
-  min-height: 52px;
-  font-size: 0.92rem;
-  color: var(--text-strong);
-  background: var(--surface-control);
-  border: 1px solid transparent;
-  border-radius: 16px;
-  outline: none;
-  transition: box-shadow 0.18s ease, background 0.18s ease;
-}
-
-.glass-field input:focus {
-  background: var(--surface-control);
-}
-
-.glass-field label {
-  position: absolute;
-  left: 1rem;
-  top: 50%;
-  transform: translateY(-50%);
-  font-size: 0.9rem;
-  color: var(--text-body);
-  pointer-events: none;
-  transition: top 0.16s ease, font-size 0.16s ease, color 0.16s ease;
-}
-
-.glass-field input:focus + label,
-.glass-field input:not(:placeholder-shown) + label {
-  top: 0.9rem;
-  font-size: 0.62rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-strong);
-}
-
-.glass-hint {
-  margin: -0.4rem 0.2rem 1.1rem;
-  font-size: 0.76rem;
-  line-height: 1.45;
-  color: var(--text-body);
-}
-
-.glass-error {
-  margin-bottom: 1rem;
-  padding: 0.55rem 0.9rem;
-  font-size: 0.8rem;
-  color: var(--problem-text);
-  background: var(--surface-control);
-  border: 1px solid var(--problem);
-  border-radius: 12px;
-}
-
-.glass-submit {
-  width: 100%;
-  min-height: 48px;
-  padding: 0.8rem;
-  font-size: 0.92rem;
-  font-weight: 700;
-  color: var(--action-text);
-  background: var(--action);
-  border: none;
-  border-radius: 16px;
-  cursor: pointer;
-  transition: box-shadow 0.18s ease, filter 0.18s ease;
-}
-
-.glass-submit:hover:not(:disabled) {
-  filter: brightness(1.06);
-}
-
-.glass-submit:disabled {
-  opacity: 0.6;
-  cursor: wait;
-}
-
-.glass-guest {
-  display: block;
-  width: 100%;
-  margin-top: 0.9rem;
-  min-height: 46px;
-  padding: 0.7rem;
-  font-size: 0.86rem;
-  font-weight: 600;
-  color: var(--text-strong);
-  background: var(--surface-control);
-  border: 1px solid var(--line-soft);
-  border-radius: 16px;
-  cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease;
-}
-
-.glass-guest:hover:not(:disabled) {
-  background: var(--surface-hover);
-  border-color: var(--line-firm);
-}
-
-.glass-guest:disabled {
-  opacity: 0.6;
-  cursor: wait;
-}
-
-.glass-switch {
-  display: block;
-  width: 100%;
-  margin-top: 1.1rem;
+.sign-in__switch {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
   background: none;
-  border: none;
-  font-size: 0.78rem;
   color: var(--text-body);
+  font: inherit;
+  font-size: var(--type-small);
+  font-weight: 550;
   cursor: pointer;
-  transition: color 0.15s ease;
 }
 
-.glass-switch:hover {
+.sign-in__switch:hover {
   color: var(--text-strong);
 }
