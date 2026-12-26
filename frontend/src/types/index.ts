@@ -436,8 +436,7 @@ export interface NetlistImportDialogProps {
 export interface NetlistPanelProps {
   nodes: DigiNode[];
   edges: DigiEdge[];
-  open: boolean;
-  onToggle: () => void;
+  onClose: () => void;
   /** Download the whole canvas as a canonical JSON netlist file. */
   onExport: () => void;
   /** Open the netlist import dialog. */

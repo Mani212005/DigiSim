@@ -45,9 +45,11 @@ function useListings(nodes: DigiNode[], edges: DigiEdge[], format: Format): List
   }, [nodes, edges, format, version]);
 }
 
-type OpenPanelProps = Omit<NetlistPanelProps, 'open'>;
-
-function OpenPanel({ nodes, edges, onToggle, onExport, onImportOpen }: OpenPanelProps): React.ReactElement {
+/**
+ * The panel.
+ * @param props - The circuit, and what its buttons do
+ */
+function NetlistPanel({ nodes, edges, onClose, onExport, onImportOpen }: NetlistPanelProps): React.ReactElement {
   const [width, setWidth] = useState(WIDTH.usual);
   const [format, setFormat] = useState<Format>('logic');
   const listings = useListings(nodes, edges, format);
@@ -72,7 +74,7 @@ function OpenPanel({ nodes, edges, onToggle, onExport, onImportOpen }: OpenPanel
         <h2>Netlist</h2>
         <button type="button" title="Put a JSON netlist on the canvas, from a file or pasted" onClick={onImportOpen}>Import</button>
         <button type="button" title="Download the circuit as a JSON netlist" onClick={onExport}>Export</button>
-        <button type="button" className="side-panel__close" aria-label="Hide netlist" onClick={onToggle}>
+        <button type="button" className="side-panel__close" aria-label="Hide netlist" onClick={onClose}>
           <Icon name="close" size={16} />
         </button>
       </header>
@@ -100,14 +102,10 @@ function OpenPanel({ nodes, edges, onToggle, onExport, onImportOpen }: OpenPanel
   );
 }
 
-/**
- * The netlist, or the button that opens it.
- * @param props - The circuit, whether it is open, and what its buttons do
- */
-function NetlistPanel({ open, ...props }: NetlistPanelProps): React.ReactElement {
-  if (open) return <OpenPanel {...props} />;
+/** Opens the panel, from the corner of the canvas. */
+export function NetlistButton({ onClick }: { onClick: () => void }): React.ReactElement {
   return (
-    <button type="button" className="netlist-reveal-btn" aria-label="Show netlist" title="Netlist" onClick={props.onToggle}>
+    <button type="button" className="netlist-reveal-btn" aria-label="Show netlist" title="Netlist" onClick={onClick}>
       <Icon name="netlist" size={18} />
     </button>
   );

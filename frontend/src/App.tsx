@@ -47,14 +47,14 @@ import { ProblemsSheet } from './components/sheets/ProblemsSheet';
 import { TableSheet } from './components/sheets/TableSheet';
 import { useSheets } from './components/sheets/useSheets';
 import './components/sheets/sheets.css';
-import { Icon } from './ui/Icon';
 import { usePartLook } from './ui/usePartLook';
 import { useTheme } from './ui/useTheme';
 import { useLibrary } from './hooks/useLibrary';
 import ElementPath from './components/ElementPath';
 import { OtherDraftBar } from './components/OtherDraftBar';
 
-import NetlistPanel from './components/NetlistPanel';
+import NetlistPanel, { NetlistButton } from './components/NetlistPanel';
+import { Notice } from './components/shell/Notice';
 import NetlistImportDialog from './components/NetlistImportDialog';
 import ProjectsModal from './components/ProjectsModal';
 import InventoryModal from './components/InventoryModal';
@@ -1070,19 +1070,9 @@ function App(): React.ReactElement {
             onCombine={combineSelection}
             onOpen={actions.openSelected}
           />
-          {openingProject && (
-            <div className="detect-overlay" role="status">
-              <span className="spinner" /> Opening your project…
-            </div>
-          )}
-          {notice && (
-            <div className="detect-error" role="alert">
-              {notice}
-              <button className="detect-error-dismiss" aria-label="Dismiss" onClick={() => setNotice(null)}>
-                <Icon name="close" size={14} />
-              </button>
-            </div>
-          )}
+          {openingProject && <Notice>Opening your project</Notice>}
+          {notice && <Notice onDismiss={() => setNotice(null)}>{notice}</Notice>}
+          {!netlistOpen && <NetlistButton onClick={handleToggleNetlist} />}
 
           <Canvas
             nodes={nodes}
@@ -1118,14 +1108,9 @@ function App(): React.ReactElement {
             edges={edges}
           />
         )}
-        <NetlistPanel
-          nodes={nodes}
-          edges={edges}
-          open={netlistOpen}
-          onToggle={handleToggleNetlist}
-          onExport={download.json}
-          onImportOpen={handleOpenNetlistImport}
-        />
+        {netlistOpen && (
+          <NetlistPanel nodes={nodes} edges={edges} onClose={handleToggleNetlist} onExport={download.json} onImportOpen={handleOpenNetlistImport} />
+        )}
       </div>
     </div>
   );

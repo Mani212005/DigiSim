@@ -13,11 +13,11 @@ const part = (id: string, type: string): DigiNode => ({ id, type, position: { x:
 const wire = { id: 'w', source: 'A', target: 'Y' };
 
 test('what JSON shows is what Import reads', () => {
-  const onToggle = jest.fn();
-  render(<NetlistPanel nodes={[part('A', 'input'), part('Y', 'output')]} edges={[wire]} open onToggle={onToggle} onExport={jest.fn()} onImportOpen={jest.fn()} />);
+  const onClose = jest.fn();
+  render(<NetlistPanel nodes={[part('A', 'input'), part('Y', 'output')]} edges={[wire]} onClose={onClose} onExport={jest.fn()} onImportOpen={jest.fn()} />);
   fireEvent.click(screen.getByRole('button', { name: 'JSON' }));
   const shown = JSON.parse(screen.getByText(/"components"|"nodes"|"nets"/).textContent!);
   expect(parseNetlist(shown)).toMatchObject({ ok: true });
   fireEvent.click(screen.getByRole('button', { name: 'Hide netlist' }));
-  expect(onToggle).toHaveBeenCalled();
+  expect(onClose).toHaveBeenCalled();
 });
