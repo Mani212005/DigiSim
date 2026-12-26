@@ -241,7 +241,7 @@ test('loading an example asks before replacing an open project', async () => {
   await openDemoProject();
 
   runCommand('Examples');
-  fireEvent.click(screen.getAllByRole('button', { name: /load into canvas/i })[0]);
+  fireEvent.click(screen.getByRole('button', { name: /^CMOS inverter/ }));
   expect(confirm).toHaveBeenCalledWith(expect.stringContaining('project "Demo"'));
   expect(screen.getByText('2 parts')).toBeInTheDocument();
 });
