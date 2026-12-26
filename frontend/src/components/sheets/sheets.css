@@ -81,8 +81,15 @@
   border-radius: var(--radius-control);
 }
 
-.sheet tr:is(:hover, [aria-current]) td {
+.sheet tr[aria-current] td {
   background: var(--surface-control);
+}
+
+/* A finger would leave the last row marked. */
+@media (hover: hover) {
+  .sheet tr:hover td {
+    background: var(--surface-control);
+  }
 }
 
 .sheet tr[aria-current] td:not(.is-high) {
@@ -129,7 +136,68 @@
   color: var(--action-text);
 }
 
-/* ---------- The button in the corner ---------- */
+/* ---------- Problems ---------- */
+
+.problems {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.problems button {
+  display: grid;
+  grid-template-columns: 30px 1fr;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--problem-text);
+  font: inherit;
+  font-weight: 550;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.problems button:hover {
+  background: var(--surface-control);
+}
+
+/* A wire that is broken. It nearly closes under the pointer. */
+.problems svg {
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 1.8;
+}
+
+.problems__loose {
+  transition: transform var(--motion-move) var(--ease-out);
+}
+
+.problems button:hover .problems__loose {
+  transform: translateX(-4px);
+}
+
+.problems__fix {
+  width: 100%;
+  height: 36px;
+  margin-top: 8px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--action);
+  color: var(--action-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* ---------- The buttons in the corner ---------- */
 
 .show-sheet {
   display: flex;
@@ -150,6 +218,10 @@
 .show-sheet:is(:hover, [aria-pressed='true']) {
   background: var(--surface-control);
   color: var(--text-strong);
+}
+
+.show-sheet.show-sheet--problems {
+  color: var(--problem-text);
 }
 
 .show-sheet kbd {

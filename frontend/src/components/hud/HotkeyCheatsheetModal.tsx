@@ -128,6 +128,13 @@ export function HotkeyCheatsheetModal({
         description: 'Show or hide every case of the inputs',
       },
       {
+        id: 'hotkey-problems',
+        category: 'Simulation',
+        keys: ['P'],
+        label: 'Problems',
+        description: 'Show or hide what is wrong with the circuit',
+      },
+      {
         id: 'hotkey-tools',
         category: 'Canvas & Editing',
         keys: ['V', 'W', 'H'],

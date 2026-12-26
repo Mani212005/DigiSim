@@ -1,17 +1,16 @@
 /**
  * @file CircuitHealthBar.test.tsx
  * @description Unit & integration tests for CircuitHealthBar: convergence status,
- * transistor operating region tallying, issue detection, and 1-click auto-repair.
+ * transistor operating region tallying, finding problems and repairing them.
  */
 
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import {
   CircuitHealthBar,
-  autoFixCircuit,
-  detectCircuitIssues,
   summarizeTransistorRegions,
 } from './CircuitHealthBar';
+import { autoFixCircuit, detectCircuitIssues } from './problems';
 import type { DigiEdge, DigiNode } from '../../types';
 
 describe('Circuit Health Diagnostic Logic', () => {
@@ -137,13 +136,12 @@ describe('CircuitHealthBar Component Rendering', () => {
     expect(screen.getByTestId('health-clean-badge')).toHaveTextContent(/no problems/i);
   });
 
-  it('counts parts that were not simulated and offers no fix for them', () => {
+  it('counts parts that were not simulated', () => {
     const nodes: DigiNode[] = [
       { id: 'v1', position: { x: 0, y: 0 }, type: 'vsource', data: { label: 'V1', simWarning: 'Not simulated: short', notSimulated: true } },
     ];
     render(<CircuitHealthBar nodes={nodes} edges={[]} />);
     expect(screen.getByTestId('health-simulation')).toHaveTextContent('1 part not simulated');
-    expect(screen.queryByTestId('health-autofix-btn')).not.toBeInTheDocument();
     expect(screen.queryByTestId('health-clean-badge')).not.toBeInTheDocument();
   });
 
@@ -152,34 +150,21 @@ describe('CircuitHealthBar Component Rendering', () => {
     const nodes = [part('A', 'input'), part('B', 'input'), part('Y', 'output'), part('G', 'andGate')];
     const { rerender } = render(<CircuitHealthBar nodes={nodes} edges={[]} />);
     expect(screen.getByText('Not wired yet')).toBeInTheDocument();
-    expect(screen.queryByTestId('health-autofix-btn')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('health-problems')).not.toBeInTheDocument();
     rerender(<CircuitHealthBar nodes={nodes} edges={[{ id: 'e', source: 'A', target: 'G', targetHandle: 'a' }]} />);
     expect(screen.queryByText('Not wired yet')).not.toBeInTheDocument();
-    expect(screen.getByTestId('health-autofix-btn')).toHaveTextContent('Fix 2 issues');
+    expect(screen.getByTestId('health-problems')).toHaveTextContent('3 problems');
     expect(screen.queryByTestId('health-simulation')).not.toBeInTheDocument();
   });
 
-  it('renders Auto-Fix button when issues are detected and triggers onAutoFix callback on click', () => {
-    const mockOnAutoFix = jest.fn();
-    const issueNodes: DigiNode[] = [
-      { id: 'm1', position: { x: 0, y: 0 }, type: 'nmos', data: { label: 'NMOS1', value: 0, autoBulk: false } },
-    ];
-    const issueEdges: DigiEdge[] = [];
-
-    render(
-      <CircuitHealthBar
-        nodes={issueNodes}
-        edges={issueEdges}
-        onAutoFix={mockOnAutoFix}
-      />
-    );
-
-    const autoFixBtn = screen.getByTestId('health-autofix-btn');
-    expect(autoFixBtn).toBeInTheDocument();
-    expect(autoFixBtn).toHaveTextContent(/fix 1 issue/i);
-
-    fireEvent.click(autoFixBtn);
-    expect(mockOnAutoFix).toHaveBeenCalled();
-    expect(screen.getByTestId('health-fixed-badge')).toHaveTextContent(/fixed/i);
+  it('opens the list of problems', () => {
+    const onToggleSheet = jest.fn();
+    const nodes: DigiNode[] = [{ id: 'm1', position: { x: 0, y: 0 }, type: 'nmos', data: { label: 'NMOS1', autoBulk: false } }];
+    const edges: DigiEdge[] = [{ id: 'e', source: 'm1', target: 'm1' }];
+    render(<CircuitHealthBar nodes={nodes} edges={edges} openSheet="problems" onToggleSheet={onToggleSheet} />);
+    const button = screen.getByRole('button', { name: '1 problem' });
+    expect(button).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(button);
+    expect(onToggleSheet).toHaveBeenCalledWith('problems');
   });
 });

@@ -39,31 +39,6 @@
   color: var(--problem-text);
 }
 
-.autofix-btn {
-  height: 28px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 14px;
-  background: var(--action);
-  color: var(--action-text);
-  font-size: var(--type-small);
-  font-weight: 600;
-  cursor: pointer;
-  transition: transform var(--motion-quick);
-}
-
-.autofix-btn:active {
-  transform: scale(0.96);
-}
-
-.autofix-btn--success {
-  display: inline-flex;
-  align-items: center;
-  background: var(--surface-control);
-  color: var(--text-strong);
-  cursor: default;
-}
-
 /* No room beside the bar, so the words go to the top. */
 @media (max-width: 1180px) {
   .circuit-health-bar {

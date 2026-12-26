@@ -1,12 +1,13 @@
 /**
  * @file useShortcuts.ts
  * @description The keys that work anywhere on the page: Cmd with J, Z, Shift Z, Y, D, A and G; Delete,
- * Space, 0, ?, Esc, G and T; and V, W and H for the tools.
+ * Space, 0, ?, Esc, G, T and P; and V, W and H for the tools.
  */
 
 import { useEffect, useRef } from 'react';
 import { TOOL_KEYS } from './useCanvasTools';
 import type { Tool } from './useCanvasTools';
+import type { SheetName } from '../types';
 
 export interface Shortcuts {
   undo: () => void;
@@ -20,7 +21,7 @@ export interface Shortcuts {
   toggleTerminal: () => void;
   toggleShortcuts: () => void;
   toggleGraph: () => void;
-  toggleTable: () => void;
+  toggleSheet: (name: SheetName) => void;
   fitView: () => void;
   setTool: (tool: Tool) => void;
   /** Esc: close what lies on top, or go one level out. */
@@ -74,7 +75,9 @@ export function useShortcuts(shortcuts: Shortcuts): void {
       } else if (key === 'g') {
         now.toggleGraph();
       } else if (key === 't') {
-        now.toggleTable();
+        now.toggleSheet('table');
+      } else if (key === 'p') {
+        now.toggleSheet('problems');
       } else if (TOOL_KEYS[key]) {
         now.setTool(TOOL_KEYS[key]);
       }

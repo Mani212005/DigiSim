@@ -5,7 +5,7 @@
 
 import type { Tool } from '../../hooks/useCanvasTools';
 import type { Theme } from '../../ui/useTheme';
-import type { LibraryComponent, TechNode } from '../../types';
+import type { LibraryComponent, SheetName, TechNode } from '../../types';
 
 export interface ShellActions {
   isRunning: boolean;
@@ -50,8 +50,8 @@ export interface ShellActions {
 
   isGraphOpen: boolean;
   toggleGraph: () => void;
-  isTableOpen: boolean;
-  toggleTable: () => void;
+  openSheet?: SheetName;
+  toggleSheet: (name: SheetName) => void;
   toggleNetlist: () => void;
   toggleTerminal: () => void;
   toggleAssistant: () => void;

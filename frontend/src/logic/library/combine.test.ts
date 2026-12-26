@@ -5,7 +5,7 @@
  */
 
 import type { CustomComponentDefinition, DigiEdge, DigiNode, NodeData, ProjectState } from '../../types';
-import { detectCircuitIssues } from '../../components/hud/CircuitHealthBar';
+import { detectCircuitIssues } from '../../components/hud/problems';
 import { newId } from '../circuitIds';
 import { exportNetlist } from '../netlistIO';
 import { simulate } from '../simulation';
