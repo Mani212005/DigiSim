@@ -88,3 +88,34 @@
     display: none;
   }
 }
+
+/* What a wire carries, beside the pointer. */
+.hover-reading {
+  position: absolute;
+  z-index: 28;
+  display: flex;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-sheet);
+  color: var(--text-body);
+  font-size: var(--type-small);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translate(14px, calc(-100% - 10px));
+}
+
+.hover-reading:empty {
+  display: none;
+}
+
+.hover-reading b {
+  color: var(--text-strong);
+  font-weight: 650;
+}
+
+.hover-reading b.is-high {
+  color: var(--signal-high-text);
+}

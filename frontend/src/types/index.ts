@@ -723,33 +723,6 @@ export interface CircuitGalleryModalProps {
 // Live Probing & Interactive Diagnostics
 // ---------------------------------------------------------------------------
 
-/** Probed electrical readings extracted from a wire or node terminal. */
-export interface ProbedElectricalState {
-  targetType: 'wire' | 'terminal' | 'node';
-  targetId: string;
-  label: string;
-  subLabel?: string;
-  /** Volts to ground, or across the part when its body is probed; missing without a solved value. */
-  voltage?: number;
-  /** Amps, missing when unsolved or when the current in this wire is not known. */
-  current?: number;
-  /** Missing for the body of an analog part, which has no level. */
-  logicState?: '0' | '1' | 'X' | 'Z';
-  operatingRegion?: import('./pdk').OperatingRegion;
-  history: number[];
-  vdd?: number;
-  resistance?: number;
-  simWarning?: string;
-}
-
-/** Props for the Interactive Probe Tooltip component. */
-export interface InteractiveProbeTooltipProps {
-  nodes: DigiNode[];
-  edges: DigiEdge[];
-  vdd?: number;
-  visible?: boolean;
-}
-
 /** Transistor operating region counts summary. */
 export interface TransistorRegionSummary {
   nmos: { saturation: number; triode: number; cutoff: number; total: number };
