@@ -37,7 +37,6 @@ const OLD_ICONS = [
   'components/PhotoToSchematicModal.tsx',
   'components/ProjectsModal.tsx',
   'components/TerminalPanel.tsx',
-  'components/canvas/InteractiveProbeTooltip.tsx',
   'components/canvas/Pcb3DViewer.tsx',
   'components/hud/DigiCopilotPanel.tsx',
   'components/hud/HotkeyCheatsheetModal.tsx',

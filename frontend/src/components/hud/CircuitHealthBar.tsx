@@ -335,6 +335,9 @@ export function CircuitHealthBar({
   // A canvas without any wire is a start, not a mistake.
   const isUnwired = edges.length === 0 && issues.length > 0 && issues.every(({ type }) => type.startsWith('floating_'));
 
+  // The number of issues says it then: "Simulated" beside it would sound as if all was well.
+  const isSimulationShown = nodes.length > 0 && (paused || (!isUnwired && (notSimulated > 0 || issues.length === 0)));
+
   const handleAutoFixClick = (): void => {
     const result = autoFixCircuit(nodes, edges, issues);
     if (onAutoFix) {
@@ -347,7 +350,7 @@ export function CircuitHealthBar({
   return (
     <div className="circuit-health-bar" data-testid="circuit-health-bar">
       <div className="health-section-center">
-        {nodes.length > 0 && !(isUnwired && !paused) && (
+        {isSimulationShown && (
           <span
             className={`convergence-badge convergence--${paused ? 'stepping' : notSimulated ? 'unconverged' : 'converged'}`}
             data-testid="health-simulation"

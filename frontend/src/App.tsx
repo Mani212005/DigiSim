@@ -54,7 +54,7 @@ import NetlistPanel from './components/NetlistPanel';
 import NetlistImportDialog from './components/NetlistImportDialog';
 import ProjectsModal from './components/ProjectsModal';
 import InventoryModal from './components/InventoryModal';
-import InteractiveProbeTooltip from './components/canvas/InteractiveProbeTooltip';
+import { HoverReading } from './components/canvas/HoverReading';
 import { GraphPanel } from './components/graph/GraphPanel';
 import CircuitHealthBar from './components/hud/CircuitHealthBar';
 import DigiCopilotPanel from './components/hud/DigiCopilotPanel';
@@ -782,7 +782,7 @@ function App(): React.ReactElement {
   const handleNodeDoubleClick = useCallback((_: unknown, node: DigiNode) => {
     if (isJunction(node) || refuseCellEdit()) return;
     // The first click selected the part, so its card is there: rename it.
-    canvasElement.current?.querySelector<HTMLInputElement>('.card input')?.select();
+    canvasElement.current?.querySelector<HTMLTextAreaElement>('.card__name textarea')?.select();
   }, [refuseCellEdit]);
 
   const handleAutoFix = useCallback(
@@ -1058,7 +1058,7 @@ function App(): React.ReactElement {
             />
           )}
           <CommandBar actions={actions} field={commandField} />
-          <InteractiveProbeTooltip nodes={nodes} edges={edges} visible={!guide} />
+          <HoverReading nodes={nodes} edges={edges} canvas={canvasElement} isOff={Boolean(guide)} />
           <DigiCopilotPanel
             open={copilotOpen}
             onClose={() => setCopilotOpen(false)}

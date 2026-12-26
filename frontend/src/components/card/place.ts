@@ -1,7 +1,8 @@
 /**
  * @file place.ts
- * @description Finds the place beside the selection where the card hides the least, and the thin line
- * that joins the two.
+ * @description Finds the place beside the selection where the card hides the least, the thin line that
+ * joins the two, and on a small screen the view in which the card hides neither the part nor what is
+ * wired to it.
  */
 
 export interface Box {
@@ -31,6 +32,8 @@ const AIR = 10;
 const STAY = 25;
 /** Never hide what the card belongs to: it may be a switch that is pressed again and again. */
 const OWN = 2000;
+/** Below this the names are hard to read: no neighbour is worth it. */
+const LEAST_ZOOM = 0.6;
 
 const clamp = (value: number, low: number, high: number): number => Math.max(low, Math.min(high, value));
 const shared = (from: number, size: number, otherFrom: number, otherSize: number): number =>
@@ -46,7 +49,7 @@ function hidden(card: Box, thing: Box): number {
 /**
  * Find the best place.
  * @param size - Width and height of the card
- * @param around - The selection
+ * @param around - The selection with its words
  * @param obstacles - Parts, their words, and wires
  * @param room - Where the card may be
  * @param last - Where it was for the same selection
@@ -57,7 +60,7 @@ export function placeCard({ width, height }: Pick<Box, 'width' | 'height'>, arou
   const bottom = around.y + around.height;
   const [middleX, middleY] = [around.x + around.width / 2, around.y + around.height / 2];
   // Around the selection, or along the edges of the canvas when it is crowded.
-  const xs = [right + GAP, right + GAP + 110, around.x - width - GAP, middleX - width / 2, around.x, right - width, room.x, room.x + room.width - width];
+  const xs = [right + GAP, around.x - width - GAP, middleX - width / 2, around.x, right - width, room.x, room.x + room.width - width];
   const ys = [middleY - height / 2, around.y - 8, bottom - height, around.y - height - GAP, bottom + GAP, room.y, room.y + room.height - height];
 
   let best: (Place & { cost: number }) | undefined;
@@ -90,4 +93,62 @@ export function joiningLine(card: Box, around: Box): string | undefined {
   if (long < 6 || long > 200) return undefined;
   const bend = Math.min(Math.abs(x), Math.abs(y));
   return `M${fromX} ${fromY}L${toX - Math.sign(x) * bend} ${toY - Math.sign(y) * bend}L${toX} ${toY}`;
+}
+
+/** The line to whichever of these is nearest: the part, or its name in front of it. */
+export function shortestLine(card: Box, targets: readonly Box[]): string | undefined {
+  const gap = (box: Box): number =>
+    Math.hypot(Math.max(0, box.x - card.x - card.width, card.x - box.x - box.width), Math.max(0, box.y - card.y - card.height, card.y - box.y - box.height));
+  const [nearest] = [...targets].sort((a, b) => gap(a) - gap(b));
+  return nearest && joiningLine(card, nearest);
+}
+
+/** The smallest box around all of these. */
+export function boxOfAll(boxes: readonly Box[]): Box {
+  const x = Math.min(...boxes.map((box) => box.x));
+  const y = Math.min(...boxes.map((box) => box.y));
+  return { x, y, width: Math.max(...boxes.map((box) => box.x + box.width)) - x, height: Math.max(...boxes.map((box) => box.y + box.height)) - y };
+}
+
+const middle = ({ x, y, width, height }: Box): [number, number] => [x + width / 2, y + height / 2];
+
+/** The least move that brings a stretch into the free one. */
+const shiftInto = (from: number, size: number, freeFrom: number, freeSize: number): number =>
+  clamp(0, freeFrom - from, freeFrom + freeSize - from - size);
+
+/**
+ * Move the view as little as possible, so that the selection and what is wired to it stand in the free
+ * part of the canvas. Neighbours that are too far away for that are left out, the farthest first. Other
+ * parts come into view too where that costs nothing.
+ * @param own - The selection, in units of the circuit
+ * @param neighbours - What is wired to it
+ * @param others - All other parts
+ * @param free - The part of the canvas that nothing covers, on the screen
+ * @param view - The view now
+ * @returns The view to go to
+ */
+export function viewBeside(own: Box, neighbours: readonly Box[], others: readonly Box[], free: Box, view: { x: number; y: number; zoom: number }): { x: number; y: number; zoom: number } {
+  const fitting = (box: Box): number => Math.min(view.zoom, free.width / box.width, free.height / box.height);
+  const smallest = Math.min(view.zoom, LEAST_ZOOM);
+  const [ownX, ownY] = middle(own);
+  const far = (box: Box): number => Math.hypot(middle(box)[0] - ownX, middle(box)[1] - ownY);
+  let shown = own;
+  const add = (boxes: readonly Box[], least: number): void => {
+    for (const box of [...boxes].sort((a, b) => far(a) - far(b))) {
+      const more = boxOfAll([shown, box]);
+      if (fitting(more) < least) return;
+      shown = more;
+    }
+  };
+  add(neighbours, smallest);
+  const zoom = Math.max(smallest, fitting(shown));
+  add(others, zoom);
+  // A smaller zoom shrinks towards the selection, not towards the corner.
+  const x = view.x + ownX * (view.zoom - zoom);
+  const y = view.y + ownY * (view.zoom - zoom);
+  return {
+    x: x + shiftInto(shown.x * zoom + x, shown.width * zoom, free.x, free.width),
+    y: y + shiftInto(shown.y * zoom + y, shown.height * zoom, free.y, free.height),
+    zoom,
+  };
 }

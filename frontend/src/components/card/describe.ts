@@ -24,6 +24,8 @@ export interface State {
   why: string;
   /** It is a live 1. */
   isHigh?: boolean;
+  /** It says what is wrong, in place of the longer warning of the simulation. */
+  isProblem?: boolean;
 }
 
 const capital = (word: string): string => word.charAt(0).toUpperCase() + word.slice(1);
@@ -59,8 +61,9 @@ function transistor({ type, data }: DigiNode, pins: readonly CardPin[]): State {
   if (region === 'Cutoff') return { state: 'Off', why: 'It blocks, no current flows' };
   if (region) return { state: 'On', why: `${flowing(current)}. ${region} region` };
   const gate = pins.find(({ handle }) => handle === 'g')?.reading;
-  if (data.simWarning) return { state: 'No answer', why: '' }; // The card gives the warning as the reason.
-  if (gate?.kind !== 'level') return { state: 'No answer', why: gate ? 'Its gate has no clear level' : 'Nothing is on its gate' };
+  if (!gate || (gate.kind === 'unknown' && gate.why === 'floating')) return { state: 'Nothing drives the gate', why: '', isProblem: true };
+  if (data.simWarning) return { state: '', why: '' }; // The card shows the warning, which says it all.
+  if (gate.kind !== 'level') return { state: 'No answer', why: 'Its gate has no clear level' };
   const isOn = (gate.level === 1) === (type === 'nmos');
   return { state: isOn ? 'On' : 'Off', why: `Gate is ${gate.level === 1 ? 'high' : 'low'}, so it ${isOn ? 'conducts' : 'blocks'}` };
 }
@@ -77,7 +80,7 @@ const isSolved = ({ data }: DigiNode): boolean => data.voltages !== undefined;
 export function describePart(node: DigiNode, pins: readonly CardPin[]): State {
   const { type = '', data } = node;
   const { current, voltageDrop = 0 } = data;
-  if (data.notSimulated) return { ...UNKNOWN.notSimulated, why: data.simWarning ?? 'DigiSim has no model for this part of the circuit' };
+  if (data.notSimulated) return { ...UNKNOWN.notSimulated, why: capital(data.simWarning?.replace(/^Not simulated: /, '') ?? 'DigiSim has no model for this part of the circuit') };
   switch (type) {
     case 'nmos':
     case 'pmos':

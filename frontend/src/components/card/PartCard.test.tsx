@@ -28,9 +28,10 @@ test('a gate says its level and no invented voltage', () => {
 });
 
 test('says when a part is not simulated, and why', () => {
-  show(part('C1', 'capacitor', { notSimulated: true, simWarning: 'Capacitors are not solved yet' }));
+  show(part('C1', 'capacitor', { notSimulated: true, simWarning: 'Not simulated: capacitors are not solved yet' }));
   expect(screen.getByText('Not simulated.')).toBeInTheDocument();
   expect(screen.getByText(/Capacitors are not solved yet\./)).toBeInTheDocument();
+  expect(screen.getAllByText(/Not simulated/)).toHaveLength(1);
 });
 
 test('a transistor tells from its gate whether it conducts, and has no made-up threshold', () => {
@@ -63,9 +64,10 @@ test('a half typed number changes nothing until it is one', () => {
 test('renames a part, and sets the process and the bulk of a transistor', () => {
   show(part('N1', 'nmos'));
   fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'M1' } });
+  fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'M\n2' } });
   fireEvent.click(screen.getByText('28 nm'));
   fireEvent.click(screen.getByRole('checkbox', { hidden: true }));
-  expect(updateNodeData.mock.calls).toEqual([['N1', { label: 'M1' }], ['N1', { techNode: '28nm' }], ['N1', { autoBulk: false }]]);
+  expect(updateNodeData.mock.calls).toEqual([['N1', { label: 'M1' }], ['N1', { label: 'M 2' }], ['N1', { techNode: '28nm' }], ['N1', { autoBulk: false }]]);
 });
 
 test('a ready-made cell shows its sizes', () => {
@@ -82,8 +84,7 @@ test('the slider for resistance is even in tens and thousands', () => {
 });
 
 test('an undriven gate is the one reason for no answer', () => {
-  show(part('N1', 'nmos', { simWarning: 'Nothing drives the gate of N1' }));
-  expect(screen.getByText('No answer.')).toBeInTheDocument();
-  expect(screen.getByText('Nothing drives the gate of N1')).toBeInTheDocument();
-  expect(screen.queryByText(/Nothing is on its gate|no clear level/)).not.toBeInTheDocument();
+  show(part('N1', 'nmos', { simWarning: 'Not simulated: nothing drives the gate of N1, so it is not known whether it conducts' }));
+  expect(screen.getByText('Nothing drives the gate.')).toBeInTheDocument();
+  expect(screen.queryByText(/No answer|Not simulated|not known/)).not.toBeInTheDocument();
 });
