@@ -21,6 +21,11 @@
   background: color-mix(in srgb, var(--text-strong) 6%, transparent);
 }
 
+/* Words stand right above and below: the edge must not run through them. */
+.react-flow__node.selected .part--around::before {
+  inset: 0 -9px;
+}
+
 .part__art {
   position: relative;
   display: block;
