@@ -26,6 +26,8 @@ export interface State {
   isHigh?: boolean;
 }
 
+const capital = (word: string): string => word.charAt(0).toUpperCase() + word.slice(1);
+
 /** The pins to list on the card. A part with a single pin says what it carries in its sentence. */
 export function pinsOf(node: DigiNode): Pick<CardPin, 'handle' | 'name'>[] {
   const element = definitionOf(node);
@@ -34,7 +36,7 @@ export function pinsOf(node: DigiNode): Pick<CardPin, 'handle' | 'name'>[] {
   const pins = CIRCUIT_ART[node.type ?? '']?.pins ?? [];
   // Whoever leaves the bulk to DigiSim does not see its pin on the canvas either.
   const shown = pins.filter(({ terminal }) => terminal !== 'b' || !['nmos', 'pmos'].includes(node.type ?? '') || node.data.autoBulk === false);
-  return shown.length < 2 ? [] : shown.map(({ terminal }) => ({ handle: terminal, name: pinWord(node.type, terminal) || 'Out' }));
+  return shown.length < 2 ? [] : shown.map(({ terminal }) => ({ handle: terminal, name: capital(pinWord(node.type, terminal) || 'out') }));
 }
 
 const flowing = (amps: number | undefined): string => (amps && Math.abs(amps) >= 1e-12 ? `${withUnit(Math.abs(amps), 'A')} flows through it` : 'No current flows');

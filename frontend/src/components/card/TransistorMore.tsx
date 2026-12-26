@@ -45,9 +45,9 @@ export function TransistorMore({ node: { type = '', data }, onChange }: Transist
       <dl>
         <dt>Threshold</dt>
         <dd>{vth === undefined ? 'Not solved' : withUnit(vth, 'V')}</dd>
-        <dt>Drain area, edge</dt>
+        <dt>Drain area, rim</dt>
         <dd>{`${ad} µm², ${pd} µm`}</dd>
-        <dt>Source area, edge</dt>
+        <dt>Source area, rim</dt>
         <dd>{`${as} µm², ${ps} µm`}</dd>
       </dl>
     </details>

@@ -56,8 +56,9 @@ export function placeCard({ width, height }: Pick<Box, 'width' | 'height'>, arou
   const right = around.x + around.width;
   const bottom = around.y + around.height;
   const [middleX, middleY] = [around.x + around.width / 2, around.y + around.height / 2];
-  const xs = [right + GAP, right + GAP + 110, around.x - width - GAP, middleX - width / 2, around.x, right - width];
-  const ys = [middleY - height / 2, around.y - 8, bottom - height, around.y - height - GAP, bottom + GAP];
+  // Around the selection, or along the edges of the canvas when it is crowded.
+  const xs = [right + GAP, right + GAP + 110, around.x - width - GAP, middleX - width / 2, around.x, right - width, room.x, room.x + room.width - width];
+  const ys = [middleY - height / 2, around.y - 8, bottom - height, around.y - height - GAP, bottom + GAP, room.y, room.y + room.height - height];
 
   let best: (Place & { cost: number }) | undefined;
   xs.forEach((wantedX, column) =>
@@ -66,7 +67,7 @@ export function placeCard({ width, height }: Pick<Box, 'width' | 'height'>, arou
       const y = clamp(wantedY, room.y, Math.max(room.y, room.y + room.height - height));
       const card = { x, y, width, height };
       const spot = column * ys.length + row;
-      let cost = Math.hypot(x + width / 2 - middleX, y + height / 2 - middleY) / 30 + OWN * hidden(card, around) - (spot === last?.spot ? STAY : 0);
+      let cost = Math.hypot(x + width / 2 - middleX, y + height / 2 - middleY) / 12 + OWN * hidden(card, around) - (spot === last?.spot ? STAY : 0);
       for (const thing of obstacles) cost += thing.weight * hidden(card, thing);
       if (!best || cost < best.cost) best = { x, y, spot, cost };
     })

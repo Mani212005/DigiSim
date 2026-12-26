@@ -31,7 +31,7 @@ const NARROW = 700;
 /** Free of the words at the top, and of the command bar and the zoom at the bottom. */
 const EDGE = { top: 48, side: 16, bottom: 108 };
 /** Hiding one of these is worth this much. */
-const WEIGHT = { part: 180, words: 100, wire: 24 };
+const WEIGHT = { part: 240, words: 100, wire: 30 };
 /** In a circuit with more wires than this, wires are always hidden by something. */
 const MOST_WIRES = 400;
 const MOST_NAMES = 5;
@@ -109,8 +109,7 @@ function Wires({ count, wire, dot, nodes, edges }: { count: number; wire?: DigiE
       <h3>{count > 1 ? `${count} wires selected` : wire ? 'Wire' : 'Joint'}</h3>
       {count === 1 && words && (
         <p className="card__state">
-          <b className={words.isHigh ? 'is-high' : undefined}>{`${words.state}.`}</b>
-          {words.why && ` ${words.why}.`}
+          {words.why ? <><b>{`${words.state}.`}</b>{` ${words.why}.`}</> : <>Carries <b className={words.isHigh ? 'is-high' : undefined}>{words.state}</b></>}
         </p>
       )}
     </>

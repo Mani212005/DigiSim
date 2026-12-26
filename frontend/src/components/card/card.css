@@ -116,10 +116,6 @@
   height: 46px;
 }
 
-.card__state {
-  margin-top: 6px;
-}
-
 .card .card__state {
   margin-top: 6px;
 }
@@ -133,8 +129,8 @@
 
 .card__row {
   display: grid;
-  grid-template-columns: minmax(42px, auto) minmax(0, 1fr) 86px;
-  gap: 10px;
+  grid-template-columns: minmax(42px, auto) minmax(0, 1fr) 78px;
+  gap: 8px;
   align-items: center;
   height: 34px;
   color: var(--text-body);
@@ -263,10 +259,6 @@
   line-height: 24px;
 }
 
-.card__pins li::first-letter {
-  text-transform: uppercase;
-}
-
 /* ---------- More about a transistor ---------- */
 
 .card__more {
@@ -331,6 +323,7 @@
   margin: 0;
   color: var(--text-strong);
   text-align: right;
+  white-space: nowrap;
 }
 
 /* ---------- What can be done ---------- */

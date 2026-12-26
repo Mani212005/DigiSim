@@ -28,8 +28,8 @@ const show = (node: React.ReactElement, carried: Record<string, Level> = {}, isR
       </CanvasContext.Provider>
     </ReactFlowProvider>
   );
-const part = (type: string, data: Partial<NodeData> = {}, selected = false): React.ReactElement => (
-  <PartNode id="x" type={type} data={{ label: 'X1', value: 0, ...data }} selected={selected} />
+const part = (type: string, data: Partial<NodeData> = {}): React.ReactElement => (
+  <PartNode id="x" type={type} data={{ label: 'X1', value: 0, ...data }} />
 );
 
 test.each([
