@@ -6,3 +6,10 @@
   base = "frontend"
   command = "npm run build"
   publish = "build"
+
+# DigiSim lives at a new address. 302 is temporary, so this can be taken back.
+[[redirects]]
+  from = "/*"
+  to = "https://digisim.joshi-mani212005.workers.dev/:splat"
+  status = 302
+  force = true

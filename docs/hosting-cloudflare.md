@@ -71,6 +71,13 @@ database, so they never see live data, but they do see each other's.
 - Migrations only add. Keep it that way, so the previous release always works
   with the current database.
 
+## The old addresses
+
+Vercel, Netlify and Azure send every visitor on to the Cloudflare site. The
+redirects are temporary ones, so browsers do not remember them. To take them
+back, remove `redirects` from `vercel.json`, `[[redirects]]` from `netlify.toml`
+and `routes` from `frontend/staticwebapp.config.json`.
+
 ## Sign-in
 
 Anyone can work as a guest. The canvas is kept in their browser, and stays when

@@ -1,4 +1,11 @@
 {
+  "routes": [
+    {
+      "route": "/*",
+      "redirect": "https://digisim.joshi-mani212005.workers.dev",
+      "statusCode": 302
+    }
+  ],
   "navigationFallback": {
     "rewrite": "/index.html",
     "exclude": ["/images/*.{png,jpg,gif,svg}", "/css/*", "/js/*", "/models/*.onnx"]
