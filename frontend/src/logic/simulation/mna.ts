@@ -202,9 +202,17 @@ function pinDrive(
   return { volts: logicVoltage, ohms: GPIO_R, pwm: true, duty: config.duty ?? 50 };
 }
 
+/** Where a solve starts from: the answer to a circuit that is nearly the same. */
+export interface StartingPoint {
+  voltages?: number[];
+}
+
+/** What the equations give for every part, whether or not something decides it. */
+type Outputs = AnalogOutputs & Required<Pick<AnalogOutputs, 'current' | 'voltageDrop'>>;
+
 /**
  * Solve one analog island (analog parts + hardware boards) for DC node
- * voltages and branch currents.
+ * voltages and branch currents. Use solveAnalogIsland(), which knows about gates that nothing drives.
  *
  * @param nodes - The island's nodes
  * @param edges - The island's edges (wires between terminals)
@@ -213,16 +221,16 @@ function pinDrive(
  *   is kept in here and the next one starts from it, which is much faster
  * @returns Per-node solver outputs keyed by node id
  */
-export function solveAnalogIsland(
+export function solveOperatingPoint(
   nodes: DigiNode[],
   edges: DigiEdge[],
   seconds = 0,
-  nearby: { voltages?: number[] } = {}
-): Map<string, AnalogOutputs> {
-  const outputs = new Map<string, AnalogOutputs>(
+  nearby: StartingPoint = {}
+): Map<string, Outputs> {
+  const outputs = new Map<string, Outputs>(
     nodes.map((n) => [n.id, { current: 0, voltageDrop: 0, voltages: {} }])
   );
-  const unsolved = (reason: string): Map<string, AnalogOutputs> =>
+  const unsolved = (reason: string): Map<string, Outputs> =>
     new Map(nodes.map((n) => [n.id, { current: 0, voltageDrop: 0, unsolved: reason }]));
 
   const cell = nodes.find((n) => n.type === 'subckt');
@@ -366,7 +374,7 @@ export function solveAnalogIsland(
    * @param pwmOn - Whether PWM pins drive their HIGH level (vs 0V)
    * @returns Per-node outputs for this PWM phase, or why there are none
    */
-  const solveOnce = (pwmOn: boolean): Map<string, AnalogOutputs> | string => {
+  const solveOnce = (pwmOn: boolean): Map<string, Outputs> | string => {
     let ledOn = new Map<string, boolean>(leds.map((l) => [l.id, true]));
     const start = nearby.voltages ?? [];
     let voltages = start;
@@ -547,7 +555,7 @@ export function solveAnalogIsland(
     }
 
     // --- Per-component outputs for this phase -------------------------------
-    const phase = new Map<string, AnalogOutputs>(
+    const phase = new Map<string, Outputs>(
       nodes.map((n) => [n.id, { current: 0, voltageDrop: 0 }])
     );
     nodes.forEach((node) => {
