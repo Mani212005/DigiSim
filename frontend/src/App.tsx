@@ -63,6 +63,7 @@ import { GraphPanel } from './components/graph/GraphPanel';
 import CircuitHealthBar from './components/hud/CircuitHealthBar';
 import DigiCopilotPanel from './components/hud/DigiCopilotPanel';
 import Pcb3DViewer from './components/canvas/Pcb3DViewer';
+import { freeSpotOn } from './components/canvas/freeSpot';
 import { Examples } from './components/examples/Examples';
 import { SAMPLE_CIRCUITS } from './components/examples/sampleCircuits';
 import { CommandBar } from './components/shell/CommandBar';
@@ -397,12 +398,7 @@ function App(): React.ReactElement {
     step();
   };
 
-  /** A spot near the middle of what is in view, for a part that was not dropped somewhere. */
-  const spotInView = useCallback((): { x: number; y: number } => {
-    const { left = 0, top = 0, width = 0, height = 0 } = canvasElement.current?.getBoundingClientRect() ?? {};
-    const at = { x: left + width * (0.3 + 0.4 * Math.random()), y: top + height * (0.2 + 0.4 * Math.random()) };
-    return rfInstance?.screenToFlowPosition(at) ?? at;
-  }, [rfInstance]);
+  const spotInView = useCallback(() => freeSpotOn(canvasElement.current, rfInstance, canvasCircuit.current.nodes), [rfInstance, canvasCircuit]);
 
   const addNode = useCallback(
     (
@@ -431,7 +427,7 @@ function App(): React.ReactElement {
   /**
    * Place a shared-library hardware component on the canvas with its pin map.
    * @param component - Library entry to place
-   * @param position - Flow position (defaults to a jittered spot)
+   * @param position - Flow position (defaults to a free spot in view)
    */
   const addHardwareNode = useCallback(
     (component: LibraryComponent, position?: { x: number; y: number }) => {

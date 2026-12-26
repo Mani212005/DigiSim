@@ -1,94 +1,136 @@
-.element-dialog.review-card {
-  width: min(760px, 94vw);
-  max-width: none;
-  max-height: 90vh;
-  overflow-y: auto;
-  font-size: 14px;
+/**
+ * @file ElementDialog.css
+ * @description The panel that gives an element its name, shape and pins, beside the circuit it is made of.
+ */
+
+.element-form {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
 }
-.element-dialog .review-actions {
-  align-items: center;
-  margin-top: 16px;
+
+.element-form__preview {
+  display: flex;
+  flex: none;
+  box-sizing: border-box;
+  min-height: 130px;
+  max-height: 210px;
+  padding: 20px;
+  overflow: auto;
+  border: solid var(--line-soft);
+  border-width: 1px 0;
+  background: radial-gradient(var(--canvas-dot) 1px, transparent 1.4px) 0 0 / 16px 16px;
 }
-.element-dialog__columns {
+
+/* Centred like this it can still be scrolled to when it is large. */
+.element-form__preview > * {
+  flex: none;
+  margin: auto;
+}
+
+.element-form__fields {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
-  gap: 24px;
+  align-content: start;
+  gap: 16px;
+  padding-top: 16px;
 }
-.element-dialog__name {
-  display: grid;
-  gap: 4px;
-}
-.element-dialog fieldset {
-  margin: 16px 0 0;
+
+.element-form fieldset {
+  min-width: 0;
+  margin: 0;
   padding: 0;
   border: 0;
 }
-.element-dialog fieldset > label {
-  margin-right: 16px;
-}
-.element-dialog legend,
-.element-dialog figcaption,
-.element-dialog th {
-  padding: 0 8px 4px 0;
+
+.element-form legend {
+  padding: 0 0 6px;
   color: var(--text-body);
-  font-size: 12px;
-  font-weight: 500;
-  text-align: left;
+  font-size: var(--type-small);
+  font-weight: 600;
 }
-.element-dialog td {
-  padding: 3px 8px 3px 0;
-  white-space: nowrap;
+
+.element-form__shapes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
 }
-.element-dialog td input:not([type='checkbox']) {
-  width: 100%;
-  min-width: 80px;
-}
-.element-dialog input:not([type='checkbox'], [type='radio']),
-.element-dialog select,
-.element-dialog td button {
-  box-sizing: border-box;
-  padding: 6px 8px;
-  border: 1px solid var(--line-firm);
-  border-radius: 4px;
-  background: var(--surface-raised);
-  color: inherit;
-  font: inherit;
-  font-size: 13px;
-}
-.element-dialog td button + button {
-  margin-left: 4px;
-}
-.element-dialog td button {
+
+.element-form__shapes label {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 10px 4px 8px;
+  border-radius: var(--radius-control);
+  box-shadow: inset 0 0 0 1px var(--line-firm);
+  color: var(--text-body);
+  font-size: var(--type-small);
+  font-weight: 600;
   cursor: pointer;
 }
-.element-dialog :disabled {
-  cursor: default;
-  opacity: 0.45;
+
+.element-form__shapes label:has(:checked) {
+  box-shadow: inset 0 0 0 2px var(--selection);
+  color: var(--text-strong);
 }
-.element-dialog figure {
-  display: flex;
-  flex-direction: column;
+
+.element-form__shapes label:has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.element-form__shapes input {
+  position: absolute;
+  inset: 0;
   margin: 0;
+  opacity: 0;
+  cursor: pointer;
 }
-.element-dialog__preview {
+
+.element-form__shapes svg {
+  width: 40px;
+  height: 28px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.element-form__pin {
   display: flex;
-  flex: 1;
   align-items: center;
-  justify-content: center;
-  min-height: 160px;
-  padding: 16px;
-  border: 1px solid var(--line-soft);
-  border-radius: 6px;
-  overflow: auto;
+  gap: 6px;
+  padding: 2px 0;
 }
-.element-dialog__problem {
+
+.element-form__pin [type='checkbox'] {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  margin: 0 4px 0 0;
+  accent-color: var(--action);
+}
+
+.element-form__pin select {
+  flex: none;
+  width: 98px;
+}
+
+.element-form__pin .dialog__icon {
+  width: 28px;
+}
+
+.element-form :disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.element-form .dialog__foot {
+  padding-top: 14px;
+}
+
+.element-form .dialog__foot p {
   flex: 1;
-  margin: 0;
-  color: var(--text-body);
-  font-size: 13px;
-}
-@media (max-width: 640px) {
-  .element-dialog__columns {
-    grid-template-columns: minmax(0, 1fr);
-  }
+  font-size: var(--type-small);
 }

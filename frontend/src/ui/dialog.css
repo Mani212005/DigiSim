@@ -215,6 +215,7 @@
 .dialog__input:focus {
   border-color: var(--selection);
   outline: 1px solid var(--selection);
+  outline-offset: 0;
 }
 
 .dialog__check {

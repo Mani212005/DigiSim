@@ -1,87 +1,48 @@
 /**
  * @file NetlistImportDialog.css
- * @description Styling for the netlist import modal — file bar, paste textarea,
- * validation error list, and success summary. Reuses the review-card shell.
+ * @description The window that imports a netlist.
  */
 
-.netlist-import-card {
-  width: min(560px, calc(100vw - 2rem));
+.import {
+  display: grid;
+  gap: 14px;
 }
 
-.netlist-import-filebar {
+.import__file {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  margin-bottom: 0.7rem;
+  gap: 12px;
+  min-width: 0;
 }
 
-.netlist-import-filebtn {
-  min-height: 38px;
-  padding: 0.35rem 0.9rem;
-  border-radius: 10px;
-  border: 1px solid var(--line-firm);
-  background: var(--surface-control);
-  color: var(--text-strong);
-  font-size: 0.78rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: border-color 0.15s ease, color 0.15s ease;
-}
-
-.netlist-import-filebtn:hover {
-  color: var(--text-strong);
-  border-color: var(--text-strong);
-}
-
-.netlist-import-filename {
-  font-family: var(--font-code);
-  font-size: 0.72rem;
-  color: var(--text-body);
+.import__file span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.netlist-import-text {
-  width: 100%;
-  min-height: 180px;
-  resize: vertical;
-  padding: 0.6rem 0.7rem;
-  border-radius: 10px;
-  border: 1px solid var(--line-soft);
-  background: var(--surface-control);
-  color: var(--text-strong);
+.import textarea {
+  min-height: 190px;
   font-family: var(--font-code);
-  font-size: 0.74rem;
+  font-size: 12.5px;
   line-height: 1.5;
+  resize: vertical;
 }
 
-.netlist-import-text:focus {
-  outline: none;
-  border-color: var(--text-strong);
-}
-
-.netlist-import-errors {
-  margin: 0.7rem 0 0;
-  padding: 0.6rem 0.8rem 0.6rem 1.6rem;
+.import__problems {
   max-height: 130px;
+  margin: 0;
+  padding: 0;
   overflow-y: auto;
-  border: 1px solid var(--problem);
-  border-radius: 10px;
-  background: var(--surface-control);
   color: var(--problem-text);
-  font-family: var(--font-code);
-  font-size: 0.72rem;
+  font-size: var(--type-small);
+  font-weight: 550;
   line-height: 1.6;
+  list-style: none;
+  overflow-wrap: anywhere;
 }
 
-.netlist-import-summary {
-  margin: 0.7rem 0 0;
-  font-family: var(--font-code);
-  font-size: 0.75rem;
+.import__found strong {
+  margin-right: 8px;
   color: var(--text-strong);
-}
-
-.netlist-import-card .review-actions {
-  margin-top: 1rem;
 }

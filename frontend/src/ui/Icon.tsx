@@ -13,6 +13,7 @@ const GLYPHS = {
     </>
   ),
   chevronDown: <path d="M4.5 6.25L8 9.75L11.5 6.25" />,
+  chevronUp: <path d="M4.5 9.75L8 6.25L11.5 9.75" />,
   chevronRight: <path d="M6.25 4.5L9.75 8L6.25 11.5" />,
   plus: <path d="M8 3.25V12.75M3.25 8H12.75" />,
   minus: <path d="M3.25 8H12.75" />,
