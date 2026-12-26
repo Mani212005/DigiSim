@@ -189,9 +189,10 @@ export function summarizeTransistorRegions(nodes: DigiNode[]): TransistorRegionS
   let summaryText = '';
   const fets = nmos.total + pmos.total;
   const solved = [nmos, pmos].reduce((sum, t) => sum + t.saturation + t.triode + t.cutoff, 0);
-  if (fets > 0 && solved === 0) {
-    summaryText = `${fets} transistor${fets === 1 ? '' : 's'}, no DC operating point`;
-  } else if (nmos.total > 0 && pmos.total > 0) {
+  // Logic simulation omits regions. The graph solves DC separately.
+  if (solved < fets) return { nmos, pmos, summaryText: '' };
+
+  if (nmos.total > 0 && pmos.total > 0) {
     summaryText = `NMOS: ${nmos.saturation} Sat${nmos.triode ? `, ${nmos.triode} Lin` : ''} | PMOS: ${pmos.saturation} Sat${pmos.triode ? `, ${pmos.triode} Lin` : ''}`;
   } else if (nmos.total > 0) {
     summaryText = `NMOS: ${nmos.saturation} Saturation, ${nmos.triode} Triode`;
