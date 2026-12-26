@@ -205,6 +205,8 @@ function pinDrive(
 /** Where a solve starts from: the answer to a circuit that is nearly the same. */
 export interface StartingPoint {
   voltages?: number[];
+  /** The same for a circuit with open gates, per set of those gates and voltage they are held at. */
+  held?: Map<string, StartingPoint>;
 }
 
 /** What the equations give for every part, whether or not something decides it. */

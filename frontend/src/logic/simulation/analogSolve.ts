@@ -86,26 +86,32 @@ function extremes(nodes: DigiNode[]): [number, number] {
  *   answer before, which is much faster
  * @returns What is known of each part. What depends on a gate that nothing drives is left out
  */
-export function solveAnalogIsland(nodes: DigiNode[], edges: DigiEdge[], seconds = 0, nearby?: StartingPoint): Solution {
+export function solveAnalogIsland(nodes: DigiNode[], edges: DigiEdge[], seconds = 0, nearby: StartingPoint = {}): Solution {
   const [lowest, highest] = extremes(nodes);
   if (lowest === highest) return solveOperatingPoint(nodes, edges, seconds, nearby);
 
   /** Solve with the open gates held at a voltage. */
-  const solveWith = (open: DigiNode[], volts: number): Solution =>
-    solveOperatingPoint(
+  const solveWith = (open: DigiNode[], part: number): Solution => {
+    const volts = lowest + part * (highest - lowest);
+    const key = [part, ...open.map(({ id }) => id)].join(' ');
+    nearby.held ??= new Map();
+    const start = nearby.held.get(key) ?? {};
+    nearby.held.set(key, start);
+    return solveOperatingPoint(
       [...nodes, ...open.map(({ id }) => ({ id: `hold:${id}`, type: DRIVER, position: { x: 0, y: 0 }, data: { label: '', param: volts } }))],
       [...edges, ...open.map(({ id }): DigiEdge => ({ id: `hold:${id}`, source: `hold:${id}`, sourceHandle: 's:out', target: id, targetHandle: 't:g' }))],
-      seconds
+      seconds,
+      start
     );
+  };
 
   const isOpenIn = (solutions: Solution[], { id }: DigiNode): boolean => solutions.some((solution) => solution.get(id)!.voltages?.g === undefined);
   const known = (open: DigiNode[]): Solution => {
-    const solutions =
-      open.length === 0
-        ? [solveOperatingPoint(nodes, edges, seconds, nearby)]
-        : HELD_AT.map((part) => solveWith(open, lowest + part * (highest - lowest)));
-    const failed = solutions.map((solution) => solution.get(nodes[0].id)!.unsolved).find((reason) => reason !== undefined);
-    if (failed) return new Map(nodes.map(({ id }) => [id, { unsolved: failed }]));
+    const all = open.length === 0 ? [solveOperatingPoint(nodes, edges, seconds, nearby)] : HELD_AT.map((part) => solveWith(open, part));
+    const solutions = all.filter((solution) => !solution.get(nodes[0].id)!.unsolved);
+    // One of several voltages can be out of reach for the solver. The others still show what depends on it.
+    if (solutions.length < 2 && open.length > 0) return new Map(nodes.map(({ id }) => [id, { unsolved: all[0].get(id)!.unsolved ?? all[1].get(id)!.unsolved }]));
+    if (solutions.length === 0) return all[0];
     // A gate behind a transistor that is off is open as well, which only shows in a solution.
     const more = nodes.filter((node) => isTransistor(node) && !open.includes(node) && isOpenIn(solutions, node));
     if (more.length > 0) return known([...open, ...more]);
