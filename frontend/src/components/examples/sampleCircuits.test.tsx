@@ -1,6 +1,6 @@
 /**
- * @file sampleCircuitsData.test.tsx
- * @description Checks that every gallery example is wired to terminals its parts really have
+ * @file sampleCircuits.test.tsx
+ * @description Checks that every example is wired to terminals its parts really have
  * (ReactFlow silently drops a wire that names any other) and that the examples with a known answer
  * give it.
  */
@@ -11,7 +11,7 @@ import { ReactFlowProvider } from 'reactflow';
 import { simulate } from '../../logic/simulation';
 import type { DigiNode, SampleCircuit } from '../../types';
 import { PART_TYPES } from '../../hooks/useNodeTypes';
-import { SAMPLE_CIRCUITS } from './sampleCircuitsData';
+import { SAMPLE_CIRCUITS } from './sampleCircuits';
 
 /** The terminals a part draws. An unnamed one, such as a gate output, is null. */
 function terminalsOf(node: DigiNode): { source: (string | null)[]; target: (string | null)[] } {
@@ -68,10 +68,6 @@ describe.each(SAMPLE_CIRCUITS.map((circuit) => [circuit.title, circuit] as const
       expect(wired).toContain(`${id}/s:neg`);
     }
   });
-
-  test('the card counts the parts and wires that are there', () => {
-    expect(circuit.stats).toMatchObject({ nodes: circuit.nodes.length, edges: circuit.edges.length });
-  });
 });
 
 test('the inverter inverts', () => {
@@ -115,4 +111,16 @@ test('the filter example gives the current worked out by hand', () => {
   // 1 V over 50 + (500 parallel 45) + 50 ohms
   const amps = 1 / (100 + (500 * 45) / 545);
   expect(Math.abs(solved('lc-bandpass-filter')['rf-rl'].current ?? 0)).toBeCloseTo(amps, 5);
+});
+
+test('the dimmer changes the current through the LED, and the switch puts it out', () => {
+  const { nodes, edges } = example('555-astable-multivibrator');
+  const currentWith = (id: string, data: Partial<DigiNode['data']>): number => {
+    const changed = nodes.map((node) => (node.id === id ? { ...node, data: { ...node.data, ...data } } : node));
+    return Math.abs(simulate(changed, edges).find((node) => node.id === 'node-555-led')!.data.current ?? 0);
+  };
+  const [weak, strong] = [90, 10].map((percent) => currentWith('node-555-pot', { percent }));
+  expect(weak).toBeGreaterThan(0.0001);
+  expect(strong).toBeGreaterThan(3 * weak);
+  expect(currentWith('node-555-sw', { closed: true })).toBeLessThan(1e-6);
 });

@@ -626,42 +626,17 @@ export interface Pcb3DViewerProps {
 }
 
 // ---------------------------------------------------------------------------
-// Circuit Gallery Showcase
+// Examples
 // ---------------------------------------------------------------------------
 
-/** Sample circuit categories in the Showcase gallery. */
-export type SampleCircuitCategory = 'all' | 'cmos' | 'analog' | 'digital' | 'rf';
-
-/** Difficulty level badge for sample circuits. */
-export type SampleCircuitDifficulty = 'Beginner' | 'Intermediate' | 'Advanced';
-
-/** Size of a sample circuit, shown on its card. */
-export interface SampleCircuitStats {
-  nodes: number;
-  edges: number;
-}
-
-/** Pre-configured, 1-click playable sample circuit definition. */
+/** A ready circuit to start from. */
 export interface SampleCircuit {
   id: string;
   title: string;
-  subtitle: string;
+  /** One sentence on what it does. */
   description: string;
-  techNode: import('./pdk').TechNode | string;
-  category: SampleCircuitCategory;
-  difficulty: SampleCircuitDifficulty;
-  icon: string;
-  stats: SampleCircuitStats;
-  features: string[];
   nodes: DigiNode[];
   edges: DigiEdge[];
-}
-
-/** Props for the Circuit Gallery Showcase modal dialog. */
-export interface CircuitGalleryModalProps {
-  open: boolean;
-  onClose: () => void;
-  onLoadCircuit: (circuit: SampleCircuit) => void;
 }
 
 // ---------------------------------------------------------------------------

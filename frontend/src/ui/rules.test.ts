@@ -38,8 +38,6 @@ const OLD_ICONS = [
   'components/ProjectsModal.tsx',
   'components/canvas/Pcb3DViewer.tsx',
   'components/hud/DigiCopilotPanel.tsx',
-  'components/hud/HotkeyCheatsheetModal.tsx',
-  'components/showcase/CircuitGalleryModal.tsx',
   'nodes/HardwareNode.tsx',
 ];
 

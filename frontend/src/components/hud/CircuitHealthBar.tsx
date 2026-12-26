@@ -146,7 +146,7 @@ export function CircuitHealthBar({
             data-testid="health-clock-speed"
             title={`The ${fastestClock} MHz clock is shown at ${SHOWN_CYCLES_PER_SECOND} cycle per second. Slower clocks keep their ratio to it.`}
           >
-            Slow motion: {fastestClock} MHz clock at {SHOWN_CYCLES_PER_SECOND} cycle per second
+            {fastestClock} MHz in slow motion
           </span>
         )}
 

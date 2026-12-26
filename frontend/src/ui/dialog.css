@@ -1,0 +1,287 @@
+/**
+ * @file dialog.css
+ * @description The window over the page, and the buttons and fields in it.
+ */
+
+.dialog-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--scrim);
+  animation: dialog-scrim var(--motion-quick) var(--ease-out);
+}
+
+.dialog-scrim--beside {
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: 68px 16px 16px;
+  background: none;
+}
+
+@keyframes dialog-scrim {
+  from {
+    opacity: 0;
+  }
+}
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  max-width: 100%;
+  max-height: 100%;
+  overflow: hidden;
+  border-radius: var(--radius-panel);
+  outline: none;
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-panel);
+  color: var(--text-strong);
+  font-size: var(--type-body);
+  animation: dialog var(--motion-move) var(--ease-out);
+}
+
+@keyframes dialog {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.dialog--small {
+  width: 400px;
+}
+
+.dialog--normal {
+  width: 560px;
+}
+
+.dialog--wide {
+  width: 900px;
+}
+
+.dialog__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 14px 12px 22px;
+}
+
+.dialog__head h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--type-title);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.dialog__close {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 18px;
+  background: none;
+  color: var(--text-body);
+  cursor: pointer;
+}
+
+.dialog__close:hover {
+  background: var(--surface-control);
+  color: var(--text-strong);
+}
+
+/* What scrolls when there is more than fits. */
+.dialog__body {
+  flex: 1;
+  min-height: 0;
+  padding: 2px 22px 22px;
+  overflow-y: auto;
+}
+
+.dialog p {
+  margin: 0;
+  color: var(--text-body);
+  line-height: 1.45;
+}
+
+.dialog p.dialog__problem {
+  color: var(--problem-text);
+  font-weight: 550;
+}
+
+.dialog__foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0 22px 20px;
+}
+
+/* ---------- Buttons ---------- */
+
+.dialog__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--surface-control);
+  color: var(--text-strong);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--motion-quick);
+}
+
+.dialog__button:hover {
+  background: var(--surface-hover);
+}
+
+.dialog__button--main,
+.dialog__button--main:hover {
+  background: var(--action);
+  color: var(--action-text);
+}
+
+.dialog__button--problem {
+  color: var(--problem-text);
+}
+
+.dialog__button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* An icon alone, at the end of a row. */
+.dialog__icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--text-body);
+  cursor: pointer;
+}
+
+.dialog__icon:hover {
+  background: var(--surface-hover);
+  color: var(--text-strong);
+}
+
+/* ---------- Fields ---------- */
+
+.dialog__field {
+  display: grid;
+  gap: 6px;
+  color: var(--text-body);
+  font-size: var(--type-small);
+  font-weight: 600;
+}
+
+.dialog__input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--line-firm);
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+  color: var(--text-strong);
+  font: inherit;
+  font-size: var(--type-body);
+  font-weight: 500;
+}
+
+.dialog__input:focus {
+  border-color: var(--selection);
+  outline: 1px solid var(--selection);
+}
+
+.dialog__check {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 32px;
+  color: var(--text-strong);
+  cursor: pointer;
+}
+
+.dialog__check input {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--action);
+}
+
+/* A phone holds it at the bottom, within reach of the thumb. */
+@media (max-width: 760px) {
+  .dialog-scrim,
+  .dialog-scrim--beside {
+    align-items: flex-end;
+    padding: 40px 0 0;
+    background: var(--scrim);
+  }
+
+  .dialog {
+    width: 100%;
+    border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+  }
+
+  .dialog__head {
+    padding-left: 18px;
+  }
+
+  .dialog__body {
+    padding-right: 18px;
+    padding-left: 18px;
+  }
+
+  .dialog__foot {
+    padding-right: 18px;
+    padding-left: 18px;
+  }
+}
+
+/* A finger needs more room than a pointer. */
+@media (hover: none) {
+  .dialog__close,
+  .dialog__icon {
+    width: 44px;
+    height: 44px;
+  }
+
+  .dialog__button,
+  .dialog__input {
+    min-height: 44px;
+  }
+
+  .dialog__check {
+    min-height: 44px;
+  }
+
+  /* Smaller words make a phone zoom in on the field. */
+  .dialog__input {
+    font-size: 16px;
+  }
+}
