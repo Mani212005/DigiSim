@@ -23,7 +23,7 @@ beforeEach(() => updateNodeData.mockReset());
 const show = (node: React.ReactElement, carried: Record<string, Level> = {}, isReal = false) =>
   render(
     <ReactFlowProvider>
-      <CanvasContext.Provider value={{ levels: { wires: new Map(), pins: new Map(Object.entries(carried).map(([pin, level]) => [pinKey('x', pin), level])) }, isReal, updateNodeData }}>
+      <CanvasContext.Provider value={{ levels: { wires: new Map(), pins: new Map(Object.entries(carried).map(([pin, level]) => [pinKey('x', pin), level])), logicWires: new Set() }, isReal, updateNodeData }}>
         {node}
       </CanvasContext.Provider>
     </ReactFlowProvider>

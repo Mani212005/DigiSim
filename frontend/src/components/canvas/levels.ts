@@ -22,14 +22,19 @@ export interface CircuitLevels {
   wires: ReadonlyMap<string, Level>;
   /** By pinKey. A pin without a wire is not in here. The pin of a dot is called 'dot'. */
   pins: ReadonlyMap<string, Level>;
+  /** Ids of the wires in a net of nothing but logic parts, where a 1 is not a matter of amperes. */
+  logicWires: ReadonlySet<string>;
 }
 
-export const NO_LEVELS: CircuitLevels = { wires: new Map(), pins: new Map() };
+export const NO_LEVELS: CircuitLevels = { wires: new Map(), pins: new Map(), logicWires: new Set() };
 
 export const pinKey = (nodeId: string, terminal: string): string => `${nodeId}/${terminal}`;
 
 /** Share of the highest voltage within which a voltage counts as the supply or as ground. */
 const CLOSE = 0.05;
+
+const LOGIC_TYPES: ReadonlySet<string> = new Set(['input', 'output', 'clock', 'clockSource', 'customComponent']);
+const isLogicPart = ({ type = '', data }: DigiNode): boolean => type.endsWith('Gate') || (LOGIC_TYPES.has(type) && !data.voltages);
 
 const isGate = ({ handle }: Pin): boolean => terminalOf(handle) === 'g';
 
@@ -58,11 +63,14 @@ export function circuitLevels(nodes: DigiNode[], edges: DigiEdge[]): CircuitLeve
 
   const wires = new Map<string, Level>();
   const pins = new Map<string, Level>();
+  const logicWires = new Set<string>();
+  const logicParts = new Set(nodes.filter(isLogicPart).map(({ id }) => id));
   for (const net of findNets(nodes, edges)) {
     const level = levelOf(net);
     net.edges.forEach(({ id }) => wires.set(id, level));
+    if (net.pins.every(({ nodeId }) => logicParts.has(nodeId))) net.edges.forEach(({ id }) => logicWires.add(id));
     net.pins.forEach(({ nodeId, handle }) => pins.set(pinKey(nodeId, terminalOf(handle)), level));
     net.junctions.forEach((id) => pins.set(pinKey(id, 'dot'), level));
   }
-  return { wires, pins };
+  return { wires, pins, logicWires };
 }
