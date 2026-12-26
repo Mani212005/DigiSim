@@ -93,21 +93,69 @@ describe('a gate that nothing drives', () => {
   };
   const [n, p] = [part('n', 'nmos', NMOS), part('p', 'pmos', PMOS)];
   const middle = (circuit: ProjectState): string => (circuit.nodes[2].type === 'pmos' ? 's:d' : 's:s');
-  const WHY = 'nothing drives the gate of M1, so it is not known whether it conducts';
+  const TWO = 'Nothing drives the two gates. Connect an Input to them to get a curve.';
 
-  test.each([['two NMOS', inARow(n, n)], ['two PMOS', inARow(p, p)], ['a PMOS on an NMOS', inARow(p, n)]])('gives no value between %s, on the canvas and in a sweep', (_, circuit) => {
-    for (const what of [{ handle: middle(circuit) }, 'current'] as const) {
-      const result = sweep(circuit, { sourceId: 'V', from: 1, to: 5, measure: { nodeId: 'M1', what } });
-      if (result.kind === 'refused') throw new Error(result.reason);
-      expect(result.points.every(({ value }) => value === null)).toBe(true);
-      expect(result.gaps).toEqual([{ from: 1, to: 5, reason: `No value from 1.00 V to 5.00 V: ${WHY}.` }]);
+  test.each([
+    ['two NMOS', inARow(n, n)], ['two PMOS', inARow(p, p)], ['a PMOS on an NMOS', inARow(p, n)], ['an NMOS on a PMOS', inARow(n, p)],
+  ])('gives no value between %s, and a sweep says what to do', (_, circuit) => {
+    expect(sweep(circuit, { sourceId: 'V', measure: { nodeId: 'M1', what: { handle: middle(circuit) } } })).toEqual({ kind: 'refused', reason: TWO });
+    for (const volts of [0.5, 1, 1.6, 3, 5]) {
+      expect(readAt(circuit, 'V', volts, 'M1', middle(circuit))).toEqual({ kind: 'unknown', why: 'floating' });
+      const [source, , ...transistors] = simulate(circuit.nodes.map((node) => (node.id === 'V' ? battery('V', volts) : node)), circuit.edges);
+      expect(source.data.voltages).toEqual({ pos: volts, neg: 0 });
+      expect(transistors.map(({ data }) => data.simWarning)).toEqual(
+        ['M1', 'M2'].map((name) => `Not simulated: nothing drives the gate of ${name}, so it is not known whether it conducts`)
+      );
     }
-    for (const volts of [1, 3, 5]) expect(readAt(circuit, 'V', volts, 'M1', middle(circuit))).toEqual({ kind: 'unknown', why: 'floating' });
-    const solved = simulate(circuit.nodes, circuit.edges);
-    const [source, , top] = solved;
-    expect(top.data.current).toBeUndefined();
-    expect(top.data.simWarning).toBe(`Not simulated: ${WHY}`);
-    expect(source.data.voltages).toEqual({ pos: 5, neg: 0 });
+  });
+
+  test('gives no current that depends on it, and 0 instead of the leaks of the solver', () => {
+    const currentOf = (circuit: ProjectState): number | undefined => simulate(circuit.nodes, circuit.edges)[0].data.current;
+    expect([inARow(n, n), inARow(p, p), inARow(p, n)].map(currentOf)).toEqual([undefined, undefined, undefined]);
+    // An NMOS on a PMOS: whatever the gates are at, one of the two is off.
+    expect(currentOf(inARow(n, p))).toBe(0);
+    const result = sweep(inARow(n, p), { sourceId: 'V', measure: { nodeId: 'V', what: 'current' } });
+    expect(result.kind === 'curve' && result.points.every(({ value }) => value === 0)).toBe(true);
+  });
+
+  test('says so too when the circuit is solved in levels', () => {
+    const { nodes, edges } = inARow(p, n);
+    const solved = simulate([...nodes, part('OUT', 'output')], [...edges, wire('M1/s:d', 'OUT')]);
+    expect(readPin(solved[4])).toEqual({ kind: 'unknown', why: 'floating' });
+    expect(solved[2].data.simWarning).toMatch(/nothing drives the gate of M1/);
+    const driven = simulate([...nodes, part('OUT', 'output'), part('A', 'input')], [...edges, wire('M1/s:d', 'OUT'), wire('A', 'M1/t:g')]);
+    expect(driven.some(({ data }) => data.simWarning)).toBe(false);
+  });
+
+  test('of a single transistor is named, and a value that does not depend on it is still swept', () => {
+    const nodes = [battery('V', 5), part('GND', 'ground'), part('r', 'resistor', { param: 1000 }), part('s', 'resistor', { param: 1000 }), part('t', 'resistor', { param: 1000 }), part('M1', 'nmos', NMOS)];
+    const edges = [
+      wire('V/s:neg', 'GND/t:gnd'), wire('V/s:pos', 'r/t:a'), wire('r/s:b', 's/t:a'), wire('s/s:b', 'GND/t:gnd'),
+      wire('V/s:pos', 't/t:a'), wire('t/s:b', 'M1/t:d'), wire('M1/s:s', 'GND/t:gnd'),
+    ];
+    const at = (nodeId: string, handle: string): ReturnType<typeof sweep> => sweep({ nodes, edges }, { sourceId: 'V', measure: { nodeId, what: { handle } } });
+    expect(at('M1', 't:d')).toEqual({ kind: 'refused', reason: 'Nothing drives the gate of M1. Connect an Input to it to get a curve.' });
+    expect(at('r', 's:b')).toMatchObject({ kind: 'curve', gaps: [] });
+  });
+
+  test('keeps the part of a curve where the transistor before the gate is on', () => {
+    // M1 connects the gate of M2 to VDD, as long as VIN is more than its threshold of 0.45 V below that.
+    const nodes = [
+      part('VDD', 'vdd', { label: 'VDD', param: 5 }), battery('VIN', 0), part('GND', 'ground'), part('M1', 'pmos', PMOS), part('M2', 'nmos', NMOS), part('r', 'resistor', { param: 1000 }),
+    ];
+    const edges = [
+      wire('VIN/s:neg', 'GND/t:gnd'), wire('VIN/s:pos', 'M1/t:g'), wire('VDD/s:vdd', 'M1/t:s'), wire('M1/s:d', 'M2/t:g'),
+      wire('VDD/s:vdd', 'r/t:a'), wire('r/s:b', 'M2/t:d'), wire('M2/s:s', 'GND/t:gnd'),
+    ];
+    const result = sweep({ nodes, edges }, { sourceId: 'VIN', measure: { nodeId: 'M2', what: { handle: 't:d' } } });
+    if (result.kind === 'refused') throw new Error(result.reason);
+    const [gap, ...more] = result.gaps;
+    expect(more).toEqual([]);
+    // To within one step of the sweep.
+    expect(Math.abs(gap.from - 4.55)).toBeLessThan(0.026);
+    expect(gap.to).toBe(5);
+    expect(gap.reason).toMatch(/: the gate of M2 is cut off there, so it is not known whether it conducts\.$/);
+    expect(result.points[0].value).toBeLessThan(1);
   });
 
   test('also behind a switch that is open, and has a value again when it is closed', () => {

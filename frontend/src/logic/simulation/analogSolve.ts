@@ -7,9 +7,10 @@
  */
 
 import type { AnalogOutputs, DigiEdge, DigiNode } from '../../types';
-import { terminalOf } from '../wiring/pins';
+import { pinRole, terminalOf } from '../wiring/pins';
+import type { Pin } from '../wiring/pins';
 import { isSupply, supplyVolts } from '../wiring/supplies';
-import { DRIVER, solveOperatingPoint, terminalsOfNode } from './mna';
+import { DRIVER, G_MIN, solveOperatingPoint, terminalsOfNode } from './mna';
 import type { StartingPoint } from './mna';
 
 type Solution = Map<string, AnalogOutputs>;
@@ -23,15 +24,18 @@ const SAME_AMPS = 1e-9;
 const isSame = (a: number | undefined, b: number | undefined, within: number): boolean =>
   a === b || (a !== undefined && b !== undefined && Math.abs(a - b) <= within);
 
-/** Keep of one part what two solutions agree on. */
-function agreed(a: AnalogOutputs, b: AnalogOutputs): AnalogOutputs {
-  const voltages = Object.fromEntries(
-    Object.entries(a.voltages ?? {}).filter(([terminal, volts]) => isSame(volts, b.voltages?.[terminal], SAME_VOLTS))
-  );
-  const isSameDrop = isSame(a.voltageDrop, b.voltageDrop, SAME_VOLTS);
-  return isSame(a.current, b.current, SAME_AMPS)
-    ? { ...a, voltages, voltageDrop: isSameDrop ? a.voltageDrop : undefined, region: a.region === b.region ? a.region : undefined }
-    : { voltages, voltageDrop: isSameDrop ? a.voltageDrop : undefined, cdf: a.cdf };
+/** Keep of one part what all solutions agree on, and name the rest. */
+function agreed(all: AnalogOutputs[]): AnalogOutputs {
+  const [first] = all;
+  const isKnown = (read: (outputs: AnalogOutputs) => number | undefined, within: number): boolean =>
+    all.every((outputs) => isSame(read(outputs), read(first), within));
+  const terminals = Array.from(new Set(all.flatMap(({ voltages }) => Object.keys(voltages ?? {}))));
+  const unsure = terminals.filter((name) => !isKnown(({ voltages }) => voltages?.[name], SAME_VOLTS));
+  const voltages = Object.fromEntries(Object.entries(first.voltages ?? {}).filter(([name]) => !unsure.includes(name)));
+  const voltageDrop = isKnown((outputs) => outputs.voltageDrop, SAME_VOLTS) ? first.voltageDrop : undefined;
+  if (!isKnown(({ current }) => current, SAME_AMPS)) return { voltages, voltageDrop, cdf: first.cdf, unsure: [...unsure, 'current'] };
+  const region = all.every((outputs) => outputs.region === first.region) ? first.region : undefined;
+  return { ...first, voltages, voltageDrop, region, unsure };
 }
 
 const isTransistor = ({ type }: DigiNode): boolean => type === 'nmos' || type === 'pmos';
@@ -42,8 +46,16 @@ function conducting(node: DigiNode): readonly string[] {
   return node.type === 'analogSwitch' && !node.data.closed ? [] : terminalsOfNode(node);
 }
 
-/** The transistors with a gate that no source can reach, whatever the other transistors do. */
-function withoutDrive(nodes: DigiNode[], edges: DigiEdge[]): DigiNode[] {
+/** Parts that never drive a wire by themselves. */
+const PASSIVE: ReadonlySet<string> = new Set(['nmos', 'pmos', 'resistor', 'potentiometer', 'analogSwitch', 'led', 'port', 'output', 'junction']);
+
+/**
+ * Find the transistors with a gate that nothing can drive, whatever the other transistors do.
+ * @param nodes - Parts of one circuit, also gates and Inputs
+ * @param edges - Wires between parts
+ * @returns The transistors, in the order of the canvas
+ */
+export function undrivenGates(nodes: DigiNode[], edges: DigiEdge[]): DigiNode[] {
   const byId = new Map(nodes.map((node) => [node.id, node]));
   const parent = new Map<string, string>();
   const find = (key: string): string => {
@@ -55,21 +67,26 @@ function withoutDrive(nodes: DigiNode[], edges: DigiEdge[]): DigiNode[] {
   const join = (a: string, b: string): void => {
     if (find(a) !== find(b)) parent.set(find(a), find(b));
   };
-  const keyOf = (id: string, handle?: string | null): string => {
-    const node = byId.get(id);
-    return `${id}/${terminalOf(handle) || (node && terminalsOfNode(node)[0])}`;
-  };
   const DRIVEN = 'driven';
-  for (const { source, sourceHandle, target, targetHandle } of edges) join(keyOf(source, sourceHandle), keyOf(target, targetHandle));
-  for (const node of nodes) {
-    const drives = node.type === 'vsource' || node.type === 'ground' || node.type === 'hardware' || node.type === DRIVER || isSupply(node);
+  /** The point that a wire ends on. */
+  const endOf = (id: string, handle: string | null, type: Pin['type']): string => {
+    const node = byId.get(id);
+    if (!node) return id;
+    const isDriver = !PASSIVE.has(node.type ?? '') && pinRole(node, { handle, type }) !== 'in';
+    return isDriver ? DRIVEN : `${id}/${terminalOf(handle) || terminalsOfNode(node)[0]}`;
+  };
+  for (const { source, sourceHandle = null, target, targetHandle = null } of edges) {
+    join(endOf(source, sourceHandle, 'source'), endOf(target, targetHandle, 'target'));
+  }
+  for (const node of nodes.filter(({ type }) => PASSIVE.has(type ?? ''))) {
     const [first, ...others] = conducting(node).map((terminal) => `${node.id}/${terminal}`);
-    if (first === undefined) continue;
     for (const other of others) join(first, other);
-    if (drives) join(first, DRIVEN);
   }
   return nodes.filter((node) => isTransistor(node) && find(`${node.id}/g`) !== find(DRIVEN));
 }
+
+/** Why it is not known what a transistor does. */
+export const undrivenReason = ({ data }: DigiNode): string => `nothing drives the gate of ${data.label}, so it is not known whether it conducts`;
 
 /** The lowest and the highest voltage of the sources, or 0 V. */
 function extremes(nodes: DigiNode[]): [number, number] {
@@ -106,6 +123,11 @@ export function solveAnalogIsland(nodes: DigiNode[], edges: DigiEdge[], seconds 
   };
 
   const isOpenIn = (solutions: Solution[], { id }: DigiNode): boolean => solutions.some((solution) => solution.get(id)!.voltages?.g === undefined);
+  // The solver ties every wire to ground and to its neighbours with a tiny leak. That is no current of the circuit.
+  const leak = 4 * nodes.length * G_MIN * (highest - lowest);
+  const withoutLeaks = (outputs: AnalogOutputs): AnalogOutputs => (Math.abs(outputs.current ?? 0) < leak && outputs.current ? { ...outputs, current: 0 } : outputs);
+
+  const undriven = undrivenGates(nodes, edges);
   const known = (open: DigiNode[]): Solution => {
     const all = open.length === 0 ? [solveOperatingPoint(nodes, edges, seconds, nearby)] : HELD_AT.map((part) => solveWith(open, part));
     const solutions = all.filter((solution) => !solution.get(nodes[0].id)!.unsolved);
@@ -115,19 +137,16 @@ export function solveAnalogIsland(nodes: DigiNode[], edges: DigiEdge[], seconds 
     // A gate behind a transistor that is off is open as well, which only shows in a solution.
     const more = nodes.filter((node) => isTransistor(node) && !open.includes(node) && isOpenIn(solutions, node));
     if (more.length > 0) return known([...open, ...more]);
-    if (open.length === 0) return solutions[0];
 
-    const result: Solution = new Map(nodes.map(({ id }) => [id, solutions.map((solution) => solution.get(id)!).reduce(agreed)]));
-    for (const { id, data } of open) {
-      const outputs = result.get(id)!;
+    const result: Solution = new Map(nodes.map(({ id }) => [id, withoutLeaks(open.length === 0 ? solutions[0].get(id)! : agreed(solutions.map((solution) => solution.get(id)!)))]));
+    for (const node of open) {
+      const outputs = result.get(node.id)!;
       delete outputs.voltages?.g;
-      const isSettled = (name: string): boolean =>
-        solutions.every((solution) => isSame(solution.get(id)!.voltages?.[name], solutions[0].get(id)!.voltages?.[name], SAME_VOLTS));
-      if (outputs.current === undefined || !isSettled('d') || !isSettled('s')) {
-        outputs.undecided = `nothing drives the gate of ${data.label}, so it is not known whether it conducts`;
-      }
+      outputs.unsure = outputs.unsure?.filter((name) => name !== 'g');
+      if (undriven.includes(node)) outputs.undecided = undrivenReason(node);
+      else if (outputs.unsure?.length) outputs.undecided = `the gate of ${node.data.label} is cut off there, so it is not known whether it conducts`;
     }
     return result;
   };
-  return known(withoutDrive(nodes, edges));
+  return known(undriven);
 }

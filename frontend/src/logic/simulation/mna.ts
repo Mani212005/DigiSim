@@ -35,7 +35,7 @@ const GPIO_R = 40;
 /** Board power-rail internal resistance. */
 const RAIL_R = 1;
 /** Leak from every net to reference so floating sub-nets stay solvable. */
-const G_MIN = 1e-12;
+export const G_MIN = 1e-12;
 /** Newton steps allowed: LED segments settle in a few, MOSFETs need more. */
 const MAX_NEWTON_ITERATIONS = 200;
 /** MOSFET islands are settled once no net moves more than this (volts). */
