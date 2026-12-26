@@ -8,14 +8,15 @@ import React, { useMemo, useRef, useState } from 'react';
 import { buildAllNetlists } from '../logic/circuitAnalysis';
 import { sameCircuitInputs, sameLogicNode } from '../logic/circuitCompare';
 import { libraryVersion } from '../logic/library/personalLibrary';
+import { exportNetlist } from '../logic/netlistIO';
 import { generateSpiceNetlist, generateSpectreNetlist } from '../logic/simulation/netlistSpice';
 import type { DigiEdge, DigiNode, NetlistPanelProps } from '../types';
 import { Icon } from '../ui/Icon';
 import '../ui/sidePanel.css';
 import './NetlistPanel.css';
 
-type Format = 'logic' | 'spice' | 'spectre';
-const FORMATS: [Format, string][] = [['logic', 'Circuits'], ['spice', 'SPICE'], ['spectre', 'Spectre']];
+type Format = 'logic' | 'json' | 'spice' | 'spectre';
+const FORMATS: [Format, string][] = [['logic', 'Circuits'], ['json', 'JSON'], ['spice', 'SPICE'], ['spectre', 'Spectre']];
 const WIDTH = { least: 260, usual: 340, most: 520 };
 
 interface Listing {
@@ -25,17 +26,18 @@ interface Listing {
 
 const LISTINGS: Record<Format, (nodes: DigiNode[], edges: DigiEdge[]) => Listing[]> = {
   logic: buildAllNetlists,
+  json: (nodes, edges) => [{ name: 'The file that Export writes', text: JSON.stringify(exportNetlist(nodes, edges, 'digisim-circuit'), null, 2) }],
   spice: (nodes, edges) => [{ name: 'SPICE netlist', text: generateSpiceNetlist(nodes, edges) }],
   spectre: (nodes, edges) => [{ name: 'Spectre netlist', text: generateSpectreNetlist(nodes, edges) }],
 };
 
-/** The text of the circuit. A part that only moved does not count as a change. */
+/** The text of the circuit. A part that only moved does not count as a change, except in the JSON, which has the places. */
 function useListings(nodes: DigiNode[], edges: DigiEdge[], format: Format): Listing[] {
   const version = libraryVersion();
   const last = useRef<{ nodes: DigiNode[]; edges: DigiEdge[]; format: Format; version: number; listings: Listing[] }>(undefined);
   return useMemo(() => {
     const before = last.current;
-    const isSame = before?.format === format && before.version === version && sameCircuitInputs(before.nodes, nodes, before.edges, edges, format === 'logic' ? sameLogicNode : undefined);
+    const isSame = format !== 'json' && before?.format === format && before.version === version && sameCircuitInputs(before.nodes, nodes, before.edges, edges, format === 'logic' ? sameLogicNode : undefined);
     if (before && isSame) return before.listings;
     const listings = LISTINGS[format](nodes, edges);
     last.current = { nodes, edges, format, version, listings };
@@ -68,7 +70,7 @@ function OpenPanel({ nodes, edges, onToggle, onExport, onImportOpen }: OpenPanel
       <div className="netlist__edge" aria-hidden="true" onPointerDown={resize} />
       <header className="side-panel__head">
         <h2>Netlist</h2>
-        <button type="button" title="Put a JSON netlist on the canvas" onClick={onImportOpen}>Import</button>
+        <button type="button" title="Put a JSON netlist on the canvas, from a file or pasted" onClick={onImportOpen}>Import</button>
         <button type="button" title="Download the circuit as a JSON netlist" onClick={onExport}>Export</button>
         <button type="button" className="side-panel__close" aria-label="Hide netlist" onClick={onToggle}>
           <Icon name="close" size={16} />

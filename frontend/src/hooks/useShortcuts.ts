@@ -1,6 +1,6 @@
 /**
  * @file useShortcuts.ts
- * @description The keys that work anywhere on the page: Cmd with J, Z, Shift Z, Y, D, A and G; Delete,
+ * @description The keys that work anywhere on the page: Cmd with Z, Shift Z, Y, D, A and G; Delete,
  * Space, 0, ?, Esc, G, T and P; and V, W and H for the tools.
  */
 
@@ -18,7 +18,6 @@ export interface Shortcuts {
   /** Only while more than one part is selected. */
   combine?: () => void;
   toggleRun: () => void;
-  toggleTerminal: () => void;
   toggleShortcuts: () => void;
   toggleGraph: () => void;
   toggleSheet: (name: SheetName) => void;
@@ -46,11 +45,6 @@ export function useShortcuts(shortcuts: Shortcuts): void {
       const key = event.key.toLowerCase();
       const withCommand = event.ctrlKey || event.metaKey;
 
-      if (withCommand && key === 'j') {
-        event.preventDefault();
-        now.toggleTerminal();
-        return;
-      }
       // Typing in a field keeps its own undo, delete and letters.
       if (isTyping(target)) return;
 

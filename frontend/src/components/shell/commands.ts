@@ -123,10 +123,9 @@ export function listCommands(actions: ShellActions): Command[] {
     ...command('File', 'Export Gerber', actions.exportGerber, 'pcb gbr board manufacture download file'),
 
     ...command('View', actions.isGraphOpen ? 'Hide graph' : 'Show graph', actions.toggleGraph, 'graph waveform signals scope oscilloscope wave plot timing voltage time', { description: 'Signals over time', shortcut: 'G' }),
-    ...command('View', actions.openSheet === 'table' ? 'Hide truth table' : 'Show truth table', () => actions.toggleSheet('table'), 'truth table cases logic', { description: 'Every case of the inputs', shortcut: 'T' }),
+    ...command('View', actions.openSheet === 'table' ? 'Hide truth table' : 'Show truth table', () => actions.toggleSheet('table'), 'truth table cases logic terminal console', { description: 'Every case of the inputs', shortcut: 'T' }),
     ...command('View', actions.openSheet === 'problems' ? 'Hide problems' : 'Show problems', () => actions.toggleSheet('problems'), 'problems issues errors warnings check fix', { description: 'What is wrong with the circuit', shortcut: 'P' }),
-    ...command('View', 'Netlist', actions.toggleNetlist, 'show hide list connections spice json'),
-    ...command('View', 'Terminal', actions.toggleTerminal, 'show hide console json table', { shortcut: `${COMMAND_KEY} J` }),
+    ...command('View', 'Netlist', actions.toggleNetlist, 'show hide list connections spice json copy'),
     ...command('View', 'DigiCopilot', actions.toggleAssistant, 'ai assistant copilot arrange generate', { description: 'Build or arrange a circuit from words' }),
     ...command('View', '3D board', actions.toggleBoardView, 'pcb view layout'),
     ...command('View', actions.theme === 'dark' ? 'Light colours' : 'Dark colours', actions.toggleTheme, 'theme light dark mode night'),

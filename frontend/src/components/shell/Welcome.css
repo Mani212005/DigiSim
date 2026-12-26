@@ -103,7 +103,7 @@
   content: '';
   position: absolute;
   top: 100%;
-  left: 50%;
+  left: calc(50% + var(--to-switch));
   border: 5px solid transparent;
   border-top-color: var(--action);
   transform: translateX(-50%);

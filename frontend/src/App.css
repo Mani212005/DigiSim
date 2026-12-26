@@ -339,7 +339,7 @@
   box-shadow: none;
 }
 
-/* ---------- Canvas column (canvas + docked terminal) ---------- */
+/* ---------- Canvas column  ---------- */
 
 .canvas-column {
   position: relative;
@@ -355,8 +355,6 @@
   min-height: 0;
   height: auto;
 }
-
-/* Navbar terminal toggle (button styled as a stat chip) */
 
 /* Shown while two versions of a project need a choice */
 .conflict-bar {

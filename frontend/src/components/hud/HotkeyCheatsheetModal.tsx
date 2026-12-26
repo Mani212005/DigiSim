@@ -26,7 +26,6 @@ export interface HotkeyCheatsheetModalProps {
   onToggleSimulation?: () => void;
   onUndo?: () => void;
   onPopHierarchy?: () => void;
-  onToggleTerminal?: () => void;
 }
 
 export function HotkeyCheatsheetModal({
@@ -36,7 +35,6 @@ export function HotkeyCheatsheetModal({
   onToggleSimulation,
   onUndo,
   onPopHierarchy,
-  onToggleTerminal,
 }: HotkeyCheatsheetModalProps): React.ReactElement | null {
   const [filterCategory, setFilterCategory] = useState<string>('all');
   const [search, setSearch] = useState<string>('');
@@ -86,18 +84,6 @@ export function HotkeyCheatsheetModal({
         keys: ['?'],
         label: 'Hotkey Cheatsheet',
         description: 'Toggle this keyboard shortcut helper anytime',
-      },
-      {
-        id: 'hotkey-terminal',
-        category: 'General & Palette',
-        keys: [cmdKey, 'J'],
-        label: 'Toggle Terminal',
-        description: 'Open or close the interactive bottom terminal panel',
-        actionText: 'Toggle Terminal',
-        onTrigger: () => {
-          onClose();
-          onToggleTerminal?.();
-        },
       },
 
       {
@@ -209,7 +195,7 @@ export function HotkeyCheatsheetModal({
         description: 'Adjust canvas magnification from 20% to 250%',
       },
     ];
-  }, [cmdKey, onClose, onOpenCommandPalette, onToggleSimulation, onUndo, onPopHierarchy, onToggleTerminal]);
+  }, [cmdKey, onClose, onOpenCommandPalette, onToggleSimulation, onUndo, onPopHierarchy]);
 
   const categories = ['all', 'General & Palette', 'Simulation', 'Canvas & Editing', 'Hierarchy & Navigation'];
 

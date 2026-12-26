@@ -304,7 +304,7 @@ export function CircuitGalleryModal({
           <div className="gallery-footer__tip">
             <span className="gallery-footer__tip-icon">💡</span>
             <span>
-              <strong>Pro-tip:</strong> After loading any example, hit <strong>⌘ Terminal</strong> for real-time truth tables & SPICE export, or toggle <strong>Falstad Flow</strong> for live current particle visualization!
+              <strong>Pro-tip:</strong> After loading an example, press <strong>T</strong> for its truth table or <strong>G</strong> for its signals over time.
             </span>
           </div>
           <button className="btn gallery-footer__close" onClick={onClose}>

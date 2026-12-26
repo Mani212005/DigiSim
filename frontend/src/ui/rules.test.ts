@@ -36,7 +36,6 @@ const OLD_ICONS = [
   'components/NetlistImportDialog.tsx',
   'components/PhotoToSchematicModal.tsx',
   'components/ProjectsModal.tsx',
-  'components/TerminalPanel.tsx',
   'components/canvas/Pcb3DViewer.tsx',
   'components/hud/DigiCopilotPanel.tsx',
   'components/hud/HotkeyCheatsheetModal.tsx',

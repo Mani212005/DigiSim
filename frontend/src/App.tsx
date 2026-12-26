@@ -54,7 +54,6 @@ import { useLibrary } from './hooks/useLibrary';
 import ElementPath from './components/ElementPath';
 import { OtherDraftBar } from './components/OtherDraftBar';
 
-import TerminalPanel from './components/TerminalPanel';
 import NetlistPanel from './components/NetlistPanel';
 import NetlistImportDialog from './components/NetlistImportDialog';
 import ProjectsModal from './components/ProjectsModal';
@@ -247,7 +246,6 @@ function App(): React.ReactElement {
     return () => window.removeEventListener('digisim:screenshot-canvas', loadScreenshotCanvas);
   }, [rfInstance, setCanvasNodes, setCanvasEdges]);
   const { user, isGuest, openSignIn, logout } = useAuth();
-  const [terminalOpen, setTerminalOpen] = useState(false);
   const [netlistOpen, setNetlistOpen] = useState(false);
   const [copilotOpen, setCopilotOpen] = useState(false);
   const [pcb3dOpen, setPcb3dOpen] = useState(false);
@@ -797,7 +795,6 @@ function App(): React.ReactElement {
   );
   const handleToggleNetlist = useCallback(() => setNetlistOpen((netOpen) => !netOpen), []);
   const handleOpenNetlistImport = useCallback(() => setNetlistImportOpen(true), []);
-  const handleCloseTerminal = useCallback(() => setTerminalOpen(false), []);
   const handleClosePcb3d = useCallback(() => setPcb3dOpen(false), []);
 
   const { combine, dialog: combineDialog } = useCombine({
@@ -830,7 +827,6 @@ function App(): React.ReactElement {
     selectAll,
     combine: combineSelection,
     toggleRun: () => setIsSimulating((running) => !running),
-    toggleTerminal: () => setTerminalOpen((open) => !open),
     toggleShortcuts: () => setHotkeyCheatsheetOpen((open) => !open),
     toggleGraph: graph.toggle,
     toggleSheet: sheets.toggle,
@@ -886,7 +882,6 @@ function App(): React.ReactElement {
     process: activeTechNode,
     setProcess: handleSwitchPDK,
     toggleNetlist: () => setNetlistOpen((open) => !open),
-    toggleTerminal: () => setTerminalOpen((open) => !open),
     toggleAssistant: () => setCopilotOpen((open) => !open),
     toggleBoardView: () => setPcb3dOpen((open) => !open),
     tool: tools.tool,
@@ -960,7 +955,6 @@ function App(): React.ReactElement {
         onToggleSimulation={actions.toggleRun}
         onUndo={undo}
         onPopHierarchy={actions.leaveElement}
-        onToggleTerminal={actions.toggleTerminal}
       />
       <div className={`content-wrapper${graph.isOpen ? ' graph-open' : ''}`}>
         <div className="canvas-column">
@@ -1112,12 +1106,6 @@ function App(): React.ReactElement {
             onNodeDoubleClick={handleNodeDoubleClick}
           />
         </div>
-          <TerminalPanel
-            nodes={nodes}
-            edges={edges}
-            open={terminalOpen}
-            onClose={handleCloseTerminal}
-          />
         </div>
         {graph.isOpen && (
           <GraphPanel

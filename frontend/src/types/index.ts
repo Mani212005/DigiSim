@@ -355,35 +355,6 @@ export interface NetlistCircuit {
   text: string;
 }
 
-/** Clean, portable component entry for the JSON view. */
-export interface CircuitGraphComponent {
-  id: string;
-  type: string;
-  label: string;
-  x: number;
-  y: number;
-}
-
-/** Clean, portable connection entry for the JSON view. */
-export interface CircuitGraphConnection {
-  from: string;
-  to: string;
-  fromPort: string | null;
-  toPort: string | null;
-}
-
-/** Clean circuit graph (mirrors the backend components/connections shape). */
-export interface CircuitGraphJSON {
-  components: CircuitGraphComponent[];
-  connections: CircuitGraphConnection[];
-}
-
-/** Both JSON renderings of one circuit for the terminal's Clean/Raw toggle. */
-export interface CircuitGraphExport {
-  clean: CircuitGraphJSON;
-  raw: { nodes: DigiNode[]; edges: DigiEdge[] };
-}
-
 // ---------------------------------------------------------------------------
 // Netlist export / import (canonical JSON netlist format)
 // ---------------------------------------------------------------------------
@@ -458,33 +429,8 @@ export interface NetlistImportDialogProps {
 }
 
 // ---------------------------------------------------------------------------
-// Terminal + netlist panels
+// Netlist panel
 // ---------------------------------------------------------------------------
-
-/** What a terminal tab renders. */
-export type TerminalTabKind = 'truthTable' | 'json' | 'config';
-
-/** Clean vs raw JSON rendering in a JSON tab. */
-export type JsonViewMode = 'clean' | 'raw';
-
-/** One tab in the bottom terminal panel. */
-export interface TerminalTab {
-  id: string;
-  title: string;
-  kind: TerminalTabKind;
-  /** Circuit this tab targets; null for an unconfigured config tab. */
-  circuitId: string | null;
-  /** Auto tabs (2 per circuit) are not closable; user tabs are. */
-  closable: boolean;
-}
-
-/** Props for the bottom terminal panel. */
-export interface TerminalPanelProps {
-  nodes: DigiNode[];
-  edges: DigiEdge[];
-  open: boolean;
-  onClose: () => void;
-}
 
 /** Props for the right-hand netlist sidebar. */
 export interface NetlistPanelProps {
