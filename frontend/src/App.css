@@ -40,33 +40,6 @@
   display: none;
 }
 
-/* ---------- Detection overlay + error banner ---------- */
-
-/* Words over the canvas that come by themselves. */
-.detect-overlay,
-.detect-error {
-  color: var(--problem-text);
-}
-
-.detect-error-dismiss {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  margin-right: -8px;
-  border: 0;
-  border-radius: 14px;
-  background: none;
-  color: var(--text-body);
-  cursor: pointer;
-}
-
-.detect-error-dismiss:hover {
-  background: var(--surface-control);
-}
-
 /* ---------- Selection toolbar (#multi-select) ---------- */
 
 .select-mode-chip {

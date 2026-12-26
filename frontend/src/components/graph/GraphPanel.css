@@ -391,13 +391,6 @@
   }
 }
 
-/* The button of the netlist stays on the canvas. */
-@media (min-width: 901px) {
-  .graph-open .netlist-reveal-btn {
-    right: 356px;
-  }
-}
-
 @media (max-width: 900px) {
   .content-wrapper.graph-open {
     flex-direction: column;
