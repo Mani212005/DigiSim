@@ -121,6 +121,13 @@ export function HotkeyCheatsheetModal({
         description: 'Show or hide the signals over time',
       },
       {
+        id: 'hotkey-table',
+        category: 'Simulation',
+        keys: ['T'],
+        label: 'Truth Table',
+        description: 'Show or hide every case of the inputs',
+      },
+      {
         id: 'hotkey-tools',
         category: 'Canvas & Editing',
         keys: ['V', 'W', 'H'],

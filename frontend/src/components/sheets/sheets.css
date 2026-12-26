@@ -1,0 +1,177 @@
+/**
+ * @file sheets.css
+ * @description What lies on the right of the canvas and comes and goes. Only a live 1 is orange.
+ */
+
+.sheet {
+  position: absolute;
+  top: 52px;
+  right: 16px;
+  z-index: 21;
+  width: 276px;
+  max-height: calc(100% - 180px);
+  padding: 12px;
+  overflow: auto;
+  border-radius: var(--radius-panel);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-sheet);
+  color: var(--text-body);
+  font-size: var(--type-small);
+  scrollbar-width: none;
+  animation: sheet var(--motion-move) var(--ease-out);
+}
+
+@keyframes sheet {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+.sheet p {
+  margin: 0;
+  padding: 4px;
+  line-height: 1.4;
+}
+
+.sheet .sheet__note {
+  padding-top: 10px;
+}
+
+.sheet table {
+  width: 100%;
+  border-spacing: 0;
+  font-variant-numeric: tabular-nums;
+  table-layout: fixed;
+}
+
+.sheet th {
+  height: 30px;
+  padding: 0 4px;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sheet td {
+  height: 32px;
+  padding: 0 2px;
+  font-size: var(--type-body);
+  font-weight: 600;
+  text-align: center;
+}
+
+.sheet td.is-high {
+  color: var(--signal-high-text);
+}
+
+.sheet td.is-words {
+  font-size: var(--type-small);
+  font-weight: 500;
+}
+
+.sheet tbody tr {
+  cursor: pointer;
+}
+
+.sheet tbody tr:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+  border-radius: var(--radius-control);
+}
+
+.sheet tr:is(:hover, [aria-current]) td {
+  background: var(--surface-control);
+}
+
+.sheet tr[aria-current] td:not(.is-high) {
+  color: var(--text-strong);
+}
+
+.sheet td:first-child {
+  border-radius: var(--radius-control) 0 0 var(--radius-control);
+}
+
+.sheet td:last-child {
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+}
+
+.sheet__choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-bottom: 4px;
+}
+
+.sheet__choice button {
+  max-width: 100%;
+  height: 28px;
+  padding: 0 10px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: var(--text-body);
+  font: inherit;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sheet__choice button:hover {
+  background: var(--surface-control);
+}
+
+.sheet__choice button[aria-pressed='true'] {
+  background: var(--action);
+  color: var(--action-text);
+}
+
+/* ---------- The button in the corner ---------- */
+
+.show-sheet {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--surface-canvas);
+  color: var(--text-body);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--motion-quick);
+}
+
+.show-sheet:is(:hover, [aria-pressed='true']) {
+  background: var(--surface-control);
+  color: var(--text-strong);
+}
+
+.show-sheet kbd {
+  color: var(--text-quiet);
+  font: inherit;
+  font-size: 11px;
+}
+
+/* Above the command bar, as the card: at the top it would hide the words and its own button. */
+@media (max-width: 760px) {
+  .sheet {
+    top: auto;
+    right: 12px;
+    bottom: 92px;
+    left: 12px;
+    width: auto;
+    max-height: 46%;
+  }
+}
+
+@media (hover: none) {
+  .show-sheet kbd {
+    display: none;
+  }
+}

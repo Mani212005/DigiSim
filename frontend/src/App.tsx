@@ -29,7 +29,7 @@ import { useDrafts } from './hooks/useDrafts';
 import { useExports } from './hooks/useExports';
 import { useGraph } from './hooks/useGraph';
 import { useLibraryElements } from './hooks/useLibraryElements';
-import { TOOL_KEYS, useCanvasTools } from './hooks/useCanvasTools';
+import { useCanvasTools } from './hooks/useCanvasTools';
 import { useCanvasView } from './hooks/useCanvasView';
 import { useWiring } from './hooks/useWiring';
 import { Canvas } from './components/canvas/Canvas';
@@ -42,6 +42,10 @@ import { changePart, unifySupplies } from './logic/wiring/supplies';
 
 import { useCanvasSimulation } from './hooks/useCanvasSimulation';
 import { useAuth } from './hooks/useAuth';
+import { useShortcuts } from './hooks/useShortcuts';
+import { TableSheet } from './components/sheets/TableSheet';
+import { useSheets } from './components/sheets/useSheets';
+import './components/sheets/sheets.css';
 import { Icon } from './ui/Icon';
 import { usePartLook } from './ui/usePartLook';
 import { useTheme } from './ui/useTheme';
@@ -810,86 +814,28 @@ function App(): React.ReactElement {
     setCanvasNodes((nds) => nds.map((node) => ({ ...node, selected: true })));
   }, [setCanvasNodes]);
 
-  const { toggle: toggleGraph } = graph;
-  // Global Keyboard Shortcuts (Cmd+J, Z, Shift+Z, D, A and G, Delete, Space, 0, ?, G, V, W, H, Esc)
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent): void => {
-      const target = event.target as HTMLElement | null;
-      const isInput =
-        target &&
-        ((target.tagName === 'INPUT' && (target as HTMLInputElement).type !== 'range') ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT' ||
-          target.isContentEditable);
-
-      // Ctrl/Cmd+J toggles the bottom terminal (like a code editor).
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'j') {
-        event.preventDefault();
-        setTerminalOpen((open) => !open);
-        return;
-      }
-
-      // Typing in a field keeps its own undo, delete and letters.
-      if (isInput) return;
-
-      if (event.ctrlKey || event.metaKey) {
-        const key = event.key.toLowerCase();
-        const action = {
-          z: event.shiftKey ? redo : undo,
-          y: redo,
-          d: duplicateSelection,
-          a: selectAll,
-          g: combineSelection,
-        }[key];
-        if (action) {
-          event.preventDefault();
-          action();
-        }
-        return;
-      }
-
-      if (event.key === 'Delete' || event.key === 'Backspace') {
-        event.preventDefault();
-        deleteSelection();
-        return;
-      }
-
-      if (event.key === '?' || (event.shiftKey && event.key === '/')) {
-        event.preventDefault();
-        setHotkeyCheatsheetOpen((open) => !open);
-      } else if (event.key === 'Escape') {
-        if (hotkeyCheatsheetOpen) {
-          setHotkeyCheatsheetOpen(false);
-        } else if (path.length > 0) {
-          leaveTo(path.length - 1);
-        }
-      } else if (event.code === 'Space' && !target?.closest('button')) {
-        event.preventDefault();
-        setIsSimulating((sim) => !sim);
-      } else if (event.key === '0') {
-        fitNow();
-      } else if (event.key.toLowerCase() === 'g') {
-        toggleGraph();
-      } else if (TOOL_KEYS[event.key.toLowerCase()]) {
-        setTool(TOOL_KEYS[event.key.toLowerCase()]);
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [
-    hotkeyCheatsheetOpen,
-    path.length,
-    leaveTo,
+  const sheets = useSheets();
+  const leaveTop = (): void => {
+    if (hotkeyCheatsheetOpen) setHotkeyCheatsheetOpen(false);
+    else if (sheets.isTableOpen) sheets.close();
+    else if (path.length > 0) leaveTo(path.length - 1);
+  };
+  useShortcuts({
     undo,
     redo,
-    duplicateSelection,
-    deleteSelection,
+    duplicate: duplicateSelection,
+    remove: deleteSelection,
     selectAll,
-    combineSelection,
-    fitNow,
-    toggleGraph,
+    combine: combineSelection,
+    toggleRun: () => setIsSimulating((running) => !running),
+    toggleTerminal: () => setTerminalOpen((open) => !open),
+    toggleShortcuts: () => setHotkeyCheatsheetOpen((open) => !open),
+    toggleGraph: graph.toggle,
+    toggleTable: sheets.toggleTable,
+    fitView: fitNow,
     setTool,
-  ]);
+    leave: leaveTop,
+  });
 
   const clearCanvas = useCallback(() => {
     // Inside an element of the user, only that element is cleared.
@@ -947,6 +893,8 @@ function App(): React.ReactElement {
     toggleLook,
     isGraphOpen: graph.isOpen,
     toggleGraph: graph.toggle,
+    isTableOpen: sheets.isTableOpen,
+    toggleTable: sheets.toggleTable,
     fitView: fitNow,
     openSelected,
     leaveElement: path.length > 0 ? () => leaveTo(path.length - 1) : undefined,
@@ -1034,7 +982,10 @@ function App(): React.ReactElement {
           ref={canvasElement}
           className="reactflow-wrapper"
           onPointerDown={onPointerDown}
-          onClick={graph.onCanvasClick}
+          onClick={(event) => {
+            graph.onCanvasClick(event);
+            sheets.onCanvasClick(event);
+          }}
           onDrop={onCanvasDrop}
           onDragOver={onCanvasDragOver}
           {...tools.touch}
@@ -1046,7 +997,14 @@ function App(): React.ReactElement {
             paused={!isSimulating}
             fastestClock={fastestClock}
             onAutoFix={handleAutoFix}
+            isTableOpen={sheets.isTableOpen}
+            onToggleTable={sheets.toggleTable}
           />
+          {sheets.isTableOpen && (
+            <section className="sheet" aria-label="Truth table">
+              <TableSheet nodes={nodes} edges={edges} onSetInput={(id, value) => updateNodeData(id, { value })} />
+            </section>
+          )}
           <ZoomControls onFit={fitNow} />
           {welcome.isOpen && (
             <Welcome
@@ -1094,6 +1052,7 @@ function App(): React.ReactElement {
             updateNodeData={updateNodeData}
             isReadOnly={isReadOnly}
             isGraphOpen={graph.isOpen}
+            isSheetOpen={sheets.isTableOpen}
             onDuplicate={duplicateSelection}
             onDelete={deleteSelection}
             onAlign={(how) => editCircuit(align(canvasCircuit.current, new Set(selectedParts.map(({ id }) => id)), how))}

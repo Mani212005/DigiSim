@@ -50,6 +50,8 @@ export interface ShellActions {
 
   isGraphOpen: boolean;
   toggleGraph: () => void;
+  isTableOpen: boolean;
+  toggleTable: () => void;
   toggleNetlist: () => void;
   toggleTerminal: () => void;
   toggleAssistant: () => void;
