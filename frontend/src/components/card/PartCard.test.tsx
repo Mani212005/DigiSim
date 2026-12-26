@@ -80,3 +80,10 @@ test('the slider for resistance is even in tens and thousands', () => {
   expect(valueAt(field, 0.5)).toBe(1000);
   expect(valueAt(FIELDS.nmos[0], 0)).toBe(0.2);
 });
+
+test('an undriven gate is the one reason for no answer', () => {
+  show(part('N1', 'nmos', { simWarning: 'Nothing drives the gate of N1' }));
+  expect(screen.getByText('No answer.')).toBeInTheDocument();
+  expect(screen.getByText('Nothing drives the gate of N1')).toBeInTheDocument();
+  expect(screen.queryByText(/Nothing is on its gate|no clear level/)).not.toBeInTheDocument();
+});

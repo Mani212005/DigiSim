@@ -8,6 +8,7 @@ import { createContext, useContext } from 'react';
 import type { UpdateNodeData } from '../../types';
 import { NO_LEVELS } from './levels';
 import type { CircuitLevels } from './levels';
+import type { NamePlace } from './namePlaces';
 
 export interface CanvasContents {
   levels: CircuitLevels;
@@ -16,6 +17,11 @@ export interface CanvasContents {
   updateNodeData: UpdateNodeData;
 }
 
-export const CanvasContext = createContext<CanvasContents>({ levels: NO_LEVELS, isReal: false, updateNodeData: () => {} });
+interface Shared extends CanvasContents {
+  /** Names that make room for a wire, by id of the part. */
+  names?: ReadonlyMap<string, NamePlace>;
+}
 
-export const useCanvas = (): CanvasContents => useContext(CanvasContext);
+export const CanvasContext = createContext<Shared>({ levels: NO_LEVELS, isReal: false, updateNodeData: () => {} });
+
+export const useCanvas = (): Shared => useContext(CanvasContext);

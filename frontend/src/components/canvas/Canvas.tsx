@@ -11,9 +11,11 @@ import type { CanvasTools } from '../../hooks/useCanvasTools';
 import type { WireGuide as Guide } from '../../hooks/useWiring';
 import { CanvasContext } from './CanvasContext';
 import type { CanvasContents } from './CanvasContext';
+import { useNamePlaces } from './useNamePlaces';
 import { WireEdge } from './WireEdge';
 import { WireGuide } from './WireGuide';
 
+const NOTHING: never[] = [];
 const EDGE_TYPES = { wire: WireEdge };
 /** A circuit of more parts than this gets a small map in the corner. */
 const MAP_FROM_PARTS = 12;
@@ -37,7 +39,8 @@ interface CanvasProps extends Pick<ReactFlowProps, 'nodes' | 'edges' | 'nodeType
  * @returns ReactFlow, set up for circuits
  */
 export function Canvas({ tools, isTouch, isReadOnly, guide, onDragStart, onDragStop, levels, isReal, updateNodeData, ...flow }: CanvasProps): React.ReactElement {
-  const contents = useMemo(() => ({ levels, isReal, updateNodeData }), [levels, isReal, updateNodeData]);
+  const names = useNamePlaces(flow.nodes ?? NOTHING, flow.edges ?? NOTHING);
+  const contents = useMemo(() => ({ levels, isReal, updateNodeData, names }), [levels, isReal, updateNodeData, names]);
   const isFar = useStore(({ transform }) => transform[2] < FAR);
   const { tool, isFingerSelecting } = tools;
   const isSelecting = isTouch ? isFingerSelecting : tool === 'select';

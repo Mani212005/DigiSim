@@ -35,6 +35,8 @@ const WEIGHT = { part: 240, words: 100, wire: 30 };
 /** In a circuit with more wires than this, wires are always hidden by something. */
 const MOST_WIRES = 400;
 const MOST_NAMES = 5;
+/** Room for a letter of a name on the canvas. */
+const LETTER = 8.5;
 
 const ALIGNMENTS: [Alignment, IconName, string][] = [
   ['column', 'alignColumn', 'Same column'],
@@ -44,10 +46,10 @@ const ALIGNMENTS: [Alignment, IconName, string][] = [
 
 /** The parts, their words and the wires, in the coordinates of the circuit. */
 function obstaclesOf(nodes: DigiNode[], canvas: Element | null): Obstacle[] {
-  const parts = nodes.flatMap(({ type, position: { x, y }, width, height }): Obstacle[] => {
+  const parts = nodes.flatMap(({ type, position: { x, y }, width, height, data }): Obstacle[] => {
     if (!width || !height || type === 'junction') return [];
     const words = CIRCUIT_ART[type ?? '']?.words;
-    const beside: Obstacle = { x: x + width, y, width: 110, height, weight: WEIGHT.words };
+    const beside: Obstacle = { x: x + width, y, width: Math.max(110, data.label.length * LETTER), height, weight: WEIGHT.words };
     const above: Obstacle = { x, y: y - 18, width, height: 18, weight: WEIGHT.words };
     return [{ x, y, width, height, weight: WEIGHT.part }, ...(words === 'beside' ? [beside] : words === 'around' ? [above, { ...above, y: y + height }] : [])];
   });

@@ -53,7 +53,8 @@
 }
 
 .lead--conflict,
-.react-flow__edge.wire--conflict .react-flow__edge-path {
+.lead--undriven,
+.react-flow__edge:is(.wire--conflict, .wire--undriven) .react-flow__edge-path {
   stroke: var(--problem);
 }
 
@@ -63,7 +64,7 @@
 }
 
 /* Nothing drives it. */
-.react-flow__edge.wire--open .react-flow__edge-path {
+.react-flow__edge:is(.wire--open, .wire--undriven) .react-flow__edge-path {
   stroke-dasharray: 5 5;
 }
 
@@ -226,6 +227,33 @@
   left: calc(100% + 14px);
   align-items: flex-start;
   transform: translateY(-50%);
+}
+
+/* A name that makes room for a wire. */
+.part--name-start .part__words--name {
+  left: 6px;
+  transform: none;
+}
+
+.part--name-end .part__words--name {
+  right: 6px;
+  left: auto;
+  transform: none;
+}
+
+.part--name-below .part__words--name {
+  top: calc(100% + 1px);
+  bottom: auto;
+}
+
+.part--name-below .part__words--value {
+  top: calc(100% + 17px);
+}
+
+.part--name-left .part__words {
+  right: calc(100% + 14px);
+  left: auto;
+  align-items: flex-end;
 }
 
 .part--inside .part__words {

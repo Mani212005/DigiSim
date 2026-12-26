@@ -59,6 +59,7 @@ function transistor({ type, data }: DigiNode, pins: readonly CardPin[]): State {
   if (region === 'Cutoff') return { state: 'Off', why: 'It blocks, no current flows' };
   if (region) return { state: 'On', why: `${flowing(current)}. ${region} region` };
   const gate = pins.find(({ handle }) => handle === 'g')?.reading;
+  if (data.simWarning) return { state: 'No answer', why: '' }; // The card gives the warning as the reason.
   if (gate?.kind !== 'level') return { state: 'No answer', why: gate ? 'Its gate has no clear level' : 'Nothing is on its gate' };
   const isOn = (gate.level === 1) === (type === 'nmos');
   return { state: isOn ? 'On' : 'Off', why: `Gate is ${gate.level === 1 ? 'high' : 'low'}, so it ${isOn ? 'conducts' : 'blocks'}` };
