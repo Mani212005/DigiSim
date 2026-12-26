@@ -19,8 +19,8 @@ const MIN_ZOOM = 0.02;
 const MAX_ZOOM = 1.5;
 const MARGIN = 0.08;
 
-/** Everything of the circuit that takes space: the parts, and the words that hang out of them. */
-const DRAWN = '.react-flow__node, .react-flow__node .part__words';
+/** Everything of the circuit that takes space: the parts, the words that hang out of them, and wires that go around. */
+const DRAWN = '.react-flow__node, .react-flow__node .part__words, .react-flow__edge-path';
 
 /** The smallest box around all of these, or undefined when none has a size. */
 export function boxAround(rects: Pick<DOMRect, 'left' | 'top' | 'right' | 'bottom'>[]): Rect | undefined {
@@ -99,7 +99,9 @@ export function useFitCircuit(
     if (!isMeasured || !flow || isStarted.current) return;
     isStarted.current = true;
     fitNow();
-  }, [isMeasured, flow, fitNow]);
+    // The wires are drawn only after the parts were measured, and may reach further.
+    fitWhenDrawn();
+  }, [isMeasured, flow, fitNow, fitWhenDrawn]);
 
   // A turned phone or a panel that opens: fit again, but never take back a zoom of the user.
   useEffect(() => {

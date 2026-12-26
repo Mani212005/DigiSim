@@ -123,6 +123,8 @@ export interface AnalogOutputs {
   unsolved?: string;
   /** On a transistor: why it is not known whether it conducts. */
   undecided?: string;
+  /** Terminals, and 'current', that were left out because they depend on such a transistor. */
+  unsure?: string[];
   brightness?: number;
   simWarning?: string;
   region?: import('./pdk').OperatingRegion;

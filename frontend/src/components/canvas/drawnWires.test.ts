@@ -30,6 +30,12 @@ test('a wire that carries a 0 stays still', () => {
   expect(drawn.data).toBeUndefined();
 });
 
+test('a 1 without current stays still when the current was solved', () => {
+  const drawn = draw(part('a', 'vdd', { param: 5, current: 0, voltages: { vdd: 5 } }), part('b', 'nmos', { voltages: {} }));
+  expect(drawn.className).toContain('wire--high');
+  expect(drawn.data).toBeUndefined();
+});
+
 test('more current moves faster, and the other way when it is negative', () => {
   const led = part('b', 'led', {});
   const small = draw(part('a', 'resistor', { current: 0.0005 }), led);

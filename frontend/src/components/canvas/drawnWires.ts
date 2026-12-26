@@ -38,9 +38,10 @@ function flowOf(current: number): WireFlow | undefined {
 function lookOf(edge: DigiEdge, byId: Map<string, DigiNode>, levels: CircuitLevels, targetId?: string): { className: string; data?: WireFlow } {
   const [source, target] = [byId.get(edge.source), byId.get(edge.target)];
   const level = levels.wires.get(edge.id) ?? 'open';
-  const current = source?.data.current ?? (isJunction(source) ? target?.data.current : 0) ?? 0;
+  // A solved current of 0 is an answer: nothing flows then, also on a wire that carries a 1.
+  const current = source?.data.current ?? (isJunction(source) ? target?.data.current : undefined);
   return {
-    data: flowOf(current || (level === 'high' ? LOGIC_CURRENT : 0)),
+    data: flowOf(current ?? (level === 'high' ? LOGIC_CURRENT : 0)),
     // "nopan" keeps ReactFlow from panning when a wire is grabbed by finger.
     className: `nopan wire--${level}${edge.id === targetId ? ' wire--target' : ''}`,
   };
