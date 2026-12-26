@@ -156,6 +156,7 @@ describe('CircuitHealthBar Component Rendering', () => {
     rerender(<CircuitHealthBar nodes={nodes} edges={[{ id: 'e', source: 'A', target: 'G', targetHandle: 'a' }]} />);
     expect(screen.queryByText('Not wired yet')).not.toBeInTheDocument();
     expect(screen.getByTestId('health-autofix-btn')).toHaveTextContent('Fix 2 issues');
+    expect(screen.queryByTestId('health-simulation')).not.toBeInTheDocument();
   });
 
   it('renders Auto-Fix button when issues are detected and triggers onAutoFix callback on click', () => {

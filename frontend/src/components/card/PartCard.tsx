@@ -48,11 +48,31 @@ interface PartCardProps {
   updateNodeData: UpdateNodeData;
 }
 
+/** The name, on as many lines as it needs. */
+function NameField({ name, onChange }: { name: string; onChange: (name: string) => void }): React.ReactElement {
+  return (
+    <span className="card__name" data-name={name}>
+      <textarea
+        value={name}
+        rows={1}
+        aria-label="Name"
+        spellCheck={false}
+        onChange={({ target }) => onChange(target.value.replace(/\s*\n\s*/g, ' '))}
+        onKeyDown={(event) => {
+          if (event.key !== 'Enter') return;
+          event.preventDefault();
+          event.currentTarget.blur();
+        }}
+      />
+    </span>
+  );
+}
+
 /** One part. */
 export function PartCard({ node, nodes, edges, updateNodeData }: PartCardProps): React.ReactElement {
   const { id, type = '', data } = node;
   const pins = usePins(node, nodes, edges);
-  const { state, why, isHigh } = describePart(node, pins);
+  const { state, why, isHigh, isProblem } = describePart(node, pins);
   const element = definitionOf(node);
   const name = partName(node);
   const params: Record<string, number | string> = type === 'subckt' ? data.params ?? { ...CellRegistry.getCell(data.cellName ?? 'INVERTER')?.parameters } : {};
@@ -63,18 +83,18 @@ export function PartCard({ node, nodes, edges, updateNodeData }: PartCardProps):
       <header className="card__head">
         <div>
           {/* A chip of the user is renamed in the library, for all its copies. */}
-          {element ? <h3>{name}</h3> : <input value={data.label} aria-label="Name" spellCheck={false} onChange={({ target }) => updateNodeData(id, { label: target.value })} />}
+          {element ? <h3>{name}</h3> : <NameField name={data.label} onChange={(label) => updateNodeData(id, { label })} />}
           <p>{kindOf(node)}</p>
         </div>
         <RealPart type={type} values={{ label: name, param: data.param, pins: element?.pins }} lit={isHigh || Boolean(data.brightness)} />
       </header>
       {state && (
-        <p className="card__state">
+        <p className={isProblem ? 'card__warning' : 'card__state'}>
           <b className={isHigh ? 'is-high' : undefined}>{state}{!/^across/.test(why) && '.'}</b>
           {why && ` ${why}${why.endsWith('.') ? '' : '.'}`}
         </p>
       )}
-      {data.simWarning && !data.notSimulated && <p className="card__warning">{data.simWarning}</p>}
+      {data.simWarning && !data.notSimulated && !isProblem && <p className="card__warning">{data.simWarning}</p>}
       {data.detectionConfidence !== undefined && <p className="card__state">{`Found in the photo, ${Math.floor(data.detectionConfidence * 100 + 1e-6)}% sure.`}</p>}
       {data.pin && <p className="card__state">{`On board pin ${data.pin}.`}</p>}
       {FIELDS[type]?.map((field) => <ValueRow key={field.key} field={field} partName={data.label} data={data} onChange={(change) => updateNodeData(id, change)} />)}

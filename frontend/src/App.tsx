@@ -782,7 +782,7 @@ function App(): React.ReactElement {
   const handleNodeDoubleClick = useCallback((_: unknown, node: DigiNode) => {
     if (isJunction(node) || refuseCellEdit()) return;
     // The first click selected the part, so its card is there: rename it.
-    canvasElement.current?.querySelector<HTMLInputElement>('.card input')?.select();
+    canvasElement.current?.querySelector<HTMLTextAreaElement>('.card__name textarea')?.select();
   }, [refuseCellEdit]);
 
   const handleAutoFix = useCallback(

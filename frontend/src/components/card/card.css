@@ -45,21 +45,22 @@
   bottom: 92px;
   left: 12px;
   width: auto;
+  max-height: 54%;
 }
 
-.card--top {
-  top: 44px;
-  bottom: auto;
+/* What can be done stays in reach while the rest is scrolled. */
+.card--narrow .card__acts {
+  position: sticky;
+  bottom: -10px;
+  background: var(--surface-raised);
 }
 
 .card h3 {
   margin: 0;
-  overflow: hidden;
+  overflow-wrap: anywhere;
   font-size: var(--type-title);
   font-weight: 700;
   line-height: 24px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .card p {
@@ -92,22 +93,43 @@
   align-items: center;
 }
 
-.card__head input {
-  width: calc(100% + 12px);
-  height: 28px;
-  margin: -2px 0 -2px -7px;
-  padding: 0 6px;
+/* A copy of the name behind the field makes both as tall as the name needs. */
+.card__name {
+  display: grid;
+  margin: -3px 0 0 -7px;
+  font-size: var(--type-title);
+  font-weight: 700;
+  line-height: 22px;
+}
+
+.card__name::after {
+  content: attr(data-name) ' ';
+  visibility: hidden;
+}
+
+.card__name::after,
+.card__name textarea {
+  box-sizing: border-box;
+  grid-area: 1 / 1;
+  width: 100%;
+  margin: 0;
+  padding: 2px 6px;
   border: 1px solid transparent;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.card__name textarea {
   border-radius: 7px;
   background: none;
   color: inherit;
   font: inherit;
-  font-size: var(--type-title);
-  font-weight: 700;
-  text-overflow: ellipsis;
+  outline-offset: -1px;
+  resize: none;
 }
 
-.card__head input:hover {
+.card__name textarea:hover {
   border-color: var(--line-firm);
 }
 
@@ -120,9 +142,13 @@
   margin-top: 6px;
 }
 
+.card .card__warning,
+.card .card__warning b {
+  color: var(--problem-text);
+}
+
 .card .card__warning {
   margin-top: 6px;
-  color: var(--problem-text);
 }
 
 /* ---------- Values ---------- */
@@ -136,7 +162,7 @@
   color: var(--text-body);
 }
 
-.card__state + .card__row {
+:is(.card__state, .card__warning) + .card__row {
   margin-top: 6px;
 }
 
