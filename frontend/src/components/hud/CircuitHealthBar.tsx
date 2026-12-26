@@ -60,7 +60,7 @@ export function summarizeTransistorRegions(nodes: DigiNode[]): TransistorRegionS
     summaryText = `PMOS: ${pmos.saturation} Saturation, ${pmos.triode} Triode`;
   } else {
     const gateCount = nodes.filter((n) => (n.type ?? '').endsWith('Gate')).length;
-    summaryText = gateCount > 0 ? `Logic: ${gateCount} Gates Active` : '';
+    summaryText = gateCount > 0 ? `${gateCount} ${gateCount === 1 ? 'gate' : 'gates'}` : '';
   }
 
   return { nmos, pmos, summaryText };
