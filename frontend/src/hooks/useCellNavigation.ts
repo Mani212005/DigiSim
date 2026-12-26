@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { MutableRefObject } from 'react';
 import type { DigiNode, ProjectState } from '../types';
 import { CellRegistry } from '../logic/hierarchy/CellRegistry';
-import { dropLostWires, elementsIn, withContents } from '../logic/library/elements';
+import { dropLostWires, ELEMENT, elementsIn, withContents } from '../logic/library/elements';
 import { findElement, isOwn, saveElements } from '../logic/library/personalLibrary';
 import { textOf, toStoredCircuit } from '../logic/localWork';
 import type { CircuitHistory, HistorySteps } from './useCircuitHistory';
@@ -55,6 +55,14 @@ export interface CellNavigation {
 export const openElement = (componentId: string): void => {
   window.dispatchEvent(new CustomEvent('digisim:drilldown_digital', { detail: { componentId } }));
 };
+
+/** The way into a part that is made of others, or undefined for any other part. */
+export function insideOf({ id, type, data }: Pick<DigiNode, 'id' | 'type' | 'data'>): (() => void) | undefined {
+  if (type === ELEMENT) return () => openElement(data.subcircuitRef ?? '');
+  if (type !== 'subckt') return undefined;
+  const { cellName = 'INVERTER', params = {} } = data;
+  return () => void window.dispatchEvent(new CustomEvent('digisim:drilldown', { detail: { cellName, params, nodeId: id } }));
+}
 
 /**
  * Keep track of the open elements.

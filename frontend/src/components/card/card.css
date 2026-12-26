@@ -1,0 +1,405 @@
+/**
+ * @file card.css
+ * @description The card beside the selection. Only a live 1 is orange.
+ */
+
+.card-line {
+  position: absolute;
+  inset: 0;
+  z-index: 13;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--line-firm);
+  stroke-width: 1.3;
+  pointer-events: none;
+}
+
+.card {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 22;
+  width: 256px;
+  max-height: calc(100% - 156px);
+  padding: 14px 16px 10px;
+  overflow-y: auto;
+  border-radius: var(--radius-panel);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-sheet);
+  color: var(--text-strong);
+  font-size: var(--type-small);
+  scrollbar-width: none;
+  animation: card var(--motion-quick) linear;
+}
+
+@keyframes card {
+  from {
+    opacity: 0;
+  }
+}
+
+.card--narrow {
+  top: auto;
+  right: 12px;
+  bottom: 92px;
+  left: 12px;
+  width: auto;
+}
+
+.card--top {
+  top: 44px;
+  bottom: auto;
+}
+
+.card h3 {
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--type-title);
+  font-weight: 700;
+  line-height: 24px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card p {
+  margin: 0;
+  color: var(--text-body);
+  line-height: 1.4;
+}
+
+.card b {
+  color: var(--text-strong);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.card b.is-high {
+  color: var(--signal-high-text);
+}
+
+.card b.is-unknown {
+  color: var(--text-body);
+  font-weight: 500;
+}
+
+/* ---------- Name ---------- */
+
+.card__head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 76px;
+  gap: 10px;
+  align-items: center;
+}
+
+.card__head input {
+  width: calc(100% + 12px);
+  height: 28px;
+  margin: -2px 0 -2px -7px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--type-title);
+  font-weight: 700;
+  text-overflow: ellipsis;
+}
+
+.card__head input:hover {
+  border-color: var(--line-firm);
+}
+
+.card__head .real-part {
+  width: 76px;
+  height: 46px;
+}
+
+.card .card__state {
+  margin-top: 6px;
+}
+
+.card .card__warning {
+  margin-top: 6px;
+  color: var(--problem-text);
+}
+
+/* ---------- Values ---------- */
+
+.card__row {
+  display: grid;
+  grid-template-columns: minmax(42px, auto) minmax(0, 1fr) 78px;
+  gap: 8px;
+  align-items: center;
+  height: 34px;
+  color: var(--text-body);
+}
+
+.card__state + .card__row {
+  margin-top: 6px;
+}
+
+.card__number {
+  display: flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--line-firm);
+  border-radius: 7px;
+}
+
+.card__number:focus-within {
+  border-color: var(--focus);
+  outline: 1px solid var(--focus);
+}
+
+.card__number input {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--text-strong);
+  font: inherit;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  appearance: textfield;
+}
+
+.card__number input::-webkit-inner-spin-button {
+  display: none;
+}
+
+.card__number em {
+  color: var(--text-body);
+  font-style: normal;
+}
+
+/* A resistor with a pointer on it. */
+.pot {
+  --at: calc(8px + (100% - 16px) * var(--share));
+  position: relative;
+  height: 28px;
+}
+
+.pot svg {
+  position: absolute;
+  top: 10px;
+  left: 0;
+  width: 100%;
+  height: 14px;
+  overflow: visible;
+  fill: none;
+  stroke: var(--line-firm);
+  stroke-linejoin: round;
+}
+
+.pot path {
+  stroke-width: 1.3;
+  vector-effect: non-scaling-stroke;
+}
+
+.pot .pot__used {
+  stroke: var(--text-strong);
+  clip-path: inset(-4px calc(100% - var(--at)) -4px -4px);
+}
+
+.pot i {
+  position: absolute;
+  top: 0;
+  left: var(--at);
+  width: 12px;
+  height: 11px;
+  margin-left: -6px;
+  background: var(--text-strong);
+  clip-path: polygon(0 0, 100% 0, 100% 45%, 50% 100%, 0 45%);
+  pointer-events: none;
+  transition: transform var(--motion-quick);
+}
+
+.pot input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: ew-resize;
+}
+
+.pot input:active ~ i {
+  transform: translateY(2px);
+}
+
+.pot input:focus-visible ~ i {
+  background: var(--focus);
+}
+
+/* ---------- Pins ---------- */
+
+.card__pins {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 14px;
+  max-height: 110px;
+  margin: 8px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  color: var(--text-body);
+  list-style: none;
+}
+
+.card__pins li {
+  display: flex;
+  gap: 6px;
+  line-height: 24px;
+}
+
+/* ---------- More about a transistor ---------- */
+
+.card__more {
+  margin-top: 4px;
+  color: var(--text-body);
+}
+
+.card__more summary {
+  width: max-content;
+  font-weight: 600;
+  line-height: 26px;
+  cursor: pointer;
+}
+
+.card__choice {
+  display: flex;
+  margin: 4px 0;
+  padding: 3px;
+  border-radius: 15px;
+  background: var(--surface-control);
+}
+
+.card__choice button {
+  flex: 1;
+  height: 24px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--text-body);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.card__choice button[aria-pressed='true'] {
+  background: var(--surface-raised);
+  box-shadow: 0 1px 3px var(--shadow-part);
+  color: var(--text-strong);
+}
+
+.card__check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+}
+
+.card__check input {
+  margin: 0;
+  accent-color: var(--action);
+}
+
+.card__more dl {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: space-between;
+  gap: 4px 10px;
+  margin: 4px 0;
+}
+
+.card__more dd {
+  margin: 0;
+  color: var(--text-strong);
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* ---------- What can be done ---------- */
+
+.card__acts {
+  display: flex;
+  gap: 4px;
+  margin: 8px -8px 0;
+  padding-top: 6px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.card :is(.card__acts, .card__align) button,
+.card .card__main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--text-body);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--motion-quick);
+}
+
+.card :is(.card__acts, .card__align) button:hover {
+  background: var(--surface-control);
+  color: var(--text-strong);
+}
+
+.card__align {
+  display: flex;
+  gap: 4px;
+  margin-top: 10px;
+}
+
+.card .card__align button {
+  background: var(--surface-control);
+}
+
+.card .card__align button:hover {
+  background: var(--surface-hover);
+}
+
+.card .card__align button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.card .card__main {
+  width: 100%;
+  height: 38px;
+  margin-top: 8px;
+  background: var(--action);
+  color: var(--action-text);
+}
+
+@media (hover: none) {
+  /* A finger needs more room, and letters under 16 px make a phone zoom in. */
+  .card__number,
+  .card__acts button {
+    height: 34px;
+  }
+
+  .card input:not([type='range'], [type='checkbox']) {
+    font-size: 16px;
+  }
+
+  .card__row {
+    height: 40px;
+  }
+}

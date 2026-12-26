@@ -18,13 +18,11 @@ import 'reactflow/dist/style.css';
 import './App.css';
 import './components/canvas/canvas.css';
 
-import SelectionToolbar from './components/SelectionToolbar';
-import InspectorPanel from './components/InspectorPanel';
 import { useIsTouch } from './hooks/useIsTouch';
 import { ANALOG_DEFAULT_DATA } from './logic/analogDefaults';
 
 import { useNodeTypes } from './hooks/useNodeTypes';
-import { useCellNavigation, openElement } from './hooks/useCellNavigation';
+import { insideOf, useCellNavigation } from './hooks/useCellNavigation';
 import { useCircuitHistory } from './hooks/useCircuitHistory';
 import { useCombine } from './hooks/useCombine';
 import { useDrafts } from './hooks/useDrafts';
@@ -38,7 +36,7 @@ import { Canvas } from './components/canvas/Canvas';
 import { useFitCircuit } from './components/canvas/fitCircuit';
 import { newId, reserveIds } from './logic/circuitIds';
 import { settleJunctions } from './logic/wiring/editWires';
-import { ELEMENT, dropLostWires } from './logic/library/elements';
+import { dropLostWires } from './logic/library/elements';
 import { isJunction } from './logic/wiring/pins';
 import { changePart, unifySupplies } from './logic/wiring/supplies';
 
@@ -70,7 +68,8 @@ import { useWelcome, Welcome } from './components/shell/Welcome';
 import { ZoomControls } from './components/shell/ZoomControls';
 import type { ShellActions } from './components/shell/shellActions';
 import HotkeyCheatsheetModal from './components/hud/HotkeyCheatsheetModal';
-import ComponentPropertiesModal from './components/hud/ComponentPropertiesModal';
+import { align } from './components/card/align';
+import { Card } from './components/card/Card';
 import { placeNetlist } from './logic/netlistIO';
 import { adoptElements, removeShippedCells } from './logic/library/personalLibrary';
 import { openDrafts } from './logic/drafts';
@@ -253,8 +252,6 @@ function App(): React.ReactElement {
   // Someone with a circuit in this browser has been here before.
   const welcome = useWelcome(!draft);
   const [hotkeyCheatsheetOpen, setHotkeyCheatsheetOpen] = useState(false);
-  const [propModalOpen, setPropModalOpen] = useState(false);
-  const [selectedPropNode, setSelectedPropNode] = useState<DigiNode | null>(null);
   const commandField = useRef<HTMLInputElement>(null);
   const [theme, toggleTheme] = useTheme();
   const [activeTechNode, setActiveTechNode] = useState<TechNode>('180nm');
@@ -779,15 +776,13 @@ function App(): React.ReactElement {
   });
 
   const {
-    viewport, handleViewportMove, levels, selectedNodes, selectedParts,
-    selectionAnchorNodes, deleteSelection, duplicateSelection, liveEdges,
-    onDragStart, onDragStop,
+    levels, selectedNodes, selectedParts, deleteSelection, duplicateSelection, liveEdges, onDragStart, onDragStop,
   } = useCanvasView({ nodes, edges, guideEdgeId: guide?.edgeId, canvasCircuit, checkpoint, editCircuit });
 
   const handleNodeDoubleClick = useCallback((_: unknown, node: DigiNode) => {
     if (isJunction(node) || refuseCellEdit()) return;
-    setSelectedPropNode(node);
-    setPropModalOpen(true);
+    // The first click selected the part, so its card is there: rename it.
+    canvasElement.current?.querySelector<HTMLInputElement>('.card input')?.select();
   }, [refuseCellEdit]);
 
   const handleAutoFix = useCallback(
@@ -822,7 +817,7 @@ function App(): React.ReactElement {
       const target = event.target as HTMLElement | null;
       const isInput =
         target &&
-        (target.tagName === 'INPUT' ||
+        ((target.tagName === 'INPUT' && (target as HTMLInputElement).type !== 'range') ||
           target.tagName === 'TEXTAREA' ||
           target.tagName === 'SELECT' ||
           target.isContentEditable);
@@ -907,7 +902,7 @@ function App(): React.ReactElement {
     setCanvasEdges([]);
   }, [setCanvasNodes, setCanvasEdges, confirmReplaceRoot, path.length, isReadOnly, editCircuit]);
 
-  const selectedCell = selectedParts.length === 1 && selectedParts[0].type === 'subckt' ? selectedParts[0] : undefined;
+  const openSelected = selectedParts.length === 1 ? insideOf(selectedParts[0]) : undefined;
   const actions: ShellActions = {
     isRunning: isSimulating,
     toggleRun: () => setIsSimulating((running) => !running),
@@ -953,10 +948,7 @@ function App(): React.ReactElement {
     isGraphOpen: graph.isOpen,
     toggleGraph: graph.toggle,
     fitView: fitNow,
-    openSelected: selectedCell && (() => {
-      const { cellName = 'INVERTER', params = {} } = selectedCell.data;
-      window.dispatchEvent(new CustomEvent('digisim:drilldown', { detail: { cellName, params } }));
-    }),
+    openSelected,
     leaveElement: path.length > 0 ? () => leaveTo(path.length - 1) : undefined,
     openGuide: welcome.open,
     openShortcuts: () => setHotkeyCheatsheetOpen(true),
@@ -1095,26 +1087,19 @@ function App(): React.ReactElement {
               Selecting. Tap to stop
             </button>
           )}
-          {!isReadOnly && (
-            <SelectionToolbar
-              anchorNodes={selectionAnchorNodes}
-              viewport={viewport}
-              onDelete={deleteSelection}
-              {...(selectedNodes.length > 0 && {
-                onDuplicate: duplicateSelection,
-              })}
-              onCombine={combineSelection}
-              {...(selectedParts.length === 1 &&
-                selectedParts[0].type === ELEMENT && { onOpen: () => openElement(selectedParts[0].data.subcircuitRef ?? '') })}
-            />
-          )}
-          {selectedNodes.length === 1 && selectedParts.length === 1 && !isReadOnly && (
-            <InspectorPanel
-              node={selectedNodes[0]}
-              updateNodeData={updateNodeData}
-              onDelete={deleteSelection}
-            />
-          )}
+          <Card
+            nodes={nodes}
+            edges={edges}
+            selectedNodes={selectedNodes}
+            updateNodeData={updateNodeData}
+            isReadOnly={isReadOnly}
+            isGraphOpen={graph.isOpen}
+            onDuplicate={duplicateSelection}
+            onDelete={deleteSelection}
+            onAlign={(how) => editCircuit(align(canvasCircuit.current, new Set(selectedParts.map(({ id }) => id)), how))}
+            onCombine={combineSelection}
+            onOpen={actions.openSelected}
+          />
           {openingProject && (
             <div className="detect-overlay" role="status">
               <span className="spinner" /> Opening your project…
@@ -1147,24 +1132,10 @@ function App(): React.ReactElement {
             onDragStart={onDragStart}
             onDragStop={onDragStop}
             onInit={setRfInstance}
-            onMove={handleViewportMove}
             nodeTypes={nodeTypes}
             onNodeDoubleClick={handleNodeDoubleClick}
           />
         </div>
-        <ComponentPropertiesModal
-          open={propModalOpen}
-          node={selectedPropNode}
-          onClose={() => setPropModalOpen(false)}
-          onUpdateNodeData={(nodeId, updatedData) => {
-            updateNodeData(nodeId, updatedData);
-            setSelectedPropNode((prev) =>
-              prev && prev.id === nodeId
-                ? { ...prev, data: { ...prev.data, ...updatedData } }
-                : prev
-            );
-          }}
-        />
           <TerminalPanel
             nodes={nodes}
             edges={edges}

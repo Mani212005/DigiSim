@@ -284,26 +284,6 @@
   margin-top: 1px;
 }
 
-.part__field {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin-top: 3px;
-  color: var(--text-body);
-  font-size: 11.5px;
-}
-
-.part__field input {
-  width: 62px;
-  height: 22px;
-  padding: 0 6px;
-  border: 1px solid var(--line-firm);
-  border-radius: 6px;
-  background: var(--surface-canvas);
-  color: var(--text-strong);
-  font: inherit;
-}
-
 /* ---------- Input and Output ---------- */
 
 .part--io .part__words {
@@ -524,29 +504,4 @@
 .cell__pin--bottom {
   bottom: 6px;
   transform: translateX(-50%);
-}
-
-.cell__more {
-  position: absolute;
-  top: calc(100% + 14px);
-  left: 50%;
-  display: grid;
-  gap: 4px;
-  transform: translateX(-50%);
-}
-
-.cell__more .part__field {
-  justify-content: space-between;
-  margin: 0;
-}
-
-.cell__open {
-  height: 28px;
-  border: 0;
-  border-radius: 8px;
-  background: var(--action);
-  color: var(--action-text);
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
 }

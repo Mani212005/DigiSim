@@ -28,8 +28,8 @@ const show = (node: React.ReactElement, carried: Record<string, Level> = {}, isR
       </CanvasContext.Provider>
     </ReactFlowProvider>
   );
-const part = (type: string, data: Partial<NodeData> = {}, selected = false): React.ReactElement => (
-  <PartNode id="x" type={type} data={{ label: 'X1', value: 0, ...data }} selected={selected} />
+const part = (type: string, data: Partial<NodeData> = {}): React.ReactElement => (
+  <PartNode id="x" type={type} data={{ label: 'X1', value: 0, ...data }} />
 );
 
 test.each([
@@ -65,12 +65,6 @@ test('a transistor says its size and how it works, and lights up only when it pa
   expect(screen.getByRole('group')).toHaveClass('part--live');
 });
 
-test('a value can be changed on the canvas while the part is selected', () => {
-  show(part('resistor', { param: 220 }, true));
-  fireEvent.change(screen.getByLabelText('Resistance for X1'), { target: { value: '330' } });
-  expect(updateNodeData).toHaveBeenCalledWith('x', { param: 330 });
-});
-
 test('a press opens a closed switch', () => {
   show(part('analogSwitch', { closed: true }));
   fireEvent.click(screen.getByRole('switch', { name: 'X1 toggle' }));
@@ -97,12 +91,11 @@ test('an Output says its level, its voltage, that it is not known, or nothing wi
   expect(says({})).toBe('Y');
 });
 
-test('a ready-made cell shows its sizes while selected, and opens', () => {
+test('a double-click looks inside a ready-made cell', () => {
   const dispatch = jest.spyOn(window, 'dispatchEvent');
-  show(<SubcktNode id="x" selected data={{ label: 'X1', value: 0, cellName: 'INVERTER', params: { W_p: 2.4 } }} />);
+  show(<SubcktNode id="x" data={{ label: 'X1', value: 0, cellName: 'INVERTER', params: { W_p: 2.4 } }} />);
   expect(screen.getByText('INVERTER')).toBeInTheDocument();
-  expect(screen.getByLabelText('W_p of X1')).toHaveValue('2.4');
-  fireEvent.click(screen.getByRole('button', { name: 'Open X1' }));
+  fireEvent.doubleClick(screen.getByRole('group', { name: 'X1' }));
   expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: 'digisim:drilldown', detail: { cellName: 'INVERTER', params: { W_p: 2.4 }, nodeId: 'x' } }));
   dispatch.mockRestore();
 });

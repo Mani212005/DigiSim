@@ -27,48 +27,7 @@ function isOn(type: string, { region, brightness = 0, closed = false }: NodeData
   return (type === 'nmos' && gate === 'high') || (type === 'pmos' && gate === 'low');
 }
 
-/** Fields to change a value right on the canvas, while the part is selected. */
-const FIELDS: Record<string, { label: string; unit: string; fallback: number; min?: number; step: number }> = {
-  vsource: { label: 'Voltage', unit: 'V', fallback: 5, min: 0, step: 0.5 },
-  vdd: { label: 'Voltage', unit: 'V', fallback: 5, step: 0.1 },
-  clockSource: { label: 'Frequency', unit: 'MHz', fallback: 10, min: 1, step: 1 },
-  resistor: { label: 'Resistance', unit: 'Ω', fallback: 220, min: 1, step: 10 },
-  capacitor: { label: 'Capacitance', unit: 'pF', fallback: 10, min: 0.1, step: 1 },
-  inductor: { label: 'Inductance', unit: 'nH', fallback: 100, min: 1, step: 10 },
-};
-
-function ValueField({ id, type, data, updateNodeData }: { id: string; type: string; data: NodeData; updateNodeData: UpdateNodeData }): React.ReactElement | null {
-  if (type === 'potentiometer') {
-    return (
-      <input
-        className="nodrag"
-        type="range"
-        min={0}
-        max={100}
-        value={data.percent ?? 50}
-        aria-label={`Wiper position for ${data.label}`}
-        onChange={(event) => updateNodeData(id, { percent: Number(event.target.value) })}
-      />
-    );
-  }
-  const field = FIELDS[type];
-  if (!field) return null;
-  return (
-    <label className="part__field nodrag">
-      <input
-        type="number"
-        min={field.min}
-        step={field.step}
-        value={data.param ?? field.fallback}
-        aria-label={`${field.label} for ${data.label}`}
-        onChange={(event) => updateNodeData(id, { param: Number(event.target.value) })}
-      />
-      {field.unit}
-    </label>
-  );
-}
-
-interface DrawnPartProps extends Pick<NodeProps<NodeData>, 'id' | 'type' | 'data' | 'selected'> {
+interface DrawnPartProps extends Pick<NodeProps<NodeData>, 'id' | 'type' | 'data'> {
   isReal: boolean;
   /** What each pin carries, in the order of the drawing, as one text so that it compares by value. */
   carried: string;
@@ -78,7 +37,7 @@ interface DrawnPartProps extends Pick<NodeProps<NodeData>, 'id' | 'type' | 'data
 }
 
 /** Drawn again only when something about this part changed, not whenever any wire did. */
-const DrawnPart = React.memo(function DrawnPart({ id, type, data, selected, isReal, carried, name, updateNodeData }: DrawnPartProps): React.ReactElement {
+const DrawnPart = React.memo(function DrawnPart({ id, type, data, isReal, carried, name, updateNodeData }: DrawnPartProps): React.ReactElement {
   const art = CIRCUIT_ART[type];
   const [width, height] = art.size;
   const drawing = (isReal && art.real) || art.symbol;
@@ -98,11 +57,9 @@ const DrawnPart = React.memo(function DrawnPart({ id, type, data, selected, isRe
     <>
       {value && <span className="part__value">{value}</span>}
       {reading && <span className="part__value">{reading}</span>}
-      {selected && <ValueField id={id} type={type} data={data} updateNodeData={updateNodeData} />}
       {data.simWarning && (
         <span className="part__warning" title={data.simWarning}>
           <Icon name="warning" size={12} />
-          {selected && data.simWarning}
         </span>
       )}
     </>
@@ -141,11 +98,11 @@ const DrawnPart = React.memo(function DrawnPart({ id, type, data, selected, isRe
 
 /**
  * A part.
- * @param props - Node id, type, data and whether it is selected
+ * @param props - Node id, type and data
  * @returns The part as a symbol or as the real thing
  */
-export function PartNode({ id, type, data, selected }: Pick<NodeProps<NodeData>, 'id' | 'type' | 'data' | 'selected'>): React.ReactElement {
+export function PartNode({ id, type, data }: Pick<NodeProps<NodeData>, 'id' | 'type' | 'data'>): React.ReactElement {
   const { levels, isReal, updateNodeData, names } = useCanvas();
   const carried = CIRCUIT_ART[type].pins.map(({ terminal }) => levels.pins.get(pinKey(id, terminal)) ?? '').join(' ');
-  return <DrawnPart {...{ id, type, data, selected, isReal, carried, name: names?.get(id), updateNodeData }} />;
+  return <DrawnPart {...{ id, type, data, isReal, carried, name: names?.get(id), updateNodeData }} />;
 }

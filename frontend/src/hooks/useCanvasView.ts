@@ -1,13 +1,11 @@
 /**
  * @file useCanvasView.ts
- * @description Canvas view-derived state: selection lists, lazy viewport tracking
- * (only re-rendering when a selection toolbar is active), cached styled edges for
- * ReactFlow, and drag-move undo checkpoints.
+ * @description Canvas view-derived state: selection lists, cached styled edges for ReactFlow, and
+ * drag-move undo checkpoints.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import type { MutableRefObject } from 'react';
-import type { Viewport } from 'reactflow';
 import { circuitLevels, NO_LEVELS } from '../components/canvas/levels';
 import { drawnWires } from '../components/canvas/drawnWires';
 import type { DrawnWiresCache } from '../components/canvas/drawnWires';
@@ -27,7 +25,7 @@ interface CanvasViewOptions {
 }
 
 /**
- * Manage canvas viewport tracking, selection memos, cached styled wires, and drag undo.
+ * Manage selection memos, cached styled wires, and drag undo.
  * @param options - Current nodes/edges, active wire-guide target, circuit ref, and checkpoint callback
  * @returns View state, styled edges, and ReactFlow handlers
  */
@@ -39,37 +37,12 @@ export function useCanvasView({
   checkpoint,
   editCircuit,
 }: CanvasViewOptions) {
-  const [viewport, setViewport] = useState<Viewport>({ x: 0, y: 0, zoom: 1 });
-  const viewportRef = useRef<Viewport>({ x: 0, y: 0, zoom: 1 });
-  const hasSelectionRef = useRef(false);
-
   const selectedNodes = useMemo(() => nodes.filter((n) => n.selected), [nodes]);
   const selectedParts = useMemo(
     () => selectedNodes.filter((node) => !isJunction(node)),
     [selectedNodes]
   );
   const selectedEdges = useMemo(() => edges.filter((e) => e.selected), [edges]);
-
-  const selectionAnchorNodes = useMemo(
-    () =>
-      selectedNodes.length > 0
-        ? selectedNodes
-        : nodes.filter(({ id }) =>
-            selectedEdges.some(({ source, target }) => source === id || target === id)
-          ),
-    [selectedNodes, selectedEdges, nodes]
-  );
-
-  const hasSelection = selectedNodes.length > 0 || selectedEdges.length > 0;
-  hasSelectionRef.current = hasSelection;
-  useEffect(() => {
-    if (hasSelection) setViewport(viewportRef.current);
-  }, [hasSelection]);
-
-  const handleViewportMove = useCallback((_: unknown, vp: Viewport) => {
-    viewportRef.current = vp;
-    if (hasSelectionRef.current) setViewport(vp);
-  }, []);
 
   // Moving or selecting a part changes no level, so the last answer stays.
   const solvedLevels = useRef({ nodes: [] as DigiNode[], edges: [] as DigiEdge[], levels: NO_LEVELS });
@@ -119,12 +92,8 @@ export function useCanvasView({
   }, [selectedNodes, canvasCircuit, editCircuit]);
 
   return {
-    viewport,
-    handleViewportMove,
     selectedNodes,
     selectedParts,
-    selectedEdges,
-    selectionAnchorNodes,
     deleteSelection,
     duplicateSelection,
     levels,
