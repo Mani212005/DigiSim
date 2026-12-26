@@ -81,3 +81,30 @@
     border-radius: 22px;
   }
 }
+
+/* ---------- Over the first switch of the example ---------- */
+
+.switch-hint {
+  position: absolute;
+  z-index: 12;
+  margin: 0;
+  padding: 7px 13px;
+  border-radius: 16px;
+  background: var(--action);
+  color: var(--action-text);
+  font-size: var(--type-small);
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - 8px));
+}
+
+.switch-hint::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: calc(50% + var(--to-switch));
+  border: 5px solid transparent;
+  border-top-color: var(--action);
+  transform: translateX(-50%);
+}

@@ -33,7 +33,7 @@ import { useCanvasTools } from './hooks/useCanvasTools';
 import { useCanvasView } from './hooks/useCanvasView';
 import { useWiring } from './hooks/useWiring';
 import { Canvas } from './components/canvas/Canvas';
-import { useFitCircuit } from './components/canvas/fitCircuit';
+import { isInView, useFitCircuit } from './components/canvas/fitCircuit';
 import { newId, reserveIds } from './logic/circuitIds';
 import { settleJunctions } from './logic/wiring/editWires';
 import { dropLostWires } from './logic/library/elements';
@@ -54,7 +54,6 @@ import { useLibrary } from './hooks/useLibrary';
 import ElementPath from './components/ElementPath';
 import { OtherDraftBar } from './components/OtherDraftBar';
 
-import TerminalPanel from './components/TerminalPanel';
 import NetlistPanel from './components/NetlistPanel';
 import NetlistImportDialog from './components/NetlistImportDialog';
 import ProjectsModal from './components/ProjectsModal';
@@ -69,6 +68,7 @@ import { SAMPLE_CIRCUITS } from './components/showcase/sampleCircuitsData';
 import { CommandBar } from './components/shell/CommandBar';
 import { Header } from './components/shell/Header';
 import { titleOf } from './components/shell/parts';
+import { SwitchHint } from './components/shell/SwitchHint';
 import { useWelcome, Welcome } from './components/shell/Welcome';
 import { ZoomControls } from './components/shell/ZoomControls';
 import type { ShellActions } from './components/shell/shellActions';
@@ -246,7 +246,6 @@ function App(): React.ReactElement {
     return () => window.removeEventListener('digisim:screenshot-canvas', loadScreenshotCanvas);
   }, [rfInstance, setCanvasNodes, setCanvasEdges]);
   const { user, isGuest, openSignIn, logout } = useAuth();
-  const [terminalOpen, setTerminalOpen] = useState(false);
   const [netlistOpen, setNetlistOpen] = useState(false);
   const [copilotOpen, setCopilotOpen] = useState(false);
   const [pcb3dOpen, setPcb3dOpen] = useState(false);
@@ -796,7 +795,6 @@ function App(): React.ReactElement {
   );
   const handleToggleNetlist = useCallback(() => setNetlistOpen((netOpen) => !netOpen), []);
   const handleOpenNetlistImport = useCallback(() => setNetlistImportOpen(true), []);
-  const handleCloseTerminal = useCallback(() => setTerminalOpen(false), []);
   const handleClosePcb3d = useCallback(() => setPcb3dOpen(false), []);
 
   const { combine, dialog: combineDialog } = useCombine({
@@ -829,7 +827,6 @@ function App(): React.ReactElement {
     selectAll,
     combine: combineSelection,
     toggleRun: () => setIsSimulating((running) => !running),
-    toggleTerminal: () => setTerminalOpen((open) => !open),
     toggleShortcuts: () => setHotkeyCheatsheetOpen((open) => !open),
     toggleGraph: graph.toggle,
     toggleSheet: sheets.toggle,
@@ -877,7 +874,7 @@ function App(): React.ReactElement {
       .map(({ id, type, data }) => ({ id, name: data.label, kind: titleOf(type) ?? 'Part' })),
     goTo: (id) => {
       setCanvasNodes((nds) => nds.map((node) => ({ ...node, selected: node.id === id })));
-      rfInstance?.fitView({ nodes: [{ id }], maxZoom: rfInstance.getZoom(), duration: 200 });
+      if (!isInView(canvasElement.current, id)) rfInstance?.fitView({ nodes: [{ id }], maxZoom: rfInstance.getZoom(), duration: 200 });
     },
     selectAll,
     combine: combineSelection,
@@ -885,7 +882,6 @@ function App(): React.ReactElement {
     process: activeTechNode,
     setProcess: handleSwitchPDK,
     toggleNetlist: () => setNetlistOpen((open) => !open),
-    toggleTerminal: () => setTerminalOpen((open) => !open),
     toggleAssistant: () => setCopilotOpen((open) => !open),
     toggleBoardView: () => setPcb3dOpen((open) => !open),
     tool: tools.tool,
@@ -959,7 +955,6 @@ function App(): React.ReactElement {
         onToggleSimulation={actions.toggleRun}
         onUndo={undo}
         onPopHierarchy={actions.leaveElement}
-        onToggleTerminal={actions.toggleTerminal}
       />
       <div className={`content-wrapper${graph.isOpen ? ' graph-open' : ''}`}>
         <div className="canvas-column">
@@ -1024,12 +1019,13 @@ function App(): React.ReactElement {
           {welcome.isOpen && (
             <Welcome
               onExample={() => {
-                welcome.close();
+                welcome.startExample();
                 handleLoadSampleCircuit(SAMPLE_CIRCUITS[0]);
               }}
               onClose={welcome.close}
             />
           )}
+          {welcome.isHinting && <SwitchHint key={circuitNumber} nodes={nodes} onDone={welcome.endHint} />}
           <CommandBar actions={actions} field={commandField} />
           <HoverReading nodes={nodes} edges={edges} canvas={canvasElement} isOff={Boolean(guide)} />
           <DigiCopilotPanel
@@ -1110,12 +1106,6 @@ function App(): React.ReactElement {
             onNodeDoubleClick={handleNodeDoubleClick}
           />
         </div>
-          <TerminalPanel
-            nodes={nodes}
-            edges={edges}
-            open={terminalOpen}
-            onClose={handleCloseTerminal}
-          />
         </div>
         {graph.isOpen && (
           <GraphPanel

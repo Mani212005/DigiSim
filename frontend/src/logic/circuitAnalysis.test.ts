@@ -1,7 +1,7 @@
 /**
  * @file circuitAnalysis.test.ts
  * @description Tests for circuit discovery, truth-table enumeration, and netlist
- * generation — the data artifacts behind the netlist sidebar and Ctrl+J terminal.
+ * generation — the data artifacts behind the netlist panel and the truth table.
  */
 
 import {

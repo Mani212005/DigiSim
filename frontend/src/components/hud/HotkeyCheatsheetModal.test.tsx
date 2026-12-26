@@ -15,7 +15,6 @@ describe('HotkeyCheatsheetModal', () => {
     onToggleSimulation: jest.fn(),
     onUndo: jest.fn(),
     onPopHierarchy: jest.fn(),
-    onToggleTerminal: jest.fn(),
   };
 
   beforeEach(() => {

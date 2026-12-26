@@ -22,7 +22,7 @@ palette. The base building blocks are **NMOS/PMOS transistors, supplies
    two Inputs and one Output.
 2. Wire a CMOS gate (e.g. NAND: 2× PMOS in parallel to VDD, 2× NMOS in series
    to GND, gates to A/B, drains to Y). The switch-level solver shows the
-   correct truth table live in the terminal panel.
+   correct truth table live on the canvas (press **T**).
 3. Drag-select the gate, click **Package** in the selection toolbar, name it
    (e.g. `NAND`), and save it to **My Library → Standard Cells**.
 4. Reuse the cell anywhere — including inside another cell (e.g. an AND built

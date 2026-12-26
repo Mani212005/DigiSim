@@ -80,7 +80,6 @@ const GLYPHS = {
   ),
   assistant: <path d="M2.5 3H13.5V11H8.5L5.25 13.5V11H2.5ZM5.5 6H10.5M5.5 8.25H8.5" />,
   board: <path d="M8 1.9L13.5 5V11L8 14.1L2.5 11V5ZM2.5 5L8 8.1L13.5 5M8 8.1V14.1" />,
-  terminal: <path d="M2.25 3H13.75V13H2.25ZM4.75 6L6.75 8L4.75 10M8.25 10.25H11" />,
   keyboard: <path d="M1.75 4H14.25V12H1.75ZM4.25 6.5H4.3M6.75 6.5H6.8M9.25 6.5H9.3M11.75 6.5H11.8M5 9.5H11" />,
   edit: <path d="M3 13L3.6 10.2L10.7 3.1L12.9 5.3L5.8 12.4ZM9.2 4.6L11.4 6.8" />,
   warning: <path d="M8 2.5L14.25 13.25H1.75ZM8 6.5V9.5M8 11.35V11.4" />,

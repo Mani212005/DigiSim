@@ -10,10 +10,9 @@ import { getElementLookup } from './library/personalLibrary';
 import { terminalOf } from './wiring/pins';
 import { solveFor } from './simulation/readings';
 import { extract } from './wiring/editWires';
-import { electricalCircuit, electricalEdges } from './wiring/nets';
+import { electricalEdges } from './wiring/nets';
 import type {
   Circuit,
-  CircuitGraphExport,
   DigiEdge,
   DigiNode,
   NetlistCircuit,
@@ -324,41 +323,4 @@ export function buildAllNetlists(nodes: DigiNode[], edges: DigiEdge[]): NetlistC
     }
   }
   return circuits.map((c) => buildNetlist(c, nodes, edges, edgesByCircuit.get(c.id)!));
-}
-
-/**
- * Produce the clean (portable) and raw (ReactFlow) JSON renderings for a circuit.
- *
- * @param circuit - The circuit to export.
- * @param nodes - All canvas nodes.
- * @param edges - All canvas edges.
- * @returns Clean components/connections graph and the raw filtered nodes/edges.
- */
-export function buildCircuitGraph(
-  circuit: Circuit,
-  nodes: DigiNode[],
-  edges: DigiEdge[]
-): CircuitGraphExport {
-  const nodeIds = new Set(circuit.nodeIds);
-  const raw = extract({ nodes, edges }, nodeIds);
-  const parts = electricalCircuit(raw.nodes, raw.edges);
-
-  return {
-    clean: {
-      components: parts.nodes.map((n) => ({
-        id: n.id,
-        type: n.type ?? 'unknown',
-        label: n.data.label,
-        x: Math.round(n.position.x),
-        y: Math.round(n.position.y),
-      })),
-      connections: parts.edges.map((e) => ({
-        from: e.source,
-        to: e.target,
-        fromPort: e.sourceHandle ?? null,
-        toPort: e.targetHandle ?? null,
-      })),
-    },
-    raw,
-  };
 }

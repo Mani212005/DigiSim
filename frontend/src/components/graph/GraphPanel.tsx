@@ -11,6 +11,7 @@ import type { DigiEdge, DigiNode } from '../../types';
 import { Icon } from '../../ui/Icon';
 import { SweepGraph } from './SweepGraph';
 import { TimeGraph } from './TimeGraph';
+import '../../ui/sidePanel.css';
 import './GraphPanel.css';
 
 const VIEWS: [GraphView, string][] = [['time', 'Over time'], ['sweep', 'Output against input']];
@@ -35,8 +36,8 @@ export function GraphPanel({ graph, isRunning, onToggleRun, fastestClock, select
   const { history, view, setView } = graph;
   const isEmpty = useSignals(history).length === 0;
   return (
-    <section className={`graph graph--${view}`} aria-label="Graph">
-      <header className="graph__head">
+    <section className={`side-panel graph graph--${view}`} aria-label="Graph">
+      <header className="side-panel__head">
         <h2>Graph</h2>
         {view === 'time' && (
           <>
@@ -47,11 +48,11 @@ export function GraphPanel({ graph, isRunning, onToggleRun, fastestClock, select
             <button type="button" onClick={history.restart} disabled={isEmpty}>Clear</button>
           </>
         )}
-        <button type="button" className="graph__close" aria-label="Close the graph" onClick={graph.toggle}>
+        <button type="button" className="side-panel__close" aria-label="Close the graph" onClick={graph.toggle}>
           <Icon name="close" size={16} />
         </button>
       </header>
-      <div className="graph__views" role="group" aria-label="What the graph shows">
+      <div className="side-panel__views" role="group" aria-label="What the graph shows">
         {VIEWS.map(([name, words]) => (
           <button key={name} type="button" aria-pressed={view === name} onClick={() => setView(name)}>{words}</button>
         ))}
