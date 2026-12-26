@@ -6,7 +6,7 @@
  */
 
 import type { ChangeEvent } from 'react';
-import type { Edge, Node, Viewport } from 'reactflow';
+import type { Edge, Node } from 'reactflow';
 import type {
   AuthUser,
   CircuitExportJSON,
@@ -193,20 +193,6 @@ export interface AnalogNodeProps {
 export interface SampleImagesProps {
   images: string[];
   onImageSelect: (url: string) => void;
-}
-
-/** Props for the floating multi-selection toolbar. */
-export interface SelectionToolbarProps {
-  /** Nodes to float above: the selected parts, or the ends of the selected wires. */
-  anchorNodes: DigiNode[];
-  viewport: Viewport;
-  onDelete: () => void;
-  /** Left out when only wires are selected. */
-  onDuplicate?: () => void;
-  /** Only for two parts or more. */
-  onCombine?: () => void;
-  /** Only for one element: look inside. */
-  onOpen?: () => void;
 }
 
 /** Props for the full-screen camera capture modal. */
