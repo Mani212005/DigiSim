@@ -4,6 +4,13 @@
   "installCommand": "cd frontend && npm ci --legacy-peer-deps",
   "outputDirectory": "frontend/build",
   "framework": "create-react-app",
+  "redirects": [
+    {
+      "source": "/:path*",
+      "destination": "https://digisim.joshi-mani212005.workers.dev/:path*",
+      "permanent": false
+    }
+  ],
   "rewrites": [
     {
       "source": "/api/:path*",
